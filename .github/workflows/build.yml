@@ -1,0 +1,30 @@
+# (πbot) Compila el firmware en GitHub Actions (Linux x86-64, donde corre la toolchain de JieLi sin Docker).
+name: build
+on:
+  push:
+    branches: [pibot]
+  workflow_dispatch:
+jobs:
+  fm1:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install Pillow fonttools
+      - name: Toolchain de JieLi
+        run: tools/get_toolchain.sh
+      - name: SDK AC79
+        run: git clone --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git ~/fw-AC79_AIoT_SDK
+      - name: Pruebas del núcleo πbot
+        run: cc -std=c99 -Wall -O1 -o /tmp/tc pibot/tests/test_core.c pibot/core/pivot_core.c pibot/core/pivot_gen.c pibot/core/pivot_drum.c && /tmp/tc
+      - name: Compilar
+        run: ./build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware-fm1
+          path: |
+            build/felucca.fwsc
+            build/felucca.bin
+            build/loader/ota.bin
