@@ -708,6 +708,9 @@ EXPORT uint32_t web_pb_auto_ok(void) { return (uint32_t)pb_store_get(PB_ST_AUTO)
 EXPORT const char *web_pb_rec_name(void) { return pb_strec.song.name; }
 EXPORT uint32_t web_pb_flash_ok(void) { return flash_ok; }
 EXPORT uint32_t web_pb_scur(void) { return pu.scur; }
+EXPORT int32_t web_tp(uint32_t t, uint32_t id) { return trk[t % NTRK].p[id % P_COUNT]; }   /* (πbot) FX ENV LFO */
+EXPORT int32_t web_g(uint32_t id) { return song.g[id % G_COUNT]; }
+EXPORT uint32_t web_pid(uint32_t k) { static const uint8_t I[4] = {P_ATK, P_LRATE, P_DLY, G_DMIX}; return I[k & 3u]; }
 EXPORT const char *web_pb_toast(void) { return (int32_t)(pu.toast_until - fm1_ms) > 0 ? pu.toast : ""; }
 EXPORT void web_pb_test_drums(uint32_t style)   /* (la demo no trae batería: un estilo en todas las partes) */
 {

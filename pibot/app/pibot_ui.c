@@ -35,7 +35,7 @@ static const char *const PB_NOTE[12] = {"C", "Db", "D", "Eb", "E", "F", "F#", "G
 static const char *const PB_MSHORT[PV_NMODES] = {"mayor", "menor", "dórico", "frigio", "lidio", "mixol."};
 
 /* las páginas de HOME (FAMILY.home del prototipo): canción, pivote, batería; HOME pasa a la siguiente, en loop */
-enum { PB_HOME, PB_PIVOT, PB_DRUM, PB_NSCR, PB_SEQ = PB_NSCR, PB_GLO, PB_SAVE, PB_EDIT };   /* fuera del loop de HOME */
+enum { PB_HOME, PB_PIVOT, PB_DRUM, PB_NSCR, PB_SEQ = PB_NSCR, PB_GLO, PB_SAVE, PB_EDIT, PB_PAR };   /* fuera del loop de HOME */
 enum { PB_SONGS, PB_TPL, PB_GEN };                    /* las páginas de SAVE */
 static const char *const PB_SAVE_NAME[3] = {"canciones", "plantillas", "generador"};
 static const char *const PB_PAGE_NAME[PB_NSCR] = {"canción", "pivote", "batería"};
@@ -51,7 +51,9 @@ static const char *const PB_KITS[PV_NKIT] = {"acústica", "808", "lo-fi", "cuart
 static struct {
     uint8_t scr;                             /* la página (PB_HOME..) */
     uint8_t row;                             /* la fila elegida: una parte, o npart = la fila "+" (sólo en HOME P1) */
-    uint8_t grps[PB_EDIT + 1];               /* el grupo de K2–K4 (SELECT) de cada página y pantalla */
+    uint8_t grps[PB_PAR + 1];                /* el grupo de K2–K4 (SELECT) de cada página y pantalla */
+    uint8_t pfam, ppage;                     /* FX · ENV · LFO (PB_PAR): cuál y su página */
+    uint8_t pgrp[3][3];                      /* el grupo de SELECT de cada una de sus páginas */
     uint8_t epage;                           /* EDIT: 0 acordes, 1 melodía */
     uint8_t spage, scur, tsel;               /* SAVE: la página, la canción y la plantilla elegidas */
     uint8_t sel_down;                        /* SEL apretado: desde sel_t; al soltar sin usarlo, cambia el teclado */
@@ -68,6 +70,36 @@ static struct {
     uint32_t sig;                            /* lo dibujado: si no cambia, no se dibuja otra vez */
     uint8_t drawn;
 } pu;
+
+/* ------------------------------------------------------- FX · ENV · LFO --- */
+/* los efectos, la envolvente y el LFO: parámetros de Skiff, con sus rangos y su forma de mostrarse (params.c TP / GP,
+ * param_format, param_turn). Cada página: filas como GLO (la que está en las perillas de abajo dice su K), y en las
+ * que son del sonido, el instrumento al que tocan (el activo: SEL cambia) */
+enum { PB_W_G, PB_W_INS, PB_W_CH, PB_W_MEL, PB_W_DR };   /* de quién: global, instrumento activo, acordes, melodía, batería */
+typedef struct { const char *l; uint8_t who, id; } pb_ps;     /* rótulo (≤ 8), de quién, el parámetro */
+typedef struct { const char *name; uint8_t ng; pb_ps s[2][4]; } pb_ppage;
+enum { PB_FX, PB_ENV, PB_LFO, PB_NPF };
+static const char *const PB_PF_BTN[PB_NPF] = {"FX", "ENV", "LFO"};
+static const pb_ppage PB_PP_FX[3] = {
+    {"delay", 2, {{{"Tiempo", PB_W_G, G_DTIME}, {"Repet.", PB_W_G, G_DFDBK}, {"Color", PB_W_G, G_DCOLOR}, {"Mezcla", PB_W_G, G_DMIX}},
+                  {{"", 0, 0}, {"Acordes", PB_W_CH, P_DLY}, {"Melodía", PB_W_MEL, P_DLY}, {"Batería", PB_W_DR, P_DLY}}}},
+    {"reverb", 2, {{{"Tipo", PB_W_G, G_RTYPE}, {"Tamaño", PB_W_G, G_RSIZE}, {"Apagado", PB_W_G, G_RDAMP}, {"", 0, 0}},
+                   {{"", 0, 0}, {"Acordes", PB_W_CH, P_REV}, {"Melodía", PB_W_MEL, P_REV}, {"Batería", PB_W_DR, P_REV}}}},
+    {"modulación", 2, {{{"Tipo", PB_W_G, G_CMODE}, {"Veloc.", PB_W_G, G_CRATE}, {"Prof.", PB_W_G, G_CDEPTH}, {"Realim.", PB_W_G, G_CFDBK}},
+                       {{"", 0, 0}, {"Acordes", PB_W_CH, P_CHOR}, {"Melodía", PB_W_MEL, P_CHOR}, {"Batería", PB_W_DR, P_CHOR}}}},
+};
+static const pb_ppage PB_PP_ENV[1] = {
+    {"envolvente", 1, {{{"Ataque", PB_W_INS, P_ATK}, {"Caída", PB_W_INS, P_DEC}, {"Sostén", PB_W_INS, P_SUS}, {"Suelta", PB_W_INS, P_REL}}}},
+};
+static const pb_ppage PB_PP_LFO[1] = {
+    {"LFO", 2, {{{"Veloc.", PB_W_INS, P_LRATE}, {"Forma", PB_W_INS, P_LWAVE}, {"Altura", PB_W_INS, P_LD_PIT}, {"Filtro", PB_W_INS, P_LD_FLT}},
+                {{"Entrada", PB_W_INS, P_LFADE}, {"Volumen", PB_W_INS, P_LD_AMP}, {"Timbre", PB_W_INS, P_LD_SHP}, {"Fase", PB_W_INS, P_LPHASE}}}},
+};
+static const pb_ppage *const PB_PF[PB_NPF] = {PB_PP_FX, PB_PP_ENV, PB_PP_LFO};
+static const uint8_t PB_PF_N[PB_NPF] = {3, 1, 1};
+static const char *const PB_PF_HEAD[PB_NPF] = {"FX", "ENV", "LFO"};
+
+static const pb_ppage *pb_pp(void) { return &PB_PF[pu.pfam][pu.ppage % PB_PF_N[pu.pfam]]; }
 
 static void pb_toast(const char *s)
 {
@@ -256,6 +288,8 @@ static uint32_t pb_grp_count(void)
     uint32_t sp = pb.part;
     if (pu.scr == PB_SAVE || pu.scr == PB_EDIT)
         return 1u;
+    if (pu.scr == PB_PAR)
+        return pb_pp()->ng;
     if (pu.scr == PB_GLO)                       /* canción: 2 grupos; interpretación: uno */
         return 2u;
     if (pu.scr == PB_SEQ)                       /* la sección y cada acorde: 3 grupos; "+" y la nueva, uno */
@@ -333,9 +367,12 @@ static void pb_head(const char *name, const char *ctx, const char *right, uint16
     char pg[8] = "P1/3";
     int32_t w;
     if (pu.scr != PB_SEQ) {                              /* la página, sólo donde hay más de una */
-        pg[1] = (char)('1' + (pu.scr == PB_GLO ? pu.gpage : pu.scr == PB_SAVE ? pu.spage : pu.scr == PB_EDIT ? pu.epage : pu.scr));
+        pg[1] = (char)('1' + (pu.scr == PB_GLO ? pu.gpage : pu.scr == PB_SAVE ? pu.spage : pu.scr == PB_EDIT ? pu.epage
+                              : pu.scr == PB_PAR ? pu.ppage : pu.scr));
         if (pu.scr == PB_GLO || pu.scr == PB_EDIT)
             pg[3] = '2';
+        if (pu.scr == PB_PAR)
+            pg[3] = (char)('0' + PB_PF_N[pu.pfam]);
         w = pb_w(&AF_S, pg) + 8;
         cv_rect(x - 2, 4, w, 13, PB_SELBG);
         pb_text(x - 2 + w / 2, 14, &AF_S, pg, PB_INK, PB_SELBG, 'c');
@@ -1484,6 +1521,98 @@ static void pb_snd_turn(uint32_t fam, int32_t d)   /* PRESETS (fam) y ALGORITHM:
  * footer2 del prototipo). Sobre K2–K4, si hay grupos, una barra corta por grupo (SELECT) con el activo en verde; al girar
  * SELECT, el nombre de cada grupo encima */
 typedef struct { const char *l, *v; uint8_t lock; } pb_slot;
+static int16_t *pb_ps_ref(const pb_ps *P, const param_desc_t **d)
+{
+    uint32_t t;
+    if (P->who == PB_W_G) {
+        *d = &GP[P->id];
+        return &song.g[P->id];
+    }
+    t = P->who == PB_W_INS ? (pb.mel ? PB_MEL_TRK : PB_CHORD_TRK) : P->who == PB_W_CH ? PB_CHORD_TRK
+        : P->who == PB_W_MEL ? PB_MEL_TRK : PB_DRUM_TRK;
+    *d = &TP[P->id];
+    return &trk[t].p[P->id];
+}
+static void pb_ps_text(const pb_ps *P, char *b)       /* el valor como lo escribe Skiff: "35%", "1/8", "120ms" */
+{
+    const param_desc_t *d;
+    const char *u;
+    int16_t *v = pb_ps_ref(P, &d);
+    param_format(d, *v, b, &u);
+    strcat(b, u);
+}
+static int pb_ps_ins(const pb_ppage *G)               /* la página toca el sonido del instrumento activo */
+{
+    return G->s[0][0].who == PB_W_INS;
+}
+
+static void pb_draw_par(void)
+{
+    const pb_ppage *G = pb_pp();
+    uint32_t g, k, gi = pb_grp();
+    int32_t y = 40;
+    char b[24], ctx[40];
+    strcpy(ctx, G->name);
+    if (pb_ps_ins(G))
+        strcat(ctx, pb.mel ? " · melodía" : " · acordes");
+    pb_head(PB_PF_HEAD[pu.pfam], ctx, 0, PB_GRAY);
+    for (g = 0; g < G->ng; g++) {
+        if (G->ng > 1u) {                                 /* el grupo: su nombre, el activo en verde */
+            pb_text(8, y, &AF_S, g ? (pu.pfam == PB_FX ? "ENVÍOS" : "MÁS") : "AJUSTES", g == gi ? PB_ACC : PB_GRAY, PB_BG, 'l');
+            y += 16;
+        }
+        for (k = 0; k < 4u; k++) {
+            const pb_ps *P = &G->s[g][k];
+            uint32_t inf = g == gi, hot = inf && pb_hot(k + 1u);
+            uint16_t c = hot ? PB_ACC : inf ? PB_INK : PB_GRAY;
+            char kk[4] = "K1";
+            if (!P->l[0])
+                continue;
+            kk[1] = (char)('1' + k);
+            pb_ps_text(P, b);
+            pb_text(16, y, &AF_S, P->l, c, PB_BG, 'l');
+            pb_text(212, y, &AF_S, b, c, PB_BG, 'r');
+            pb_text(232, y, &AF_S, inf ? kk : "·", hot ? PB_ACC : PB_RGB(0x5f, 0x5e, 0x5a), PB_BG, 'r');
+            y += 15;
+        }
+        y += 4;
+    }
+    if (pb_ps_ins(G) && y <= 172) {                       /* si no cabe, basta la cabecera ("LFO · acordes") */
+        pb_text(8, 182, &AF_S, pb.mel ? "instrumento: melodía" : "instrumento: acordes", PB_ACC, PB_BG, 'l');
+        pb_text(232, 182, &AF_S, "SEL cambia", PB_GRAY, PB_BG, 'r');
+    }
+}
+static void pb_par_legend(uint32_t g, pb_slot *L)
+{
+    static char v[4][16];
+    const pb_ppage *G = pb_pp();
+    uint32_t k;
+    L[0].l = "";
+    if (g >= G->ng)
+        return;
+    for (k = 0; k < 4u; k++) {
+        const pb_ps *P = &G->s[g][k];
+        if (!P->l[0])
+            continue;
+        pb_ps_text(P, v[k]);
+        L[k] = (pb_slot){P->l, v[k], 0};
+    }
+}
+static void pb_par_turn(uint32_t k, int32_t d, uint32_t g)
+{
+    const pb_ppage *G = pb_pp();
+    const pb_ps *P;
+    const param_desc_t *ds;
+    int16_t *v;
+    if (g >= G->ng || k < 1u || k > 4u)
+        return;
+    P = &G->s[g][k - 1u];
+    if (!P->l[0])
+        return;
+    v = pb_ps_ref(P, &ds);
+    *v = (int16_t)param_turn(ds, *v, d);
+}
+
 static void pb_legend(uint32_t g, pb_slot *L)
 {
     static char v1[24], v2[12];
@@ -1491,6 +1620,10 @@ static void pb_legend(uint32_t g, pb_slot *L)
     for (i = 0; i < 4u; i++)
         L[i] = (pb_slot){"", "", 0};
     L[0].l = "\xE2\x86\x95";                                 /* ↕ */
+    if (pu.scr == PB_PAR) {
+        pb_par_legend(g, L);
+        return;
+    }
     if (pu.scr == PB_EDIT) {                                 /* (las perillas del sonido: más adelante) */
         L[0].l = "";
         return;
@@ -1762,6 +1895,8 @@ static void pb_page(void)
         pb_draw_glo();
     else if (pu.scr == PB_EDIT)
         pb_draw_edit();
+    else if (pu.scr == PB_PAR)
+        pb_draw_par();
     else if (pu.scr == PB_SAVE && pu.spage == PB_SONGS)
         pb_draw_songs();
     else if (pu.scr == PB_SAVE && pu.spage == PB_TPL)
@@ -1814,6 +1949,16 @@ static uint32_t pb_signature(void)
     PB_MIX(pb.csel);
     PB_MIX(pu.addrole);
     PB_MIX(pb.pl.solo);
+    PB_MIX(pu.pfam | pu.ppage << 2);
+    if (pu.scr == PB_PAR) {                               /* los valores de la página */
+        const pb_ppage *G = pb_pp();
+        uint32_t g2, k2;
+        const param_desc_t *dd;
+        for (g2 = 0; g2 < G->ng; g2++)
+            for (k2 = 0; k2 < 4u; k2++)
+                if (G->s[g2][k2].l[0])
+                    PB_MIX((uint16_t)*pb_ps_ref(&G->s[g2][k2], &dd));
+    }
     PB_MIX(pu.epage | pb_snd[0].fam << 1 | pb_snd[0].var << 5 | pb_snd[1].fam << 8 | pb_snd[1].var << 12);
     PB_MIX(pb.mel | pb.lock << 1 | (uint32_t)(uint8_t)pb.oct << 2 | (uint32_t)pb_shift_view() << 10);
     PB_MIX(pu.spage | pu.scur << 2 | pu.tsel << 8 | (uint32_t)pb_has_saved << 16);
@@ -2158,9 +2303,6 @@ static void pb_save_oct(int d)
             return;
         }
         pb_undo_clear();
-        pb_snd_apply(0);
-        pb_snd_apply(1);
-        song.g[G_BPM] = pb.song.bpm;
         pb.part = 0;
         pu.transp = 0;
         pb_seq_close();
@@ -2255,6 +2397,18 @@ static void pb_turn(uint32_t k, int32_t d)
     }
     if (pu.scr == PB_EDIT)
         return;
+    if (pu.scr == PB_PAR) {                       /* (las de 0–127 de a 4; con SEL, de a 1) */
+        const param_desc_t *dd;
+        const pb_ppage *G = pb_pp();
+        int32_t st = d;
+        if (g < G->ng && k >= 1u && k <= 4u && G->s[g][k - 1u].l[0]) {
+            pb_ps_ref(&G->s[g][k - 1u], &dd);
+            if (dd->fmt != F_ENUM && dd->max - dd->min >= 100 && !pb_sel_held())
+                st = d * 4;
+        }
+        pb_par_turn(k, st, g);
+        return;
+    }
     if (pu.scr != PB_HOME && k == 1u && !pb_sel_held()) {   /* P2, P3: K1 recorre las partes, sin fin */
         pb_row((uint32_t)((((int32_t)pb.part + d) % (int32_t)nt + (int32_t)nt) % (int32_t)nt));
         return;
@@ -2508,8 +2662,24 @@ static void pibot_input(void)
             }
         } else if (b == B_OCTUP || b == B_OCTDN)
             pb_oct(b == B_OCTUP ? 1 : -1);
-        else if (b == B_HOME && (pu.scr == PB_SEQ || pu.scr == PB_GLO || pu.scr == PB_SAVE || pu.scr == PB_EDIT))
+        else if (b == B_HOME && (pu.scr == PB_SEQ || pu.scr == PB_GLO || pu.scr == PB_SAVE || pu.scr == PB_EDIT ||
+                                 pu.scr == PB_PAR))
             pb_seq_close();
+        else if (b == B_FX || b == B_ENV || b == B_LFO) {   /* FX (delay → reverb → modulación), ENV, LFO */
+            uint32_t f = b == B_FX ? PB_FX : b == B_ENV ? PB_ENV : PB_LFO;
+            if (pu.scr == PB_PAR)
+                pu.pgrp[pu.pfam][pu.ppage] = pu.grps[PB_PAR];
+            if (pu.scr == PB_PAR && pu.pfam == f)
+                pu.ppage = (uint8_t)((pu.ppage + 1u) % PB_PF_N[f]);
+            else {
+                pb.seq = pb.rec = 0;
+                pu.scr = PB_PAR;
+                pu.pfam = (uint8_t)f;
+                pu.ppage = 0;
+            }
+            pu.grps[PB_PAR] = pu.pgrp[pu.pfam][pu.ppage];
+            pu.flash_until = fm1_ms + 1400u;
+        }
         else if (b == B_EDIT) {                   /* EDIT: el sonido de los acordes ↔ de la melodía; el teclado va con él */
             if (pu.scr == PB_EDIT)
                 pu.epage = (uint8_t)!pu.epage;

@@ -18,7 +18,12 @@ typedef struct {
     uint8_t snd[4];                              /* familia y variante de acordes y melodía */
     int8_t oct;
     uint8_t lock, rsv[2];
+    int16_t tp[3][P_COUNT];                      /* los parámetros de Skiff de acordes, melodía y batería (FX, ENV, LFO) */
+    int16_t gp[11];                              /* los efectos globales de Skiff (PB_ST_G) */
 } pb_strec_t;
+static const uint8_t PB_ST_TRK[3] = {PB_CHORD_TRK, PB_MEL_TRK, PB_DRUM_TRK};
+static const uint8_t PB_ST_G[11] = {G_DTIME, G_DFDBK, G_DCOLOR, G_DMIX, G_RSIZE, G_RDAMP, G_RTYPE, G_CMODE, G_CRATE,
+                                    G_CDEPTH, G_CFDBK};
 _Static_assert(sizeof(pb_strec_t) <= ST_PAYLOAD_MAX, "la canción de πbot cabe en un objeto del almacén");
 
 static pb_strec_t pb_strec;
@@ -72,6 +77,14 @@ static uint32_t pb_song_sig(void)                /* FNV de la canción y de los 
     for (i = 0; i < sizeof pb.song; i++)
         h = (h ^ b[i]) * 16777619u;
     h = (h ^ (pb_snd[0].fam | pb_snd[0].var << 4 | pb_snd[1].fam << 8 | pb_snd[1].var << 12)) * 16777619u;
+    for (i = 0; i < 3u; i++) {
+        const uint8_t *q = (const uint8_t *)trk[PB_ST_TRK[i]].p;
+        uint32_t j;
+        for (j = 0; j < sizeof trk[0].p; j++)
+            h = (h ^ q[j]) * 16777619u;
+    }
+    for (i = 0; i < sizeof PB_ST_G; i++)
+        h = (h ^ (uint16_t)song.g[PB_ST_G[i]]) * 16777619u;
     return (h ^ (uint32_t)(uint8_t)pb.oct ^ pb.lock << 8) * 16777619u;
 }
 
@@ -90,6 +103,13 @@ static int pb_store_put(uint32_t obj)
     pb_strec.snd[3] = pb_snd[1].var;
     pb_strec.oct = pb.oct;
     pb_strec.lock = pb.lock;
+    {
+        uint32_t i;
+        for (i = 0; i < 3u; i++)
+            memcpy(pb_strec.tp[i], trk[PB_ST_TRK[i]].p, sizeof pb_strec.tp[i]);
+        for (i = 0; i < sizeof PB_ST_G; i++)
+            pb_strec.gp[i] = song.g[PB_ST_G[i]];
+    }
     return st_save(obj, &pb_strec, sizeof pb_strec);
 }
 /* leer: 1 si hay una canción válida (queda en pb_strec), 0 si no */
@@ -117,6 +137,8 @@ static void pb_store_use(void)                   /* lo leído pasa a ser la canc
     pb.lock = pb_strec.lock & 1u;
 }
 
+static void pb_store_sounds(void);
+
 /* las llamadas de pibot_ui.c */
 static int pb_save_song(void)                    /* 0 guardada */
 {
@@ -133,11 +155,12 @@ static int pb_saved_name(char *b, uint32_t n)    /* 1 hay una guardada: su nombr
     b[n - 1u] = 0;
     return 1;
 }
-static int pb_load_saved(void)                   /* 1 cargada */
+static int pb_load_saved(void)                   /* 1 cargada, con sus sonidos */
 {
     if (!pb_store_get(PB_ST_SAVED))
         return 0;
     pb_store_use();
+    pb_store_sounds();
     return 1;
 }
 /* al encender: lo último (el autoguardado), si hay; si no, la de fábrica que pibot_boot ya cargó */
@@ -170,11 +193,25 @@ static void pb_autosave_tick(void)
 }
 
 /* web_power_on / main.c: después de pibot_boot */
+/* los sonidos de lo leído: el preset de cada uno y encima sus parámetros como quedaron (FX, ENV, LFO) */
+static void pb_store_sounds(void)
+{
+    uint32_t i, j;
+    pb_snd_apply(0);
+    pb_snd_apply(1);
+    for (i = 0; i < 3u; i++) {
+        track_t *t = &trk[PB_ST_TRK[i]];
+        for (j = 0; j < P_COUNT; j++)            /* dentro de los rangos de Skiff (params.c TP) */
+            t->p[j] = (int16_t)clamp(pb_strec.tp[i][j], TP[j].min, TP[j].max);
+    }
+    for (i = 0; i < sizeof PB_ST_G; i++)
+        song.g[PB_ST_G[i]] = (int16_t)clamp(pb_strec.gp[i], GP[PB_ST_G[i]].min, GP[PB_ST_G[i]].max);
+    song.g[G_BPM] = pb.song.bpm;
+}
 static void pibot_store_boot(void)
 {
     if (!pb_store_boot())
         return;
-    pb_snd_apply(0);
-    pb_snd_apply(1);
-    song.g[G_BPM] = pb.song.bpm;
+    pb_store_sounds();
+    pb_auto.sig = pb_auto.seen = pb_song_sig();
 }

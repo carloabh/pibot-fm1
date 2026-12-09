@@ -196,8 +196,8 @@ tap(BB.OCTUP);
 check("borrar con OCT+: vuelve a las partes de antes", ex.web_pb_npart() === n0, `${ex.web_pb_npart()} partes`);
 turn(0, 1);
 // un botón sin uso lo dice
-tap(0);
-check("FX: «sin uso todavía»", cstr(ex.web_pb_toast()) === "FX: sin uso todavía", cstr(ex.web_pb_toast()));
+tap(8);
+check("ARP: «sin uso todavía»", cstr(ex.web_pb_toast()) === "ARP: sin uso todavía", cstr(ex.web_pb_toast()));
 png("10-aviso");
 
 // ---- HOME P2 (pivote) y P3 (batería): HOME pasa de página, en loop
@@ -421,6 +421,33 @@ tap(BB.OCTUP);
 check("cargar la guardada", cstr(ex.web_pb_song_name()) === myName && ex.web_pb_npart() === myParts, cstr(ex.web_pb_toast()));
 ex.web_buttons(SELMASK | 1 << 7); render(60); ex.web_buttons(0); render(60);
 check("SEL + SAVE: guarda", cstr(ex.web_pb_toast()) === "guardada");
+
+// ---- FX · ENV · LFO: parámetros de Skiff
+const FXB = 0, ENVB = 2, LFOB = 3, PATK = ex.web_pid(0), PLRATE = ex.web_pid(1), PDLY = ex.web_pid(2), GDMIX = ex.web_pid(3);
+tap(FXB);
+check("FX: delay", ex.web_pb_scr() === 7);
+const dm0 = ex.web_g(GDMIX);
+turn(EN.K4, -2);
+check("FX delay K4: la mezcla del delay de Skiff", ex.web_g(GDMIX) < dm0, `${dm0} → ${ex.web_g(GDMIX)}`);
+turn(0, 1);
+const sd0 = ex.web_tp(0, PDLY);
+turn(EN.K2, 3);
+check("FX delay, grupo 2 K2: el envío de los acordes", ex.web_tp(0, PDLY) > sd0, `${sd0} → ${ex.web_tp(0, PDLY)}`);
+png("32-fx-delay");
+tap(FXB);
+check("FX otra vez: reverb", ex.web_pb_scr() === 7);
+png("33-fx-reverb");
+tap(ENVB);
+const at0 = ex.web_tp(0, PATK);
+turn(EN.K1, 5);
+check("ENV K1: el ataque del instrumento activo (acordes)", ex.web_tp(0, PATK) === at0 + 20, `${at0} → ${ex.web_tp(0, PATK)}`);
+png("34-env");
+tap(LFOB);
+const lr0 = ex.web_tp(0, PLRATE);
+turn(EN.K1, 1);
+check("LFO K1: la velocidad del LFO", ex.web_tp(0, PLRATE) !== lr0);
+png("35-lfo");
+tap(HOMEB);
 
 // ---- deshacer (SEL + REC)
 const tU = ex.web_pb_part_tonic(0), lU = ex.web_pb_loops(0);

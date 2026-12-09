@@ -379,3 +379,15 @@ Tres reglas: si algo existe, se ve; el mismo gesto hace lo mismo en todas partes
   "nada que deshacer". Cargar otra canción vacía la lista. El panel de SEL mantenido suma "REC deshace".
 - (técnico) 8 pasos (el prototipo guarda 40): en el FM-1 cada paso es una canción entera en RAM (unos 1,5 KB). A
   medir en el aparato si caben más. Deshacer no toca los sonidos (el prototipo también los volvía atrás).
+
+## Port 10: FX, ENV y LFO
+- FX, ENV y LFO abren pantallas con los parámetros reales de Skiff (sus tablas TP y GP, escritos con su propio formato:
+  "1/8", "47%", "1.22s"). Nada inventado: cada fila es un parámetro de Skiff.
+  - FX (pulsar otra vez cambia de página): delay (tiempo, repeticiones, color, mezcla), reverb (tipo, tamaño,
+    apagado) y modulación (modo, velocidad, profundidad, realimentación). Cada página tiene un segundo grupo
+    (SELECT) con los envíos de acordes, melodía y batería.
+  - ENV: ataque, caída, sostén y suelta del instrumento activo (acordes o melodía; SEL cambia).
+  - LFO: velocidad, forma, altura y filtro; grupo 2: entrada, volumen, timbre y fase. También del instrumento activo.
+- Perillas: en los rangos largos cada paso avanza 4; con SEL mantenido, de a 1 (ajuste fino).
+- Estos ajustes se guardan con la canción (guardada y autoguardado).
+- (aparato) Falta oír en el FM-1 que los envíos y el LFO suenen como en el simulador.
