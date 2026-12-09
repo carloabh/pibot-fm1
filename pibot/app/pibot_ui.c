@@ -4351,6 +4351,14 @@ static void pb_oct(int d)
     }
 }
 
+/* (Port 23) las luces de los botones que son de πbot (ui_input.c ui_leds las junta con las de Skiff): SEL encendido con el
+ * teclado de melodía */
+static void pb_leds(uint8_t *nl)
+{
+    led_clear(nl, panel.btn[B_SCL]);
+    if (pb.mel)
+        led_put(nl, panel.btn[B_SCL], 1);
+}
 static void pibot_input(void)
 {
     static const char *const NAME[NB] = {"FX", "SEL", "ENV", "LFO", "EDIT", "GLO", "HOME", "SAVE", "ARP", "SEQ", "PLAY",

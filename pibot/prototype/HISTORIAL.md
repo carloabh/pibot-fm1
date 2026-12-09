@@ -590,3 +590,8 @@ Tres reglas: si algo existe, se ve; el mismo gesto hace lo mismo en todas partes
   bajo 2 dB debajo, la batería cerca, el limitador casi quieto. Y pruebas de todo lo de arriba.
 - (técnico) `zig cc` compila las pruebas del núcleo en este PC (no hay `cc`).
 - (aparato) Sigue sin medir la CPU en el FM-1. El bajo, en el parlante del FM-1, se va a oír poco (65–100 Hz).
+
+## Port 23: la luz de SEL
+- SEL se enciende mientras el teclado está en melodía, y se apaga al volver a acordes (también con el pánico).
+- (técnico) `firmware/src/ui_input.c` ui_leds llama a `pb_leds` (πbot) antes de juntar las luces; las demás siguen
+  siendo las de Skiff.

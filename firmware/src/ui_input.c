@@ -382,6 +382,9 @@ static void smk_leds_out(const uint8_t *nl, const uint8_t *nd, const uint8_t *nb
     smk_pads_out(nl, nd, nb, nm);
 }
 #endif
+#if PIBOT
+static void pb_leds(uint8_t *nl);                      /* (πbot) sus luces: pibot/app/pibot_ui.c */
+#endif
 static void ui_leds(void)
 {
     uint8_t nl[FM1_NCOL] = {0}, nd[FM1_NCOL] = {0}, own[FM1_NCOL] = {0}, og[FM1_NCOL] = {0}, nb[FM1_NCOL] = {0};
@@ -426,6 +429,9 @@ static void ui_leds(void)
         led_put(sg, LED_KEY0 + k, mode == LEDS_INV ? !in && idle : (int)in);   /* (INV: the active ones dark) */
         led_put(sm, LED_KEY0 + k, in && !rt && (idle || mode != LEDS_INV));
     }
+#if PIBOT
+    pb_leds(nl);
+#endif
     for (k = 0; k < NB; k++)
         led_put(nd, panel.btn[k], 1);
     if (song.playing || seq_counting())                 /* playing: PLAY's green, its own LED dark in every mode */

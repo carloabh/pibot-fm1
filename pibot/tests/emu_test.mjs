@@ -425,6 +425,8 @@ png("27-generada");
 // ---- SEL: un toque cambia el teclado (acordes ↔ melodía); mantenido es SHIFT
 tap(BB.SEL);
 check("SEL (toque): teclado de melodía", ex.web_pb_mel() === 1 && cstr(ex.web_pb_toast()) === "teclado: melodía", cstr(ex.web_pb_toast()));
+render(100);
+check("melodía: la luz de SEL encendida", (ex.web_lit_buttons() >> BB.SEL & 1) === 1, ex.web_lit_buttons().toString(2));
 keyDown(6); render(60);
 check("melodía: cada tecla su nota (la 7.ª tecla, Si3 = 59)", last().length === 1 && last()[0] === 59, JSON.stringify(last()));
 keyUp(6); render(60);
@@ -444,6 +446,8 @@ check("SEL + sostén: pedal con el bajo en la tónica", cstr(ex.web_pb_toast()) 
 keyUp(BLACK[9]); render(60);
 ex.web_buttons(SELMASK | 1 << B.PLAY); render(60); ex.web_buttons(0); render(60);
 check("SEL + PLAY: pánico", cstr(ex.web_pb_toast()) === "pánico: todo en silencio" && ex.web_pb_mel() === 0, cstr(ex.web_pb_toast()));
+render(100);
+check("acordes: la luz de SEL apagada", (ex.web_lit_buttons() >> BB.SEL & 1) === 0, ex.web_lit_buttons().toString(2));
 
 // ---- EDIT: el sonido de los acordes y de la melodía (familias de πbot → presets de Skiff)
 const EDITB = 4, PRESETS = 2, ALGO = 1;
