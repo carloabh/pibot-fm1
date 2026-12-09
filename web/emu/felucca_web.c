@@ -667,6 +667,13 @@ EXPORT uint32_t web_pb_hits(void) { return pb.hits; }
 EXPORT uint32_t web_pb_play_part(void) { return pb.playing ? pb.pl.part : 255u; }
 EXPORT uint32_t web_pb_row(void) { return pu.row; }
 EXPORT uint32_t web_pb_loops(uint32_t i) { return pb.song.part[i].loops; }
+EXPORT uint32_t web_pb_npart(void) { return pb.song.npart; }
+EXPORT uint32_t web_pb_part_tonic(uint32_t i) { return pb.song.part[i].key.tonic; }
+EXPORT uint32_t web_pb_part_mode(uint32_t i) { return pb.song.part[i].key.mode; }
+EXPORT uint32_t web_pb_part_prog(uint32_t i) { return pb.song.part[i].prog; }
+EXPORT uint32_t web_pb_part_locked(uint32_t i) { return (pb.song.part[i].flags & PV_PF_LOCK) != 0; }
+EXPORT uint32_t web_pb_grp(void) { return pb_grp(); }
+EXPORT const char *web_pb_toast(void) { return (int32_t)(pu.toast_until - fm1_ms) > 0 ? pu.toast : ""; }
 EXPORT void web_pb_test_drums(uint32_t style)   /* (la demo no trae batería: un estilo en todas las partes) */
 {
     uint32_t i;

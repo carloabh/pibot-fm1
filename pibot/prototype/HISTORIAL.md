@@ -273,6 +273,10 @@ Tres reglas: si algo existe, se ve; el mismo gesto hace lo mismo en todas partes
 - La fuente: la de Skiff (Barlow Condensed) con á é í ó ú ñ ¿ ¡ × ∞ (`pibot/tools/gen_font.py`, sólo para πbot). El ▶
   y la ↕ se dibujan (la fuente no los trae).
 - La pantalla se vuelve a dibujar sólo cuando cambia lo que muestra.
-- Todavía no: la fila "+ agregar", los grupos 2 y 3 de SELECT (modo y bloqueo; borrar), SEL + K1 para mover, REC en
-  HOME, los avisos, P2 y P3, y los demás botones (por ahora no hacen nada).
-- Pruebas: 6 más en `pibot/tests/emu_test.mjs` (K1, K1 sin fin, K3, K4, PLAY desde la parte elegida).
+- La fila "+" (K2: una sección que existe o "nueva: rol"; OCT+ la agrega al final), los grupos de SELECT (sección ·
+  tono · vueltas; modo · bloquear; borrar: K2 "sí", OCT+ confirma, OCT− cancela), SEL + K1 mueve la parte (con la
+  canción detenida) y los avisos (una línea sobre el pie, 1,7 s). Los botones que todavía no tienen pantalla lo dicen:
+  "EDIT: sin uso todavía", como el prototipo.
+- Todavía no: REC en HOME, la vista de SEL mantenido, el toque de SEL (teclado de melodía), HOME para pasar a P2 y P3.
+- Pruebas: 19 más en `pibot/tests/emu_test.mjs` (K1–K4, PLAY desde la parte elegida, SELECT, modo, bloqueo, agregar,
+  mover, borrar, avisos).

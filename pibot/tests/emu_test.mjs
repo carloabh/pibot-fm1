@@ -135,7 +135,7 @@ check("HOME: arranca en la parte 1", ex.web_pb_row() === 0);
 turn(EN.K1, 1);
 check("K1: la parte 2 (Coro en G) manda en el teclado", ex.web_pb_row() === 1 && ex.web_pb_tonic() === 7, `fila ${ex.web_pb_row()} tónica ${ex.web_pb_tonic()}`);
 turn(EN.K1, -2);
-check("K1 sin fin: de la 1ª hacia atrás, la última", ex.web_pb_row() === 3, `fila ${ex.web_pb_row()}`);
+check("K1 sin fin: de la 1ª hacia atrás, la fila +", ex.web_pb_row() === 4, `fila ${ex.web_pb_row()}`);
 turn(EN.K1, 1);
 turn(EN.K3, 2);
 check("K3: el tono de la parte sube 2 (C → D)", ex.web_pb_tonic() === 2, `tónica ${ex.web_pb_tonic()}`);
@@ -152,6 +152,53 @@ check("PLAY desde la parte elegida (3, Puente)", ex.web_pb_play_part() === 2, `s
 png("5-play-puente");
 ex.web_buttons(1 << B.PLAY); render(60); ex.web_buttons(0);
 render(500);
+
+// ---- HOME P1: grupos de SELECT, bloqueo, borrar, agregar, mover, avisos
+const BB = { SEL: 1, EDIT: 4, OCTDN: 12, OCTUP: 13 };
+const tap = (b) => { ex.web_buttons(1 << b); render(60); ex.web_buttons(0); render(60); };
+const cstr = (p) => { const m = new Uint8Array(mem.buffer); let e = p; while (m[e]) e++; return Buffer.from(m.subarray(p, e)).toString("utf8"); };
+turn(EN.K1, -10); turn(EN.K1, 0);
+while (ex.web_pb_row() !== 0) turn(EN.K1, 1);
+turn(0, 1);                                                         // SELECT: grupo 2
+check("SELECT: grupo 2 (modo · bloqueo)", ex.web_pb_grp() === 1);
+png("6-select");
+turn(EN.K2, 1);
+check("grupo 2, K2: el modo cambia (mayor → menor)", ex.web_pb_part_mode(0) === 1, `modo ${ex.web_pb_part_mode(0)}`);
+turn(EN.K2, -1);
+turn(EN.K3, 1);
+check("grupo 2, K3: bloquea la parte", ex.web_pb_part_locked(0) === 1);
+turn(0, -1);
+const t0 = ex.web_pb_part_tonic(0);
+turn(EN.K3, 1);
+check("bloqueada: K3 no cambia el tono", ex.web_pb_part_tonic(0) === t0);
+png("7-bloqueada");
+turn(0, 1); turn(EN.K3, -1); turn(0, -1);
+check("desbloqueada", ex.web_pb_part_locked(0) === 0);
+// agregar: la fila "+", K2 la 2ª sección existente, OCT+
+const n0 = ex.web_pb_npart();
+while (ex.web_pb_row() !== n0) turn(EN.K1, 1);
+turn(EN.K2, 1);
+png("8-agregar");
+tap(BB.OCTUP);
+check("+ y OCT+: agrega una parte al final", ex.web_pb_npart() === n0 + 1 && ex.web_pb_row() === n0, `${n0} → ${ex.web_pb_npart()}`);
+check("la parte nueva usa la sección elegida", ex.web_pb_part_prog(n0) === 1, `sección ${ex.web_pb_part_prog(n0)}`);
+// mover: SEL + K1
+const pmoved = ex.web_pb_part_prog(n0);
+ex.web_buttons(1 << BB.SEL); render(40); ex.web_enc(EN.K1, -1); render(60); ex.web_buttons(0); render(60);
+check("SEL + K1: mueve la parte un lugar arriba", ex.web_pb_row() === n0 - 1 && ex.web_pb_part_prog(n0 - 1) === pmoved, `fila ${ex.web_pb_row()}`);
+check("aviso «parte movida»", cstr(ex.web_pb_toast()) === "parte movida", cstr(ex.web_pb_toast()));
+// borrar: grupo 3, K2 sí, OCT+
+turn(0, 2);
+check("SELECT: grupo 3 (borrar)", ex.web_pb_grp() === 2);
+turn(EN.K2, 1);
+png("9-borrar");
+tap(BB.OCTUP);
+check("borrar con OCT+: vuelve a las partes de antes", ex.web_pb_npart() === n0, `${ex.web_pb_npart()} partes`);
+turn(0, 1);
+// un botón sin uso lo dice
+tap(BB.EDIT);
+check("EDIT: «sin uso todavía»", cstr(ex.web_pb_toast()) === "EDIT: sin uso todavía", cstr(ex.web_pb_toast()));
+png("10-aviso");
 
 console.log(fails ? `pibot: ${fails} FALLAN` : "pibot: todo ok");
 process.exit(fails ? 1 : 0);
