@@ -33,3 +33,11 @@ Los avisos son pequeños: una línea corta y gris; nada de mensajes grandes. Men
 - Cada cambio de sonido o de comportamiento se prueba: pruebas en C, y en el simulador con capturas.
 - Lo que solo se puede verificar en el aparato (CPU, flash, chip) se dice explícitamente; Carlo prueba en su FM-1.
 - No inventar parámetros de Skiff: buscarlos en su código.
+
+## Cambios a πbot durante el port (acordado con Carlo)
+- Arreglos técnicos (errores, rendimiento, memoria, adaptarse a Skiff): se hacen sin preguntar y se le cuentan a
+  Carlo al final.
+- Un cambio que Carlo notaría al tocar (respuesta de las teclas, qué hace un botón, qué muestra una pantalla):
+  primero se le explica por qué y se le pregunta.
+- Todo cambio queda anotado en `pibot/prototype/HISTORIAL.md`.
+- Si se toca `pibot/core/`, las 177 pruebas tienen que seguir pasando.
