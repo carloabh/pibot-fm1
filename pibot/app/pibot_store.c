@@ -17,7 +17,7 @@ typedef struct {
     pv_song song;
     uint8_t snd[4];                              /* familia y variante de acordes y melodía */
     int8_t oct;
-    uint8_t lock, rsv[2];
+    uint8_t lock, kit, rsv;                      /* kit: EDIT P3 (0 el del estilo) */
     int16_t tp[3][P_COUNT];                      /* los parámetros de Skiff de acordes, melodía y batería (FX, ENV, LFO) */
     int16_t gp[11];                              /* los efectos globales de Skiff (PB_ST_G) */
     pb_arpset arp;                               /* (2) el ARP */
@@ -89,7 +89,7 @@ static uint32_t pb_song_sig(void)                /* FNV de la canción y de los 
     }
     for (i = 0; i < sizeof PB_ST_G; i++)
         h = (h ^ (uint16_t)song.g[PB_ST_G[i]]) * 16777619u;
-    return (h ^ (uint32_t)(uint8_t)pb.oct ^ pb.lock << 8) * 16777619u;
+    return (h ^ (uint32_t)(uint8_t)pb.oct ^ pb.lock << 8 ^ (uint32_t)pb_kit << 9) * 16777619u;
 }
 
 static int pb_store_put(uint32_t obj)
@@ -107,6 +107,7 @@ static int pb_store_put(uint32_t obj)
     pb_strec.snd[3] = pb_snd[1].var;
     pb_strec.oct = pb.oct;
     pb_strec.lock = pb.lock;
+    pb_strec.kit = pb_kit;
     {
         uint32_t i;
         for (i = 0; i < 3u; i++)
@@ -143,6 +144,7 @@ static void pb_store_use(void)                   /* lo leído pasa a ser la canc
     }
     pb.oct = (int8_t)(pb_strec.oct < -2 ? -2 : pb_strec.oct > 2 ? 2 : pb_strec.oct);
     pb.lock = pb_strec.lock & 1u;
+    pb_kit = (uint8_t)(pb_strec.kit % (PV_NKIT + 1u));
     pb_as = pb_strec.arp;
     pb_arp_fix(&pb_as);
 }

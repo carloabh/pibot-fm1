@@ -708,6 +708,17 @@ EXPORT uint32_t web_pb_auto_ok(void) { return (uint32_t)pb_store_get(PB_ST_AUTO)
 EXPORT const char *web_pb_rec_name(void) { return pb_strec.song.name; }
 EXPORT uint32_t web_pb_flash_ok(void) { return flash_ok; }
 EXPORT uint32_t web_pb_scur(void) { return pu.scur; }
+EXPORT int32_t web_pb_edit(uint32_t f)   /* (πbot) EDIT: kit, filtro de los acordes, KIT de Skiff, macro K1, grupo */
+{
+    switch (f) {
+    case 0: return pb_kit;
+    case 1: return trk[0].p[P_ITYPE] == IT_FILTER;
+    case 2: return trk[0].p[P_IA];
+    case 3: return trk[3].p[P_E0];
+    case 4: return trk[0].p[PB_MAC_ID[pb_mac_eng(0)][0]];
+    default: return trk[3].p[P_E1];
+    }
+}
 EXPORT uint32_t web_pb_arpn(void) { return pa.lastnote; }   /* (πbot) ARP: la última nota que encendió */
 EXPORT uint32_t web_pb_arp(uint32_t f) { const uint8_t *a = &pb_as.mode; return f < 5u ? a[f] : pu.apage; }   /* (πbot) */
 EXPORT int32_t web_tp(uint32_t t, uint32_t id) { return trk[t % NTRK].p[id % P_COUNT]; }   /* (πbot) FX ENV LFO */

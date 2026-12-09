@@ -624,6 +624,21 @@ static void pb_keys(void)
     pb.prev = cur;
 }
 
+/* ------------------------------------------------------- el kit (EDIT P3) --- */
+/* el kit de la batería: 0 el que sugiere el estilo de la parte (pv_drum_kit), 1..PV_NKIT uno para todas. Los kits de
+ * πbot como KIT del motor DRUM de Skiff (eng_drum.c): acústica STD, 808 80, lo-fi 77, cuarto DEEP, escobillas TIGHT,
+ * electro 10, tambores PERC */
+static const uint8_t PB_KIT_DK[PV_NKIT] = {DK_STD, DK_80, DK_77, DK_DEEP, DK_TIGHT, DK_10, DK_PERC};
+static uint8_t pb_kit;
+static uint32_t pb_kit_now(uint32_t style)
+{
+    return pb_kit ? (pb_kit - 1u) % PV_NKIT : style ? (uint32_t)pv_drum_kit((int)style) % PV_NKIT : 0u;
+}
+static void pb_drum_kit(uint32_t style)      /* antes de tocar la batería de ese estilo */
+{
+    trk[PB_DRUM_TRK].p[P_E0] = PB_KIT_DK[pb_kit_now(style)];
+}
+
 /* ------------------------------------------------------------ la canción --- */
 static void pb_song_off(void)
 {
@@ -662,6 +677,7 @@ static void pb_tick(void)
             trk_note_off(&trk[PB_DRUM_TRK], PB_GM[i]);
             pb.dr[i] = 0;
         }
+    pb_drum_kit(pb.song.part[pb.pl.part].drum & PV_DRUM_STYLE);
     m = pv_player_drum(&pb.pl, vel);
     for (i = 0; i < PV_NDV; i++)
         if (m & (1 << i)) {
@@ -745,6 +761,7 @@ static void pb_aud_block(uint32_t n)
             pb_aud.on = 0;
             break;
         }
+        pb_drum_kit(pb_aud.style);
         m = pv_drum_hits_m(pb_aud.style, pb_aud.seed, pb_aud.en, pb.song.meter, pb_aud.i, (int)(4u * bar), 0,
                            pb_aud.i == 0, vel);
         for (v = 0; v < PV_NDV; v++)
@@ -883,6 +900,7 @@ static void pb_gen_block(uint32_t n)
         if (pb_gen.drums && L) {
             uint8_t vel[PV_NDV];
             uint32_t lp = pb_gen.dpos % L, ds = pb_gen_ds();
+            pb_drum_kit(ds);
             int m = pv_drum_hits_m((int)ds, pb_gen.seed % 4u, 0, pb.song.meter, (int)lp, (int)L, 0, lp == 0u, vel);
             for (v = 0; v < PV_NDV; v++)
                 if (m & (1 << v)) {

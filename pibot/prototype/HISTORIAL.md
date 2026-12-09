@@ -410,3 +410,20 @@ Tres reglas: si algo existe, se ve; el mismo gesto hace lo mismo en todas partes
   El azar y "humano" usan un generador de números propio.
 - Se guarda con la canción (el registro pasa a la versión 2; lo guardado con la 1 se lee con el ARP de fábrica).
 - ARP ya no dice "sin uso todavía": todos los botones tienen su función.
+
+## Port 12: EDIT completo (macros, filtro, batería)
+- EDIT P1/P2 como el prototipo (drawSnd): la familia, la variante y, en el grupo 1, cuatro macros en barras (K1–K4).
+  Las macros son parámetros reales del motor de Skiff, con nombre en castellano (a decidir con Carlo: el prototipo
+  tenía macros propias por familia, como Martillo o Leslie, que dependían de su síntesis):
+  - ANALOG: Brillo (CUTOFF), Resonan. (RES), Grosor (DETUNE), Ruido (NOISE).
+  - FM6: Brillo (MOD LVL), Golpe (MOD ENV), Ratio (RATIO), Grosor (DETUNE).
+- Grupo 2 (SELECT): el filtro propio del instrumento, con su curva: tipo (bajos, banda, altos), corte, resonancia y
+  drive. Es el INSERT FILTR de Skiff y su DIST; se enciende al tocarlo (abierto hasta entonces).
+- Cambiar de familia o de variante conserva los envíos a los efectos y el filtro propio (como el prototipo, que los
+  guarda por instrumento). Las macros vuelven a las del preset nuevo.
+- EDIT P3: la batería (drawSndD): K1 o PRESETS el kit (estilo = el que sugiere el estilo de cada parte, o uno para
+  todas), K2 tono, K3 caída, K4 volumen. Cambiar el kit lo hace escuchar. EDIT pasa acordes → melodía → batería; P3
+  no cambia el teclado.
+- Los kits de πbot son kits del motor DRUM de Skiff (a probar con Carlo si suenan como su nombre): acústica STD,
+  808 80, lo-fi 77, cuarto DEEP, escobillas TIGHT, electro 10, tambores PERC.
+- El kit elegido se guarda con la canción.
