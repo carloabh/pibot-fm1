@@ -3229,11 +3229,24 @@ static void pb_shift_panel(pb_slot *L)
     if (mover)
         L[0] = (pb_slot){"mover", "", 0};
 }
+/* (Port 29) la leyenda del pie y, con SELECT, el nombre de cada grupo. Primero los nombres y después la leyenda: las
+ * leyendas escriben sus valores en búferes propios (static), y el nombre de cada grupo arma la leyenda de ese grupo;
+ * al revés, los rótulos del grupo actual quedaban con los valores del último (el filtro en EDIT) */
+#define PB_NGRP 8u
+static uint32_t pb_footer_legend(pb_slot *L, char (*nm)[16])
+{
+    uint32_t i, gn = pb_grp_count();
+    if (pb_hot(PB_HOT_SELECT))
+        for (i = 0; i < gn && i < PB_NGRP; i++)
+            pb_grp_name(i, nm[i], 16);
+    pb_legend(pb_grp(), L);
+    return gn;
+}
 static void pb_footer(void)
 {
     pb_slot L[4];
-    uint32_t i, gn = pb_grp_count(), gi = pb_grp(), fl = pb_hot(PB_HOT_SELECT);
-    pb_legend(gi, L);
+    char nm[PB_NGRP][16];
+    uint32_t i, gn = pb_footer_legend(L, nm), gi = pb_grp(), fl = pb_hot(PB_HOT_SELECT);
     if (pb_shift_view()) {
         pb_shift_panel(L);
         gn = 1;
@@ -3246,10 +3259,8 @@ static void pb_footer(void)
         if (fl) {
             cv_rect(0, 184, 240, 19, PB_BAR);
             pb_text(8, 200, &AF_S, "SELECT", PB_RGB(0x5f, 0x5e, 0x5a), PB_BAR, 'l');
-            for (i = 0; i < gn; i++) {
-                char nm[16];
-                pb_grp_name(i, nm, sizeof nm);
-                pb_text(x0 + (int32_t)i * (sw + gap) + sw / 2, 200, i == gi ? &AF_M : &AF_S, nm,
+            for (i = 0; i < gn && i < PB_NGRP; i++) {
+                pb_text(x0 + (int32_t)i * (sw + gap) + sw / 2, 200, i == gi ? &AF_M : &AF_S, nm[i],
                         i == gi ? PB_ACC : PB_GRAY, PB_BAR, 'c');
             }
         }

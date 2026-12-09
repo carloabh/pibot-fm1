@@ -825,6 +825,18 @@ EXPORT void web_pb_lfo_set(uint32_t i, uint32_t depth, uint32_t dest, uint32_t t
     pb_lfo[i & 1u].dest = (uint8_t)dest;
     pb_lfo[i & 1u].tgt = (uint8_t)tgt;
 }
+/* (Port 29) lo que dice el pie para la perilla k (0..3): "rótulo=valor", como lo arma pb_footer */
+EXPORT const char *web_pb_foot(uint32_t k)
+{
+    static char b[48];
+    pb_slot L[4];
+    char nm[PB_NGRP][16];
+    (void)pb_footer_legend(L, nm);
+    strcpy(b, L[k & 3u].l);
+    strcat(b, "=");
+    strcat(b, L[k & 3u].v);
+    return b;
+}
 EXPORT void web_pb_redraw(void) { pet.t = fm1_ms; pu.drawn = 0; pibot_draw(); }   /* (Port 25, 28) la pantalla entera, ya (sin un paso más de la mascota) */
 EXPORT int32_t web_pb_pet(uint32_t f)
 {

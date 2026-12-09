@@ -917,5 +917,26 @@ render(4000);
   ex.web_pb_snd_set(0, 0, 0); tap(PB.HOME); render(2500);
 }
 
+// ---- (Port 29) EDIT: al volver del filtro con SELECT, el pie muestra los valores de la página principal ----
+{
+  const PB = { EDIT: 4, HOME: 6 }, foot = () => [0, 1, 2, 3].map((k) => cstr(ex.web_pb_foot(k)));
+  keys = 0; ex.web_keys(0); ex.web_pb_set_mel(0); render(300);
+  for (const [dest, fam, v, nm] of [[0, 2, 3, "VOX PAD"], [1, 9, 4, "GLIDE LEAD"], [0, 0, 0, "PIANO"]]) {
+    ex.web_pb_snd_set(dest, fam, v); render(100);
+    tap(PB.HOME);
+    while (ex.web_pb_scr() !== 6 || ex.web_pb_mv(6) !== dest) tap(PB.EDIT);
+    turn(0, 1); render(100);                                         // SELECT: el filtro
+    const filt = foot();
+    turn(0, 1); render(100);                                         // SELECT otra vez: la principal (el nombre de cada grupo a la vista)
+    const hot = foot();
+    render(3000);                                                    // sin el destello de SELECT
+    const cold = foot();
+    check(`EDIT ${nm}: volver del filtro con SELECT, el pie con los valores de la principal`,
+          hot.join("|") === cold.join("|") && hot.join("|") !== filt.join("|"), `${hot.join(" ")} / ${cold.join(" ")}`);
+    if (fam === 2) png("edit-select-vuelta");
+  }
+  ex.web_pb_set_mel(0); tap(PB.HOME);
+}
+
 console.log(fails ? `pibot: ${fails} FALLAN` : "pibot: todo ok");
 process.exit(fails ? 1 : 0);

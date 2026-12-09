@@ -679,3 +679,11 @@ Carlo: la mascota por toda la pantalla no funciona. Vuelve a la franja de arriba
   escena a la derecha se leen siempre. La lámina pasa de 40 x 30 a 40 x 27 caracteres (las escenas se calculan con
   su alto: se ajustan solas).
 - (técnico) Se quitó el redibujo por filas del Port 25; vuelve el de la franja de 24 filas.
+
+## Port 29: lo que Carlo vio en el emulador publicado
+1. EDIT: al volver de la página de filtro a la principal con SELECT, el pie mostraba los rótulos de la principal
+   con los valores del filtro ("Brillo bajos", "Vocal abierto"). Las leyendas escriben sus valores en búferes
+   propios, y mientras SELECT muestra el nombre de cada grupo se arma la leyenda de cada uno: el último (el filtro)
+   pisaba los valores. Ahora primero los nombres y después la leyenda del grupo actual (`pb_footer_legend`); vale
+   para todas las pantallas con grupos. Prueba: con el destello de SELECT y sin él, el pie dice lo mismo (VOX PAD,
+   GLIDE LEAD, PIANO); con el orden de antes, falla como lo vio Carlo.
