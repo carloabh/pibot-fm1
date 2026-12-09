@@ -6,7 +6,8 @@
  *   OBJ_PROJECT0 + 1  el autoguardado: lo último, para volver a encender donde se dejó
  * El registro: "PIB1", la versión, el tamaño de pv_song, la canción, los sonidos y el teclado. */
 #define PB_ST_MAGIC 0x31424950u                  /* "PIB1" */
-#define PB_ST_VER 4u                             /* 2: con el ARP (la 1 se lee sin él); 3: con las LFO; 4: los tipos de FX */
+#define PB_ST_VER 5u                             /* 2: con el ARP (la 1 se lee sin él); 3: con las LFO; 4: los tipos de FX;
+                                                  * 5: el bajo */
 #define PB_ST_SAVED (OBJ_PROJECT0)
 #define PB_ST_AUTO (OBJ_PROJECT0 + 1u)
 #define PB_AUTO_IDLE_MS 3000u                    /* el autoguardado espera 3 s sin cambios (y sin nada sonando) */
@@ -24,11 +25,13 @@ typedef struct {
     pb_lfoset lfo[2];                            /* (3) las dos LFO */
     int16_t mst[4];                              /* (3) FX master: filtro, saturación, compresión, brillo */
     int16_t fxt[4];                              /* (4) los tipos de delay, reverb y modulación; el pre-delay */
+    uint8_t bass[2];                             /* (5) el bajo: familia y variante (EDIT P4) */
 } pb_strec_t;
 #define PB_ST_RSZ(x) (((x) + 3u) & ~(size_t)3u)  /* el registro viejo terminaba ahí, redondeado como el struct */
 #define PB_ST_V1_SIZE PB_ST_RSZ(offsetof(pb_strec_t, arp))
 #define PB_ST_V2_SIZE PB_ST_RSZ(offsetof(pb_strec_t, lfo))
 #define PB_ST_V3_SIZE PB_ST_RSZ(offsetof(pb_strec_t, fxt))
+#define PB_ST_V4_SIZE PB_ST_RSZ(offsetof(pb_strec_t, bass))
 static const uint8_t PB_ST_TRK[3] = {PB_CHORD_TRK, PB_MEL_TRK, PB_DRUM_TRK};
 static const uint8_t PB_ST_G[11] = {G_DTIME, G_DFDBK, G_DCOLOR, G_DMIX, G_RSIZE, G_RDAMP, G_RTYPE, G_CMODE, G_CRATE,
                                     G_CDEPTH, G_CFDBK};
@@ -84,7 +87,8 @@ static uint32_t pb_song_sig(void)                /* FNV de la canción y de los 
     uint32_t h = 2166136261u, i;
     for (i = 0; i < sizeof pb.song; i++)
         h = (h ^ b[i]) * 16777619u;
-    h = (h ^ (pb_snd[0].fam | pb_snd[0].var << 4 | pb_snd[1].fam << 8 | pb_snd[1].var << 12)) * 16777619u;
+    h = (h ^ (pb_snd[0].fam | pb_snd[0].var << 4 | pb_snd[1].fam << 8 | pb_snd[1].var << 12 | (uint32_t)pb_bas.fam << 16 |
+              (uint32_t)pb_bas.var << 20)) * 16777619u;
     for (i = 0; i < sizeof pb_as; i++)
         h = (h ^ ((const uint8_t *)&pb_as)[i]) * 16777619u;
     for (i = 0; i < sizeof pb_lfo; i++)
@@ -117,6 +121,8 @@ static int pb_store_put(uint32_t obj)
     pb_strec.snd[1] = pb_snd[0].var;
     pb_strec.snd[2] = pb_snd[1].fam;
     pb_strec.snd[3] = pb_snd[1].var;
+    pb_strec.bass[0] = pb_bas.fam;
+    pb_strec.bass[1] = pb_bas.var;
     pb_strec.oct = pb.oct;
     pb_strec.lock = pb.lock;
     pb_strec.kit = pb_kit;
@@ -157,6 +163,7 @@ static int pb_store_get(uint32_t obj)
         memcpy(pb_strec.lfo, PB_LFO0, sizeof pb_strec.lfo);
         memset(pb_strec.mst, 0, sizeof pb_strec.mst);
     } else if (n == (int)PB_ST_V3_SIZE && pb_strec.ver == 3u) {
+    } else if (n == (int)PB_ST_V4_SIZE && pb_strec.ver == 4u) {
     } else if (n != (int)sizeof pb_strec || pb_strec.ver != PB_ST_VER)
         return 0;
     if (pb_strec.magic != PB_ST_MAGIC || pb_strec.size != sizeof(pv_song))
@@ -171,6 +178,13 @@ static void pb_store_use(void)                   /* lo leído pasa a ser la canc
         uint32_t f = pb_strec.snd[2u * d] % PB_NFAM;
         pb_snd[d].fam = (uint8_t)f;
         pb_snd[d].var = (uint8_t)(pb_strec.snd[2u * d + 1u] % PB_FAMS[f].n);
+    }
+    if (pb_strec.ver >= 5u) {                    /* el bajo; las de antes: el de fábrica */
+        pb_bas.fam = (uint8_t)(pb_strec.bass[0] % PB_NBFAM);
+        pb_bas.var = (uint8_t)(pb_strec.bass[1] % PB_BFAMS[pb_bas.fam].n);
+    } else {
+        pb_bas.fam = 1;
+        pb_bas.var = 0;
     }
     pb.oct = (int8_t)(pb_strec.oct < -2 ? -2 : pb_strec.oct > 2 ? 2 : pb_strec.oct);
     pb.lock = pb_strec.lock & 1u;
@@ -262,6 +276,7 @@ static void pb_store_sounds(void)
     uint32_t i, j;
     pb_snd_apply(0);
     pb_snd_apply(1);
+    pb_bass_apply();
     for (i = 0; i < 3u; i++) {
         track_t *t = &trk[PB_ST_TRK[i]];
         for (j = 0; j < P_COUNT; j++)            /* dentro de los rangos de Skiff (params.c TP) */

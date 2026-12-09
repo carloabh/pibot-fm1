@@ -48,7 +48,7 @@ decisiones, no faltas. Quedan anotados por si algún día se quieren resolver.
 
 | Límite | Por qué se aceptó | Si se quisiera resolver |
 |---|---|---|
-| No hay líneas de bajo escritas: el bajo es la nota de abajo del acorde (o el pedal). | El bajo sale solo del acorde y de la inversión; no hay nada más que escribir. | Una pista de bajo con patrones por estilo, como la batería (ritmo escrito, notas del acorde). |
+| No hay líneas de bajo escritas: el bajo es la nota de abajo del acorde (o el pedal), sostenida. Suena en su propia pista y con su propio sonido, pero no camina. | El bajo sale solo del acorde y de la inversión; no hay nada más que escribir. | Patrones de bajo por estilo, como la batería (ritmo escrito, notas del acorde), en la pista que ya tiene. |
 | No hay contramelodías ni voces escritas aparte. | La melodía es del músico; el sistema pone la armonía. | Una segunda pista que arpegie o haga notas guía (3ª y 7ª) con el ritmo de la batería. |
 | La melodía se toca en vivo y no se graba en la canción. | Grabar notas lleva a editar notas; πbot se queda en la armonía. | Un grabador de una pista por parte (notas relativas al grado, para que transponer siga funcionando). |
 | El generador sigue reglas por estilo, no aprende. | Predecible y explicable; corre en el FM-1 sin memoria dinámica. | Más reglas por estilo, o pesos que se ajusten con lo que el usuario guarda. |
@@ -67,10 +67,11 @@ Con eso, el teclado de acordes funciona así:
 
 1. **Un acorde a la vez.** Manda la última blanca apretada. Si se pasa de una blanca a otra sin soltar (legato), el
    acorde cambia sin hueco y sin dos acordes encimados. Al soltar la nueva, vuelve el de la blanca que sigue
-   apretada. Antes, dos blancas sonaban como dos acordes juntos: se ensuciaba la armonía y se gastaban voces.
+   apretada, si sigue apretada 60 ms después (al soltar las dos casi juntas, la anterior no alcanza a sonar). Antes,
+   dos blancas sonaban como dos acordes juntos: se ensuciaba la armonía y se gastaban voces.
 2. **La blanca espera 12 ms a sus negras.** Lo que se aprieta "junto" entra en el mismo acorde, que se ataca una vez.
-   12 ms no se perciben como retraso. Una negra que llega después cambia el acorde en el acto: sólo entran o salen
-   las notas que cambian, sin volver a atacar el resto.
+   12 ms no se perciben como retraso; si ya había una negra apretada, no espera. Una negra que llega después cambia el
+   acorde en el acto: sólo entran o salen las notas que cambian, sin volver a atacar el resto.
 3. **Soltar una negra cambia el acorde 50 ms después.** Al soltar todo, la negra suele levantarse un poco antes que
    la blanca: antes eso disparaba notas nuevas (por ejemplo, el bajo de la fundamental al soltar inv1) justo
    cuando el acorde terminaba. Ahora el acorde termina como estaba.
@@ -89,29 +90,56 @@ una nota importante del acorde, o de la melodía o la batería. El simulador, ad
 núcleo), no las 16 del FM-1.
 
 **La estrategia.**
-- El acorde se ajusta antes de sonar a lo que cabe: el tope del motor y el total menos 3 voces que quedan para la
-  melodía y la batería (13 con dos núcleos, 5 con uno). Se quita, en este orden: la nota que dobla al bajo, la quinta
-  justa, la fundamental de arriba, la novena; si aún sobra, las más agudas. El bajo, la tercera, la séptima y los
-  colores pedidos se quedan. La conducción de voces sigue usando el acorde completo, así que no se nota el recorte.
+- El acorde se ajusta antes de sonar a lo que cabe: el tope del motor (más el bajo, si va en su pista) y el total
+  menos 3 voces que quedan para la melodía y la batería (13 con dos núcleos, 5 con uno). Se quita, en este orden: la
+  nota que dobla al bajo, la quinta justa, la fundamental de arriba (no en una inversión: ahí el bajo no es la
+  fundamental y se perdería), la novena; si aún sobra, las más agudas. El bajo, la tercera, la séptima y los colores
+  pedidos se quedan. La conducción de voces sigue usando el acorde completo, así que no se nota el recorte.
 - Lo mismo vale para la canción al reproducirse.
 - Las familias de sonidos para acordes usan motores sin tope corto (SAMPLE, ANALOG, WHEEL, PHASE) o FM6. VOICE (4)
   queda sólo en Solista, que es para la melodía.
 - El simulador cuenta las 16 voces del FM-1.
 
-**Medido en el simulador** (las 5 canciones de fábrica con batería pop, piano en los acordes): como máximo 9 voces
-de 16 a la vez, ninguna perdida. Un acorde 7 9 #11 abierto en FM6 queda en sus 6 voces sin perder ninguna al azar.
+**Medido en el simulador** (las 5 canciones de fábrica con su batería, piano y bajo aparte): como máximo 9 voces de
+16 a la vez, ninguna perdida. Un acorde 7 9 #11 abierto en FM6 queda en sus 6 voces sin perder ninguna al azar.
 Con un núcleo (8 voces) el recorte deja el acorde en 5 notas.
 
 **Lo que falta medir en el aparato:** la carga de CPU con el piano de muestras y el órgano WHEEL con 13 voces de
 acorde, melodía y batería a la vez (MENU › INFO de Skiff).
 
-## Sonidos y volúmenes (Port 21)
+## El bajo (Port 22)
 
-- **De fábrica:** acordes con el piano de muestras de Skiff (SAMPLE PIANO, el mismo con que Skiff enciende) y
-  melodía con flauta (SAMPLE FLUTE). La batería con el kit del estilo.
+El bajo es la nota de abajo de cada acorde (o el pedal). Antes sonaba con el sonido de los acordes: con pads y
+cuerdas quedaba barroso, con campanas o pluck no tenía peso. Ahora suena en su propia pista de Skiff (la 3),
+monofónico, con su propio sonido: EDIT P4 «sonido del bajo». Familias: Cuerda (PICK BASS de fábrica, contrabajo),
+Sintético, FM, Órgano (pedalera), y **Con los acordes**, que es lo de antes (para piano solo, por ejemplo). Al
+reproducir, al arpegiar y al rasguear, el bajo sigue yendo a su pista. Además no cuenta en el tope de voces del
+sonido de los acordes, así que los acordes tienen una voz más. «SEL + SEQ: sin acordes» lo silencia junto con ellos.
+
+En el parlante del FM-1 el bajo (65–100 Hz) se va a oír poco: es un parlante chico. Con audífonos o por la salida, se
+oye entero. MENU › AUDIO de Skiff tiene BASS+ para el parlante.
+
+## Dinámica al reproducir (Port 22)
+
+El FM-1 no tiene velocidad. Al reproducir la canción, la fuerza de acordes y bajo sigue la energía de la parte (la de
+su batería: suave 84 %, media 100 %, fuerte 114 %), y el acorde que cae en el primer tiempo del compás lleva un acento
+(+6 %). Tocando en vivo, todas las teclas suenan igual.
+
+## Sonidos y volúmenes (Port 21 y 22)
+
+- **De fábrica:** acordes con el piano de muestras de Skiff (SAMPLE PIANO, el mismo con que Skiff enciende),
+  melodía con flauta (SAMPLE FLUTE), bajo PICK BASS (FM6). Las cinco canciones de fábrica traen batería (pop,
+  electro, cine, neo soul, electro), con la energía por sección: intro y outro suaves, coro fuerte.
+- **Las perillas de EDIT** (Brillo, Golpe…) mueven el parámetro que corresponde a cada motor de Skiff; antes había
+  dos juegos (ANALOG y FM6) y con el piano de muestras «Grosor» movía la afinación.
 - **Familias:** Piano, EP, Pad, Órgano (el órgano de ruedas de Skiff, WHEEL), Cuerdas, Pluck, Campana, Drone, y dos
   nuevas para la melodía, Viento (flauta, saxo, clarinete, metales) y Solista (leads).
 - **Volumen por preset:** cada preset trae un ajuste medido en el simulador para que todos suenen parejo al cambiar
   de sonido (antes había hasta 12 dB de diferencia entre uno y otro).
-- **Mezcla:** una nota de la melodía suena a la par del acorde que la acompaña, o un poco encima; la batería, a la
-  par de los acordes o un poco debajo. Pistas: acordes −6 dB, melodía +1 dB, batería −5 dB (LEVEL de Skiff).
+- **Mezcla:** una nota de la melodía suena a la par del acorde que la acompaña, o un poco encima; el bajo 2 dB
+  debajo del acorde; la batería, un poco debajo de los acordes. Pistas: acordes −9 dB, melodía −2 dB, bajo −7 dB,
+  batería −8 dB (LEVEL de Skiff). Con 3 dB menos que en el Port 21, el limitador de Skiff (en −5 dBFS) ya casi no
+  actúa: el ataque de un acorde de piano lo hacía trabajar hasta un 9 % del tiempo y bajar hasta 5 dB; ahora, como
+  mucho un 3 % y 2 dB, en el coro fuerte. MASTER tiene margen para compensar.
+- **Las pruebas escuchan la mezcla:** el simulador mide cada instrumento solo y comprueba estas proporciones y que el
+  limitador quede casi quieto. No reemplaza escuchar, pero avisa si algo se descompensa.

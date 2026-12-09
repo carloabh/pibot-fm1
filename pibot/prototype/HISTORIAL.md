@@ -565,3 +565,28 @@ Tres reglas: si algo existe, se ve; el mismo gesto hace lo mismo en todas partes
 - (técnico) `firmware/src/core.h`: `VOICES_1CORE` se puede definir desde afuera (πbot); `build_emu.sh` lo pone en 16.
   Exportes de prueba nuevos: voces, cargar canción de fábrica, elegir sonido, silenciar pistas.
 - (aparato) Falta medir la CPU con piano de muestras u órgano WHEEL y 13 voces de acorde más melodía y batería.
+
+## Port 22: el bajo en su pista, y lo que no andaba tan bien
+- El bajo suena en su propia pista de Skiff (la 3), monofónico y con su sonido: EDIT P4 «sonido del bajo» (EDIT pasa
+  a tener cuatro páginas). Familias: Cuerda (PICK BASS de fábrica, contrabajo), Sintético, FM, Órgano, y «Con los
+  acordes», que es lo de antes. Vale en vivo, al reproducir, en el ARP y en el rasgueo; cada nota de bajo recuerda su
+  pista para apagarse ahí. Ya no cuenta en el tope de voces de los acordes. «SEL + SEQ: sin acordes» lo silencia
+  también. Se guarda (registro versión 5; los de antes cargan el bajo de fábrica).
+- Arreglado: al soltar la blanca nueva y enseguida la anterior, la anterior volvía a sonar un instante. Ahora vuelve
+  sólo si sigue apretada 60 ms después.
+- Arreglado: el recorte de voces podía quitar la fundamental en una inversión (el bajo no es la fundamental): en una
+  inversión se queda.
+- Con una negra ya apretada, la blanca suena sin esperar los 12 ms de gracia.
+- Las canciones de fábrica traen batería (cambio en `core/`, las 177 pruebas pasan): Demo pivote pop, Right Place y
+  Eple electro, Daylight cine suave, Beauty neo soul suave; intro y outro suaves, coro fuerte; la variación por
+  progresión.
+- Dinámica al reproducir: acordes y bajo con la energía de la parte (suave 84 %, media 100 %, fuerte 114 %) y +6 % en
+  el acorde que cae en el primer tiempo.
+- Margen del master: el ataque de un acorde de piano hacía trabajar el limitador de Skiff hasta un 9 % del tiempo
+  (hasta 5 dB). Todas las pistas 3 dB más abajo, en la misma proporción: como mucho 3 % y 2 dB.
+- Las perillas de EDIT por motor (SAMPLE, WHEEL, PHASE, LOFI, VOICE, PHYS además de ANALOG y FM6): con el piano de
+  muestras, «Grosor» movía su afinación.
+- Pruebas que escuchan la mezcla: cada instrumento solo en el simulador; la melodía a la par del acorde o encima, el
+  bajo 2 dB debajo, la batería cerca, el limitador casi quieto. Y pruebas de todo lo de arriba.
+- (técnico) `zig cc` compila las pruebas del núcleo en este PC (no hay `cc`).
+- (aparato) Sigue sin medir la CPU en el FM-1. El bajo, en el parlante del FM-1, se va a oír poco (65–100 Hz).

@@ -876,6 +876,18 @@ static void part(pv_song *g, int pi, uint8_t tonic, uint8_t mode, uint8_t loops,
     if (i >= 0) { g->part[i].loops = loops; g->part[i].trans = trans; }
 }
 
+/* (port 22) la batería de una canción de fábrica: un estilo en todas las partes; la energía por papel (intro y outro
+ * suaves, coro fuerte) y la variación por progresión, para que cada sección se distinga */
+static void fdrums(pv_song *g, uint8_t style, uint8_t base_energy) {
+    for (int i = 0; i < g->npart; i++) {
+        uint8_t r = g->prog[g->part[i].prog].role, e = base_energy;
+        if (r == PV_R_INTRO || r == PV_R_OUTRO) e = 1;
+        else if (r == PV_R_CORO && base_energy == 0) e = 2;
+        g->part[i].drum = (uint8_t)(style | e << PV_DRUM_ESHIFT);
+        g->part[i].dseed = (uint8_t)(g->part[i].prog & (PV_DRUM_NVAR - 1));
+    }
+}
+
 #define A PV_Q_AUTO
 #define S7 PV_X_SEV
 #define PIV PV_TR_PIVOT
@@ -898,6 +910,7 @@ void pv_factory_load(int i, pv_song *g) {
         add(g, c, 0, 0, A, 0, 0, 4); add(g, c, 5, 0, A, 0, 0, 4); add(g, c, 2, 0, A, 0, 0, 4); add(g, c, 6, 0, A, 0, 0, 4);
         part(g, a, 0, PV_MAJOR, 2, PIV); part(g, b, 7, PV_MAJOR, 2, PIV);
         part(g, c, 4, PV_MINOR, 2, PIV); part(g, b, 9, PV_MAJOR, 2, PIV); /* último coro un tono arriba */
+        fdrums(g, 1, 0);                                         /* pop */
         break;
     case 1: /* Everything In Its Right Place (aprox.): 124 BPM, ciclos de 10 tiempos (6+4), centro en C con bII y bIII del frigio.
                ~52 ciclos = 4:12 (la grabación dura 4:11). Reparto de tiempos y forma: estimados. */
@@ -914,6 +927,7 @@ void pv_factory_load(int i, pv_song *g) {
         part(g, b, 0, PV_MAJOR, 8, DIR); part(g, c, 0, PV_MAJOR, 8, DIR); part(g, b, 0, PV_MAJOR, 8, DIR);
         part(g, a, 0, PV_MAJOR, 5, DIR);
         g->end_stop = 1;
+        fdrums(g, 12, 0);                                        /* electro */
         break;
     case 2: /* On the Nature of Daylight: Bb menor, 61 BPM, i – v6 – III6 – VI – VII (Hooktheory).
                Un compás por acorde (estimado); 18 vueltas = 5:54 (la grabación dura 6:11). */
@@ -923,6 +937,7 @@ void pv_factory_load(int i, pv_song *g) {
         add(g, a, 5, 0, A, 0, 0, 4); add(g, a, 6, 0, A, 0, 0, 4);
         part(g, a, 10, PV_MINOR, 18, DIR);
         g->end_stop = 1;
+        fdrums(g, 7, 1);                                         /* cine, suave */
         break;
     case 3: /* American Beauty, "Dead Already" (aprox.): ostinato en C dórico con Eb–F; cambio Eb Ab Cm7 Fsus2.
                85 BPM (detección automática); 70 compases = 3:18 (la grabación dura 3:19). Forma: estimada. */
@@ -935,6 +950,7 @@ void pv_factory_load(int i, pv_song *g) {
         part(g, a, 0, PV_DORIAN, 8, DIR); part(g, b, 3, PV_MAJOR, 2, DIR);
         part(g, a, 0, PV_DORIAN, 11, DIR);
         g->end_stop = 1;
+        fdrums(g, 9, 1);                                         /* neo soul, suave */
         break;
     case 4: /* Eple (Röyksopp): F menor, 107 BPM, 4/4 (Hooktheory).
                Instrumental: i7 – v7 – VI(2ª inv) – v7(1ª inv). Puente: i – v7(1ª inv) – vii°7 – iv7(1ª inv) – #III7(1ª inv).
@@ -949,6 +965,7 @@ void pv_factory_load(int i, pv_song *g) {
         part(g, a, 5, PV_MINOR, 4, DIR); part(g, b, 5, PV_MINOR, 2, DIR); part(g, a, 5, PV_MINOR, 6, DIR);
         part(g, a, 5, PV_MINOR, 4, DIR);
         g->end_stop = 1;
+        fdrums(g, 12, 0);                                        /* electro */
         break;
     }
 }

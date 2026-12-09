@@ -781,6 +781,15 @@ EXPORT void web_pb_snd_set(uint32_t dest, uint32_t fam, uint32_t var)   /* (πbo
     pb_snd[dest & 1u].var = (uint8_t)(var % PB_FAMS[fam % PB_NFAM].n);
     pb_snd_apply(dest & 1u);
 }
+EXPORT uint32_t web_pb_bass(void) { return (uint32_t)pb_bas.fam << 8 | pb_bas.var | (uint32_t)pb_bsep << 16; }   /* (πbot) EDIT P4 */
+EXPORT void web_pb_bass_set(uint32_t fam, uint32_t var)
+{
+    pb_bas.fam = (uint8_t)(fam % PB_NBFAM);
+    pb_bas.var = (uint8_t)(var % PB_BFAMS[pb_bas.fam].n);
+    pb_bass_apply();
+}
+EXPORT uint32_t web_pb_dyn(void) { return pb_dyn; }
+EXPORT int32_t web_lim(uint32_t f) { return f == 1u ? (int32_t)song.master_q12 : lim_env; }   /* (πbot) las pruebas: el limitador de Skiff (18000: quieto), MASTER */
 EXPORT uint32_t web_pb_nfam(uint32_t f) { return f < PB_NFAM ? PB_FAMS[f].n : (uint32_t)PB_NFAM; }
 EXPORT void web_pb_set_mel(uint32_t on) { pb_set_mel(on); }
 EXPORT void web_pb_cut(uint32_t m) { perf_cut = (uint8_t)m; }   /* (πbot) las pruebas: las pistas mudas (bits) */

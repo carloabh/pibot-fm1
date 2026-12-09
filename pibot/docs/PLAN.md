@@ -38,7 +38,7 @@ secuenciador y su interfaz por los de πbot.
 6. **Publicación.** Repositorio público GPL-3.0 con créditos a Skiff y Felucca, GitHub Actions que compila el
    paquete, envío a The Firmware Hub (exige prueba en un FM-1 real).
 
-## Sonidos: de πbot a Skiff (Port 21; detalle en `COMO_FUNCIONA.md`)
+## Sonidos: de πbot a Skiff (Port 21 y 22; detalle en `COMO_FUNCIONA.md`)
 | πbot | Skiff |
 |---|---|
 | Piano | SAMPLE PIANO (de fábrica), LOFI PIANO, FM6 GLASS KEYS, PHASE SOFT KEYS |
@@ -51,6 +51,7 @@ secuenciador y su interfaz por los de πbot.
 | Drone | ANALOG WIND SWEEP, FM6 DARK MATTER |
 | Viento | SAMPLE FLUTE (melodía de fábrica) / SAX, WHEEL SOFT FLUTE / CLARINET, ANALOG SYNTH BRASS |
 | Solista | ANALOG NEON LEAD / SAW LEAD, LOFI PULSE LD, VOICE VOX LEAD |
+| Bajo (pista 3, EDIT P4) | FM6 PICK BASS (de fábrica), PHYS UPRIGHT; ANALOG SUB / SQR / NIGHT BASS, LOFI TRI BASS; FM6 FM BASS / DARK MATTER, PHASE PD BASS; WHEEL PEDAL BASS; o con los acordes |
 | Batería | DRUM (kits de Skiff); los 13 estilos curados de πbot mandan las notas GM |
 
 ## Decisiones abiertas

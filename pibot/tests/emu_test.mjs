@@ -127,6 +127,16 @@ keyUp(WHITE[4]); render(300);
 check("al soltar la nueva vuelve la que sigue apretada", JSON.stringify(last().slice(0, 1)) === JSON.stringify(cI.slice(0, 1)) && chordVoices() > 0, JSON.stringify(last()));
 keyUp(WHITE[0]); render(2500); render(500);
 check("y al soltarla, silencio", peak < 0.05, `pico ${peak.toFixed(3)}`);
+keyDown(WHITE[0]); render(300); keyDown(WHITE[4]); render(300);
+ons = ex.web_pb_ons();
+keyUp(WHITE[4]); render(30); keyUp(WHITE[0]); render(300);
+check("soltar las dos casi juntas: la anterior no vuelve a sonar (sin fantasma)", ex.web_pb_ons() === ons, `${ex.web_pb_ons() - ons} encendidas`);
+render(2500);
+keyDown(BLACK[0]); render(100);
+ons = ex.web_pb_ons();
+keyDown(WHITE[0]); render(6);
+check("con la negra ya apretada, la blanca suena sin esperar la gracia", ex.web_pb_ons() > ons, `${ex.web_pb_ons() - ons} encendidas en 6 ms (la gracia es 12)`);
+keyUp(WHITE[0]); keyUp(BLACK[0]); render(2500);
 ons = ex.web_pb_ons();
 keyDown(WHITE[0]); render(4); keyDown(BLACK[0]); render(300);
 const cg = last();
@@ -153,14 +163,18 @@ const k0 = ex.web_pb_voices(1) + ex.web_pb_voices(2);
 for (const b of [0, 1, 6, 8]) keyDown(BLACK[b]);
 keyDown(WHITE[0]); render(400);
 const cf = last();
-check("FM6: un acorde 7 9 #11 abierto cabe en sus 6 voces (se eligen)", cf.length <= 6 && chordVoices() === cf.length, `${JSON.stringify(cf)} · ${chordVoices()} voces`);
+check("FM6: un acorde 7 9 #11 abierto cabe en sus 6 voces (se eligen; el bajo en su pista)", cf.length - 1 <= 6 && chordVoices() === cf.length - 1 && ex.web_pb_voices(6) === 1, `${JSON.stringify(cf)} · ${chordVoices()} voces`);
 check("FM6: ninguna voz quitada al azar", ex.web_pb_voices(1) + ex.web_pb_voices(2) === k0, `${ex.web_pb_voices(1) + ex.web_pb_voices(2) - k0}`);
 keyUp(WHITE[0]); for (const b of [0, 1, 6, 8]) keyUp(BLACK[b]);
 render(2500);
 ex.web_pb_snd_set(0, 0, 0); render(300);
 
-// ---- PLAY: la canción de fábrica, acordes y batería (la demo no trae batería: se le pone el estilo 2)
-ex.web_pb_test_drums(2);
+// ---- (Port 22) las canciones de fábrica traen batería; la fuerza sigue la energía de la parte
+for (let s = 0; s < 5; s++) { ex.web_pb_factory(s); check(`canción de fábrica ${s}: con batería en todas sus partes`, Array.from({ length: ex.web_pb_npart() }, (_, i) => ex.web_pb_part_drum(i) & 31).every((d) => d > 0)); }
+ex.web_pb_factory(0); render(100);
+
+// ---- PLAY: la canción de fábrica, acordes y batería
+ex.web_pb_test_drums(2);   // (todas las partes con rock, para que la prueba no dependa de la canción)
 const ch0 = ex.web_pb_chords(), h0 = ex.web_pb_hits();
 ex.web_buttons(1 << B.PLAY); render(60); ex.web_buttons(0);
 render(4000);
@@ -168,6 +182,7 @@ check("PLAY: Skiff corre", ex.web_playing() === 1);
 check("PLAY: la canción toca acordes", ex.web_pb_chords() - ch0 >= 1, `${ex.web_pb_chords() - ch0} acordes en 4 s`);
 check("PLAY: la batería toca", ex.web_pb_hits() - h0 > 4, `${ex.web_pb_hits() - h0} golpes`);
 check("PLAY: suena", peak > 0.05, `pico ${peak.toFixed(3)}`);
+check("PLAY: verso con energía media, el acorde en el primer tiempo con acento (106 %)", ex.web_pb_dyn() === 106, `${ex.web_pb_dyn()}`);
 png("3-play");
 ex.web_buttons(1 << B.PLAY); render(60); ex.web_buttons(0);
 const h1 = ex.web_pb_hits();
@@ -460,6 +475,23 @@ check("EDIT P3 K2: el tono de la batería", ex.web_pb_edit(5) === tn0 + 8, `${tn
 png("39-edit-bateria");
 turn(PRESETS, -2);
 check("PRESETS atrás: el kit del estilo otra vez", ex.web_pb_edit(0) === 0);
+// (Port 22) EDIT P4: el bajo en su pista; el teclado vuelve a acordes para escucharlo
+tap(EDITB);
+check("EDIT P4: el bajo (de fábrica: Cuerda, PICK BASS de FM6, en la pista 3)", ex.web_pb_mel() === 0 && ex.web_pb_bass() === (1 << 16 | 0x100) && (ex.web_pb_trk_sound(2) & 0xFFFF) === 0x0C0C, `${ex.web_pb_bass().toString(16)} ${ex.web_pb_trk_sound(2).toString(16)}`);
+png("39b-edit-bajo");
+keyDown(WHITE[0]); render(300);
+check("el bajo suena en su pista y los acordes sin él", ex.web_pb_voices(6) === 1 && chordVoices() === last().length - 1, `bajo ${ex.web_pb_voices(6)} acordes ${chordVoices()} de ${last().length}`);
+keyUp(WHITE[0]); render(2000);
+turn(PRESETS, -1);
+check("PRESETS: «con los acordes» (como antes: sin pista propia)", ex.web_pb_bass() === 0 && cstr(ex.web_pb_toast()) === "bajo: Con los acordes", cstr(ex.web_pb_toast()));
+png("39c-edit-bajo-acordes");
+keyDown(WHITE[0]); render(300);
+check("… el bajo vuelve a sonar con los acordes", ex.web_pb_voices(6) === 0 && chordVoices() === last().length, `bajo ${ex.web_pb_voices(6)} acordes ${chordVoices()}`);
+keyUp(WHITE[0]); render(2000);
+turn(PRESETS, 2); turn(ALGO, 1);
+check("PRESETS y ALGORITHM: Sintético, SQR BASS", ex.web_pb_bass() === (1 << 16 | 0x201) && cstr(ex.web_pb_toast()) === "bajo: Sintético · SQR BASS", cstr(ex.web_pb_toast()));
+turn(ALGO, -1); turn(PRESETS, -1);
+check("de vuelta al de fábrica", ex.web_pb_bass() === (1 << 16 | 0x100));
 tap(EDITB);
 check("EDIT P1 otra vez: vuelve el teclado a acordes", ex.web_pb_mel() === 0 && ex.web_pb_scr() === 6);
 const mk0 = ex.web_pb_edit(4);
@@ -481,7 +513,7 @@ check("HOME a la canción", ex.web_pb_scr() === 0);
 // ---- SEL + SEQ: silencio rápido (sin acordes → sin batería → todo)
 render(500);
 ex.web_buttons(SELMASK | 1 << 9); render(60); ex.web_buttons(SELMASK); render(60); ex.web_buttons(0); render(60);
-check("SEL + SEQ: sin acordes (el corte de Skiff en la pista 1)", (ex.web_pb_mix() & 15) === 1 && ((ex.web_pb_mix() >> 4) & 255) === 1, cstr(ex.web_pb_toast()));
+check("SEL + SEQ: sin acordes (el corte de Skiff en la pista 1)", (ex.web_pb_mix() & 15) === 1 && ((ex.web_pb_mix() >> 4) & 255) === 5, cstr(ex.web_pb_toast()));
 keyDown(WHITE[0]); render(100);
 const pkMute = render(400);
 keyUp(WHITE[0]); render(800);
@@ -724,6 +756,43 @@ render(4000);
   e2.web_boot();
   const nm = (() => { const m = new Uint8Array(e2.memory.buffer); let p = e2.web_pb_song_name(), q = p; while (m[q]) q++; return Buffer.from(m.subarray(p, q)).toString("utf8"); })();
   check("al encender: vuelve lo autoguardado (canción y tono de la parte)", nm === cstr(ex.web_pb_song_name()) && e2.web_pb_part_tonic(0) === ex.web_pb_part_tonic(0), `${nm}, tono ${e2.web_pb_part_tonic(0)}`);
+  check("… y el bajo (EDIT P4)", e2.web_pb_bass() === ex.web_pb_bass(), `${e2.web_pb_bass().toString(16)}`);
+}
+
+// ---- (Port 22) la mezcla de fábrica, escuchada: cada instrumento solo (los demás mudos), su sonoridad (la ventana de
+// 200 ms más fuerte), y el limitador de Skiff casi quieto con la canción
+{
+  const { instance: i3 } = await WebAssembly.instantiate(bytes, { wasi_snapshot_preview1: wasi, env: wasi });
+  const e3 = i3.exports, m3 = e3.memory;
+  if (e3._initialize) e3._initialize();
+  e3.web_nor_erase();
+  e3.web_boot();
+  let lim = 0, blocks = 0;
+  const loud = (ms) => {
+    const W = 8820; let n = Math.round(ms * e3.web_sample_rate() / 1000), e = 0, c = 0, best = 0;
+    while (n > 0) {
+      const m = Math.min(128, n); e3.web_render(m); n -= m;
+      const l = new Float32Array(m3.buffer, e3.web_out_l(), m), r = new Float32Array(m3.buffer, e3.web_out_r(), m);
+      for (let i = 0; i < m; i++) { e += l[i] * l[i] + r[i] * r[i]; if (++c >= W) { best = Math.max(best, e / (2 * c)); e = 0; c = 0; } }
+      lim += e3.web_lim(0) > 18000; blocks++;
+    }
+    return 10 * Math.log10(best + 1e-12);
+  };
+  loud(3000);
+  const solo = (cut, f) => { e3.web_pb_cut(cut); const x = f(); e3.web_pb_cut(0); loud(3000); return x; };
+  const chord = solo(1 << 2, () => { e3.web_keys(1); const x = loud(1600); e3.web_keys(0); return x; });
+  const bass = solo(1 << 0, () => { e3.web_keys(1); const x = loud(1600); e3.web_keys(0); return x; });
+  e3.web_pb_set_mel(1); loud(50);
+  const mel = solo(0, () => { e3.web_keys(1 << 12); const x = loud(1600); e3.web_keys(0); return x; });
+  e3.web_pb_set_mel(0); loud(50);
+  const play = (cut) => solo(cut, () => { e3.web_buttons(1 << B.PLAY); loud(60); e3.web_buttons(0); const x = loud(10000); e3.web_buttons(1 << B.PLAY); loud(60); e3.web_buttons(0); return x; });
+  const sChords = play(1 << 3 | 1 << 2), sDrums = play(1 << 0 | 1 << 2);
+  lim = blocks = 0;
+  play(0);
+  check("mezcla: la melodía (una nota) a la par del acorde o encima (−2..+4 dB)", mel - chord > -2 && mel - chord < 4, `${(mel - chord).toFixed(1)} dB`);
+  check("mezcla: el bajo un poco bajo el acorde (−4..0 dB)", bass - chord > -4 && bass - chord < 0, `${(bass - chord).toFixed(1)} dB`);
+  check("mezcla: la batería cerca de los acordes (−6..+1 dB)", sDrums - sChords > -6 && sDrums - sChords < 1, `${(sDrums - sChords).toFixed(1)} dB`);
+  check("mezcla: el limitador de Skiff casi quieto con la canción (< 5 % del tiempo)", lim / blocks < 0.05, `${(100 * lim / blocks).toFixed(1)} %`);
 }
 
 console.log(fails ? `pibot: ${fails} FALLAN` : "pibot: todo ok");
