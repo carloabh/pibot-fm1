@@ -328,7 +328,7 @@ const SAVEB = 7;
 tap(SAVEB);
 check("SAVE: abre canciones", ex.web_pb_scr() === 5 && ex.web_pb_spage() === 0);
 render(1600);
-turn(EN.K1, 1);
+turn(EN.K1, 2);
 png("24-canciones");
 tap(BB.OCTUP);
 check("OCT+: carga la canción 2", ex.web_pb_scr() === 0 && cstr(ex.web_pb_song_name()) !== "Demo pivote", cstr(ex.web_pb_song_name()));
@@ -397,6 +397,45 @@ turn(PRESETS, -1); turn(PRESETS, 1);
 check("PRESETS en la melodía: vuelve a Pluck", ex.web_pb_snd(1) === 0x500 && (ex.web_pb_trk_sound(1) & 0xFFFF) === 0x0800);
 tap(EDITB); tap(HOMEB);
 check("EDIT P1 vuelve el teclado a acordes; HOME a la canción", ex.web_pb_mel() === 0 && ex.web_pb_scr() === 0);
+
+// ---- guardar (hito 4): SAVE > canciones > guardar; la guardada; el autoguardado
+check("hay flash en el simulador", ex.web_pb_flash_ok() === 1);
+render(4000);                                                        // lo que cambió arriba, autoguardado
+check("autoguardado: la canción quieta 3 s se guarda sola", ex.web_pb_auto_ok() === 1 && cstr(ex.web_pb_rec_name()) === cstr(ex.web_pb_song_name()), cstr(ex.web_pb_rec_name()));
+const myName = cstr(ex.web_pb_song_name()), myParts = ex.web_pb_npart();
+tap(7);
+while (ex.web_pb_spage() !== 0) tap(7);
+while (ex.web_pb_scur() !== 0) turn(EN.K1, 1);                       // la fila 0: guardar
+const fw0 = ex.web_flash_writes_count();
+tap(BB.OCTUP);
+check("guardar la canción actual", cstr(ex.web_pb_toast()) === "guardada" && ex.web_flash_writes_count() > fw0, cstr(ex.web_pb_toast()));
+png("31-guardada");
+turn(EN.K1, 1);
+tap(BB.OCTUP);                                                       // carga la de fábrica 1
+check("otra canción cargada", ex.web_pb_npart() !== myParts || cstr(ex.web_pb_song_name()) !== myName);
+tap(7);
+while (ex.web_pb_spage() !== 0) tap(7);
+while (ex.web_pb_scur() !== 0) turn(EN.K1, 1);
+turn(EN.K1, -1);                                                     // de «guardar», atrás: la última fila, la guardada
+tap(BB.OCTUP);
+check("cargar la guardada", cstr(ex.web_pb_song_name()) === myName && ex.web_pb_npart() === myParts, cstr(ex.web_pb_toast()));
+ex.web_buttons(SELMASK | 1 << 7); render(60); ex.web_buttons(0); render(60);
+check("SEL + SAVE: guarda", cstr(ex.web_pb_toast()) === "guardada");
+
+// al encender otra vez (la misma flash en un simulador nuevo): vuelve lo último que se tocó
+turn(EN.K3, 1);                                                      // (algo cambia: la canción de la parte)
+render(4000);
+{
+  const nor = new Uint8Array(mem.buffer, ex.web_nor(), ex.web_nor_size()).slice();
+  const { instance: i2 } = await WebAssembly.instantiate(bytes, { wasi_snapshot_preview1: wasi, env: wasi });
+  const e2 = i2.exports;
+  if (e2._initialize) e2._initialize();
+  e2.web_nor_erase();
+  new Uint8Array(e2.memory.buffer, e2.web_nor(), e2.web_nor_size()).set(nor);
+  e2.web_boot();
+  const nm = (() => { const m = new Uint8Array(e2.memory.buffer); let p = e2.web_pb_song_name(), q = p; while (m[q]) q++; return Buffer.from(m.subarray(p, q)).toString("utf8"); })();
+  check("al encender: vuelve lo autoguardado (canción y tono de la parte)", nm === cstr(ex.web_pb_song_name()) && e2.web_pb_part_tonic(0) === ex.web_pb_part_tonic(0), `${nm}, tono ${e2.web_pb_part_tonic(0)}`);
+}
 
 console.log(fails ? `pibot: ${fails} FALLAN` : "pibot: todo ok");
 process.exit(fails ? 1 : 0);

@@ -1,0 +1,180 @@
+/* πbot dentro de Skiff (PIBOT=1): guardar la canción en la flash (hito 4, docs/PLAN.md).
+ * Se incluye después de firmware/src/storage.c y project.c (web/emu/felucca_web.c): usa el almacén de Skiff
+ * (st_save / st_load: copias A/B, CRC, la más nueva gana; un corte de luz deja la anterior).
+ * Con PIBOT la interfaz de proyectos de Skiff no existe, así que sus cuatro espacios de proyecto son de πbot:
+ *   OBJ_PROJECT0      la canción guardada (SAVE > canciones > guardar, SEL + SAVE)
+ *   OBJ_PROJECT0 + 1  el autoguardado: lo último, para volver a encender donde se dejó
+ * El registro: "PIB1", la versión, el tamaño de pv_song, la canción, los sonidos y el teclado. */
+#define PB_ST_MAGIC 0x31424950u                  /* "PIB1" */
+#define PB_ST_VER 1u
+#define PB_ST_SAVED (OBJ_PROJECT0)
+#define PB_ST_AUTO (OBJ_PROJECT0 + 1u)
+#define PB_AUTO_IDLE_MS 3000u                    /* el autoguardado espera 3 s sin cambios (y sin nada sonando) */
+
+typedef struct {
+    uint32_t magic;
+    uint16_t ver, size;
+    pv_song song;
+    uint8_t snd[4];                              /* familia y variante de acordes y melodía */
+    int8_t oct;
+    uint8_t lock, rsv[2];
+} pb_strec_t;
+_Static_assert(sizeof(pb_strec_t) <= ST_PAYLOAD_MAX, "la canción de πbot cabe en un objeto del almacén");
+
+static pb_strec_t pb_strec;
+static struct {
+    uint32_t sig, seen, since;                   /* lo guardado / lo visto / desde cuándo no cambia */
+} pb_auto;
+
+/* una canción leída de la flash: dentro de los rangos del núcleo, o no se usa (w_song_validate del prototipo) */
+static int pb_song_ok(pv_song *s)
+{
+    int p, i;
+    if (s->nprog < 1 || s->nprog > PV_MAX_PROGS || s->npart < 1 || s->npart > PV_MAX_PARTS || s->naming >= PV_NNAMING)
+        return 0;
+    for (p = 0; p < s->nprog; p++) {
+        pv_prog *P = &s->prog[p];
+        if (P->n > PV_MAX_CHORDS || P->role >= PV_NROLES || !P->base)
+            return 0;
+        for (i = 0; i < P->n; i++)
+            if (P->ch[i].deg > 6)
+                return 0;
+        P->name[9] = 0;
+    }
+    for (i = 0; i < s->npart; i++) {
+        pv_part *T = &s->part[i];
+        if (T->prog >= s->nprog || T->key.tonic > 11 || T->key.mode >= PV_NMODES)
+            return 0;
+        T->flags &= PV_PF_MASK;
+        if (((T->flags & PV_PF_PLACE) >> PV_PF_PLACE_SH) >= PV_NPL)
+            T->flags &= (uint8_t)~PV_PF_PLACE;
+        if (((T->flags & PV_PF_STYLE) >> PV_PF_STYLE_SH) >= PV_NMS)
+            T->flags &= (uint8_t)~PV_PF_STYLE;
+        if (T->trans >= PV_NTR)
+            T->trans = PV_TR_PIVOT;
+        T->drum &= PV_DRUM_STYLE | PV_DRUM_NOFILL | PV_DRUM_ENERGY;
+        if ((T->drum & PV_DRUM_ENERGY) == PV_DRUM_ENERGY)
+            T->drum &= (uint8_t)~PV_DRUM_ENERGY;
+        if ((T->drum & PV_DRUM_STYLE) > pv_drum_count())
+            T->drum &= (uint8_t)~PV_DRUM_STYLE;
+        T->dseed &= PV_DRUM_NVAR - 1;
+    }
+    if (s->meter >= PV_NMETER)
+        s->meter = PV_M44;
+    s->name[15] = 0;
+    return 1;
+}
+
+static uint32_t pb_song_sig(void)                /* FNV de la canción y de los sonidos: si cambió */
+{
+    const uint8_t *b = (const uint8_t *)&pb.song;
+    uint32_t h = 2166136261u, i;
+    for (i = 0; i < sizeof pb.song; i++)
+        h = (h ^ b[i]) * 16777619u;
+    h = (h ^ (pb_snd[0].fam | pb_snd[0].var << 4 | pb_snd[1].fam << 8 | pb_snd[1].var << 12)) * 16777619u;
+    return (h ^ (uint32_t)(uint8_t)pb.oct ^ pb.lock << 8) * 16777619u;
+}
+
+static int pb_store_put(uint32_t obj)
+{
+    if (!flash_ok)
+        return -1;
+    memset(&pb_strec, 0, sizeof pb_strec);
+    pb_strec.magic = PB_ST_MAGIC;
+    pb_strec.ver = PB_ST_VER;
+    pb_strec.size = (uint16_t)sizeof(pv_song);
+    pb_strec.song = pb.song;
+    pb_strec.snd[0] = pb_snd[0].fam;
+    pb_strec.snd[1] = pb_snd[0].var;
+    pb_strec.snd[2] = pb_snd[1].fam;
+    pb_strec.snd[3] = pb_snd[1].var;
+    pb_strec.oct = pb.oct;
+    pb_strec.lock = pb.lock;
+    return st_save(obj, &pb_strec, sizeof pb_strec);
+}
+/* leer: 1 si hay una canción válida (queda en pb_strec), 0 si no */
+static int pb_store_get(uint32_t obj)
+{
+    int n;
+    if (!flash_ok)
+        return 0;
+    n = st_load(obj, &pb_strec, sizeof pb_strec);
+    if (n != (int)sizeof pb_strec || pb_strec.magic != PB_ST_MAGIC || pb_strec.ver != PB_ST_VER ||
+        pb_strec.size != sizeof(pv_song))
+        return 0;
+    return pb_song_ok(&pb_strec.song);
+}
+static void pb_store_use(void)                   /* lo leído pasa a ser la canción, con sus sonidos */
+{
+    uint32_t d;
+    pb.song = pb_strec.song;
+    for (d = 0; d < 2u; d++) {
+        uint32_t f = pb_strec.snd[2u * d] % PB_NFAM;
+        pb_snd[d].fam = (uint8_t)f;
+        pb_snd[d].var = (uint8_t)(pb_strec.snd[2u * d + 1u] % PB_FAMS[f].n);
+    }
+    pb.oct = (int8_t)(pb_strec.oct < -2 ? -2 : pb_strec.oct > 2 ? 2 : pb_strec.oct);
+    pb.lock = pb_strec.lock & 1u;
+}
+
+/* las llamadas de pibot_ui.c */
+static int pb_save_song(void)                    /* 0 guardada */
+{
+    int r = pb_store_put(PB_ST_SAVED);
+    if (!r)
+        pb_auto.sig = 0;                         /* y el autoguardado, al rato */
+    return r;
+}
+static int pb_saved_name(char *b, uint32_t n)    /* 1 hay una guardada: su nombre en b */
+{
+    if (!pb_store_get(PB_ST_SAVED))
+        return 0;
+    strncpy(b, pb_strec.song.name, n - 1u);
+    b[n - 1u] = 0;
+    return 1;
+}
+static int pb_load_saved(void)                   /* 1 cargada */
+{
+    if (!pb_store_get(PB_ST_SAVED))
+        return 0;
+    pb_store_use();
+    return 1;
+}
+/* al encender: lo último (el autoguardado), si hay; si no, la de fábrica que pibot_boot ya cargó */
+static int pb_store_boot(void)
+{
+    int ok = pb_store_get(PB_ST_AUTO);
+    if (ok)
+        pb_store_use();
+    pb_auto.sig = pb_auto.seen = pb_song_sig();
+    pb_auto.since = fm1_ms;
+    return ok;
+}
+/* cada cuadro (pibot_input): la canción cambió y lleva PB_AUTO_IDLE_MS quieta, nada suena: se guarda. En el aparato,
+ * borrar un sector de la flash detiene el audio un momento: por eso sólo con todo en silencio */
+static void pb_autosave_tick(void)
+{
+    uint32_t s = pb_song_sig();
+    if (s != pb_auto.seen) {
+        pb_auto.seen = s;
+        pb_auto.since = fm1_ms;
+        return;
+    }
+    if (s == pb_auto.sig || fm1_ms - pb_auto.since < PB_AUTO_IDLE_MS || pb.playing || pb_gen.on || pb_aud.on ||
+        song.playing || fm1_in.notes)
+        return;
+    if (!pb_store_put(PB_ST_AUTO))
+        pb_auto.sig = s;
+    else
+        pb_auto.since = fm1_ms;                  /* (no se pudo: lo intenta otra vez más tarde) */
+}
+
+/* web_power_on / main.c: después de pibot_boot */
+static void pibot_store_boot(void)
+{
+    if (!pb_store_boot())
+        return;
+    pb_snd_apply(0);
+    pb_snd_apply(1);
+    song.g[G_BPM] = pb.song.bpm;
+}

@@ -359,3 +359,16 @@ Tres reglas: si algo existe, se ve; el mismo gesto hace lo mismo en todas partes
   fundido y suelta lo que suena. Los acordes quedan siempre polifónicos.
 - Pendiente: las macros K1–K4 de cada familia (brillo, martillo…), el filtro propio, la batería (EDIT P3), FX, ENV,
   LFO y ARP.
+
+## Port 8: guardar (hito 4)
+- La canción se guarda en la flash con el almacén de Skiff (storage.c: dos copias, con verificación; un corte de luz
+  deja la anterior). Con πbot la interfaz de proyectos de Skiff no existe, así que πbot usa dos de sus espacios de
+  proyecto: el 1 para "la guardada" y el 2 para el autoguardado. Se guarda la canción, los sonidos elegidos (EDIT), la
+  octava de la melodía y la escala fija (pibot/app/pibot_store.c).
+- SAVE > canciones, como el prototipo: "guardar la canción actual" arriba, las de fábrica y "la guardada" al final
+  (con su nombre, gris si no hay). OCT+ ejecuta. SEL + SAVE también guarda, desde cualquier pantalla.
+- Autoguardado: cuando la canción cambió y lleva 3 s quieta, con nada sonando, se guarda sola. Al encender vuelve lo
+  último que se tocó; si no hay nada guardado, la canción de fábrica 1, como antes.
+- (aparato) Borrar un sector de la flash detiene el audio un momento: por eso el autoguardado espera silencio. Falta
+  medir en el FM-1 cuánto dura esa pausa.
+- En el simulador la flash vive en el navegador (como Skiff): borrar los datos del sitio borra lo guardado.

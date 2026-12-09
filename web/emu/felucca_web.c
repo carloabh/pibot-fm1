@@ -247,6 +247,9 @@ static void fl_plain_window_init(void) {}
 #include "../../firmware/src/upreset.c"
 #include "../../firmware/src/project.c"
 #include "../../firmware/src/bank.c"           /* (Skiff: the patterns; phase 5: a project names them) */
+#if PIBOT
+#include "../../pibot/app/pibot_store.c"  /* (πbot) la canción en la flash (después de storage.c y project.c) */
+#endif
 
 /* ------------------------------------------------- main.c and its HAL --- */
 #if FELUCCA_CPU2
@@ -397,6 +400,7 @@ static void web_power_on(void)
 #endif
 #if PIBOT
     pibot_boot();                         /* (πbot) la canción de fábrica, EP en la pista 1, batería en la 4 */
+    pibot_store_boot();                   /* (πbot) y si hay, lo último que se tocó (el autoguardado) */
     ui.force = 1;
 #endif
     web_boot_ms = fm1_ms + 430u;         /* main.c: 30 + 400 ms before the first frame */
@@ -700,6 +704,10 @@ EXPORT uint32_t web_pb_mel(void) { return pb.mel; }   /* (πbot) SEL */
 EXPORT int32_t web_pb_oct(void) { return pb.oct; }
 EXPORT uint32_t web_pb_snd(uint32_t d) { return (uint32_t)pb_snd[d & 1u].fam << 8 | pb_snd[d & 1u].var; }   /* (πbot) EDIT */
 EXPORT uint32_t web_pb_trk_sound(uint32_t t) { return trk[t].eng_req | (uint32_t)trk[t].preset << 8 | (uint32_t)trk[t].p[P_VOICE] << 16; }
+EXPORT uint32_t web_pb_auto_ok(void) { return (uint32_t)pb_store_get(PB_ST_AUTO); }   /* (πbot) las pruebas */
+EXPORT const char *web_pb_rec_name(void) { return pb_strec.song.name; }
+EXPORT uint32_t web_pb_flash_ok(void) { return flash_ok; }
+EXPORT uint32_t web_pb_scur(void) { return pu.scur; }
 EXPORT const char *web_pb_toast(void) { return (int32_t)(pu.toast_until - fm1_ms) > 0 ? pu.toast : ""; }
 EXPORT void web_pb_test_drums(uint32_t style)   /* (la demo no trae batería: un estilo en todas las partes) */
 {
