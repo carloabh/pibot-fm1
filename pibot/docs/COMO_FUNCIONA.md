@@ -150,3 +150,10 @@ con cada acorde o nota, con PLAY se queda y baila al compás y, si nadie toca na
 («z z») hasta la próxima tecla. Va encima de todo y sin fondo, así que al pasar tapa sólo unos píxeles; no le
 afectan los cambios de pantalla ni el arte. Para que no cueste, cuando sólo se mueve ella se redibujan únicamente
 las filas que ocupa.
+
+## GLIDE LEAD (Port 26)
+Solista, variante 5: un lead monofónico. Ligando notas (la nueva mientras la anterior sigue apretada) desliza de una
+a otra sin volver a atacar; al soltar, vuelve a la que sigue apretada. Tocando suelto, cada nota ataca y no desliza.
+En EDIT (melodía): Glide de 0 a 500 ms (118 de fábrica, el mismo tiempo para cualquier intervalo), Modo (legato o
+siempre: desliza también entre notas sueltas), Corte y Resonancia. Es el ANALOG de Skiff: una sierra con una
+cuadrada una octava abajo, un filtro con algo de resonancia y una envolvente de filtro corta.

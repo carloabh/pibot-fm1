@@ -847,5 +847,48 @@ render(4000);
   tap(B.PLAY); render(200);
 }
 
+// ---- (Port 26) GLIDE LEAD (Solista, variante 5): legato, prioridad a la última, glide en ms ----
+{
+  const mv = (f) => ex.web_pb_mv(f);
+  const PB = { EDIT: 4, HOME: 6 };
+  if (ex.web_pb_click() & 16) tap(B.PLAY);
+  keys = 0; ex.web_keys(0); render(300);
+  ex.web_pb_snd_set(1, 9, 4); ex.web_pb_set_mel(1); render(100);
+  check("lead: GLIDE LEAD en la melodía (LEG, glide 36)", mv(5) === 2 && mv(4) === 36, `voz ${mv(5)} glide ${mv(4)}`);
+  const glideMs = () => { let t = 0; while (mv(1) !== mv(2) && t < 2000) { render(2); t += 2; } return t; };
+  const waitKey = () => { const d = mv(2), a = mv(3); let t = 0; while (mv(2) === d && mv(3) === a && t < 30) { render(1); t++; } };   // el teclado tarda unos ms en leerse
+  keyDown(12); render(300);
+  const age0 = mv(3), p0 = mv(2);
+  keyDown(14); waitKey();                              // un tono arriba, ligada
+  const p1 = mv(2), gl = glideMs();
+  check("lead: legato, 2 semitonos: el glide dura lo puesto (~118 ms)", p1 - p0 === 32 && gl > 95 && gl < 140, `${gl} ms`);
+  check("lead: legato no redispara la envolvente", mv(3) === age0 && mv(0) === 1, `edad ${age0} → ${mv(3)}`);
+  keyUp(14); waitKey();
+  const back = mv(2), gb = glideMs();
+  check("lead: al soltar, vuelve a la que sigue apretada, deslizando", back === p0 && mv(3) === age0 && gb > 95, `${back - p0} ${gb} ms`);
+  keyUp(12); render(400);
+  keyDown(16); waitKey();
+  check("lead: nota suelta: sin glide y se redispara", mv(1) === mv(2) && mv(3) !== age0, `${mv(1) - mv(2)}`);
+  keyUp(16); render(300);
+  // EDIT de la melodía: Glide, Modo, Corte, Resonancia
+  while (ex.web_pb_scr() !== 6 || mv(6) !== 1) tap(PB.EDIT);
+  png("lead-edit");
+  turn(EN.K1, 30); render(100);
+  check("lead: EDIT K1 Glide hasta 500 ms (tope 74 = 497 ms)", mv(4) === 74, `${mv(4)}`);
+  keyDown(12); render(300); keyDown(24); waitKey();
+  const go = glideMs();
+  check("lead: una octava con glide al tope: ~497 ms", go > 460 && go < 540, `${go} ms`);
+  keyUp(24); keyUp(12); render(400);
+  turn(EN.K2, 1); render(100);
+  check("lead: EDIT K2 Modo: siempre (MONO)", mv(5) === 1, `${mv(5)}`);
+  keyDown(12); render(200); keyUp(12); render(150); const a1 = mv(3); keyDown(14); waitKey();
+  check("lead: en 'siempre', desliza también entre notas sueltas (y redispara)", mv(1) !== mv(2) && mv(3) !== a1, `${mv(1) - mv(2)}`);
+  keyUp(14); render(400);
+  png("lead-edit-siempre");
+  turn(EN.K2, -1); turn(EN.K1, -19); render(100);
+  check("lead: vuelve a legato y 36", mv(5) === 2 && mv(4) === 36, `${mv(5)} ${mv(4)}`);
+  ex.web_pb_set_mel(0); tap(PB.HOME);
+}
+
 console.log(fails ? `pibot: ${fails} FALLAN` : "pibot: todo ok");
 process.exit(fails ? 1 : 0);

@@ -304,7 +304,8 @@ static void glide_set(track_t *t, voice_t *v, int glide)
     if (t->p[P_GLMODE]) {
         int32_t d = v->pitch16 - v->pitch_cur, ticks = 1 + t->p[P_GLIDE] * t->p[P_GLIDE] / 8;
         d = d < 0 ? -d : d;
-        v->gstep = d / ticks > 0 ? d / ticks : 1;
+        v->gstep = (d << 8) / ticks > 0 ? (d << 8) / ticks : 1;   /* (πbot) 1/256 of 1/16 st a tick */
+        v->gacc = 0;
     } else {
         v->gstep = 0;
     }
@@ -944,9 +945,16 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         }
         if (v->pitch_cur != v->pitch16) {               /* glide */
             int32_t d = v->pitch16 - v->pitch_cur;
-            int32_t st = v->gstep ? v->gstep : (int32_t)(ENV_LIN[(p[P_GLIDE] ? p[P_GLIDE] : 40) & 127] >> 14);   /* slide: ~45 ms */
-            if (st < 1)
-                st = 1;
+            int32_t st;
+            if (v->gstep) {                             /* (πbot) TIME: gstep in 1/256 of 1/16 st, the rest carried */
+                v->gacc += v->gstep;
+                st = v->gacc >> 8;
+                v->gacc &= 255;
+            } else {
+                st = (int32_t)(ENV_LIN[(p[P_GLIDE] ? p[P_GLIDE] : 40) & 127] >> 14);   /* slide: ~45 ms */
+                if (st < 1)
+                    st = 1;
+            }
             v->pitch_cur += d > 0 ? (d < st ? d : st) : (-d < st ? d : -st);
         }
         if (!env && !m.amp0 && v->stage == 2 && !e->sampled)

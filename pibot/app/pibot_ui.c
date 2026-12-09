@@ -1648,7 +1648,9 @@ static void pb_draw_gen(void)
 #define PB_SAMPLE 4u
 #define PB_VOX 5u
 #define PB_WHEEL 7u
-typedef struct { uint8_t eng, pre; int8_t lv; } pb_pre;
+typedef struct { uint8_t eng, pre; int8_t lv; uint8_t x; } pb_pre;   /* x: (Port 26) un sonido propio de πbot sobre */
+                                                                         /* ese preset (PB_X_*); 0 el preset tal cual */
+#define PB_X_LEAD 1u                         /* GLIDE LEAD (pb_lead_set) */
 typedef struct { const char *name; uint8_t n; pb_pre v[5]; } pb_fam;
 static const pb_fam PB_FAMS[] = {
     {"Piano", 4, {{PB_SAMPLE, 0, 0}, {PB_SAMPLE, 5, -3}, {ENGI_FM6, 9, 1}, {PB_PHASE, 8, 0}}},                  /* PIANO, LOFI PIANO, GLASS KEYS, SOFT KEYS */
@@ -1660,7 +1662,7 @@ static const pb_fam PB_FAMS[] = {
     {"Campana", 4, {{ENGI_FM6, 1, 10}, {PB_SAMPLE, 6, 2}, {PB_PHASE, 4, 8}, {ENGI_FM6, 8, 9}}},             /* GLASS BELL, MUSIC BOX, PD BELL, GRAVE BELL */
     {"Drone", 2, {{PB_ANALOG, 10, -2}, {ENGI_FM6, 11, 14}}},                                                 /* WIND SWEEP, DARK MATTER */
     {"Viento", 5, {{PB_SAMPLE, 2, 1}, {PB_SAMPLE, 3, 0}, {PB_WHEEL, 3, 8}, {PB_WHEEL, 7, 1}, {PB_ANALOG, 9, 2}}},   /* FLUTE, SAX, SOFT FLUTE, CLARINET, SYNTH BRASS */
-    {"Solista", 4, {{PB_ANALOG, 16, -3}, {PB_ANALOG, 0, -1}, {PB_LOFI, 0, 1}, {PB_VOX, 1, -9}}},              /* NEON LEAD, SAW LEAD, PULSE LD, VOX LEAD */
+    {"Solista", 5, {{PB_ANALOG, 16, -3}, {PB_ANALOG, 0, -1}, {PB_LOFI, 0, 1}, {PB_VOX, 1, -9}, {PB_ANALOG, 0, -4, PB_X_LEAD}}},   /* NEON LEAD, SAW LEAD, PULSE LD, VOX LEAD, GLIDE LEAD */
 };
 #define PB_NFAM (sizeof PB_FAMS / sizeof PB_FAMS[0])
 static struct { uint8_t fam, var; } pb_snd[2] = {{0, 0}, {8, 0}};   /* (Port 21) acordes: Piano; melodía: Viento */
@@ -1669,7 +1671,35 @@ static const pb_pre *pb_snd_pre(uint32_t dest) { return &PB_FAMS[pb_snd[dest].fa
 static const char *pb_snd_preset_name(uint32_t dest)
 {
     const pb_pre *P = pb_snd_pre(dest);
+    if (P->x == PB_X_LEAD)
+        return "GLIDE LEAD";
     return ENGINES[P->eng]->presets[P->pre].name;
+}
+static int pb_is_lead(uint32_t ti) { return ti == PB_MEL_TRK && pb_snd_pre(1)->x == PB_X_LEAD; }
+/* (Port 26) el lead con glide: ANALOG con los parámetros de Skiff, sin DSP nuevo.
+ *   voz      LEG (legato): monofónico, prioridad a la última nota (PRIORITY LAST) y, al soltar, vuelve a la que sigue
+ *            apretada; el glide sólo entre notas ligadas y sin redisparar la envolvente (voice.c mono_play). En
+ *            "siempre" (MONO) desliza también entre notas sueltas y redispara
+ *   glide    GL MODE TIME: el mismo tiempo para cualquier intervalo, en semitonos (1/16, logarítmico); GLIDE g dura
+ *            (1 + g^2/8) bloques de 32 muestras (pb_glide_ms): 36 = 118 ms, 74 = 497 ms (el tope de πbot)
+ *   sonido   WAVE SUB: una sierra y, una octava abajo, una cuadrada (MIX su nivel: un poco). Skiff no tiene sierra y
+ *            cuadrada a la misma altura. Pasabajos con algo de resonancia; ENV 2 (la del filtro de πbot) corta
+ *   LFO y envíos: los de la pista, como cualquier sonido */
+#define PB_GLIDE_DEF 36
+#define PB_GLIDE_MAX 74
+static uint32_t pb_glide_ms(int32_t g) { return (uint32_t)(1 + g * g / 8) * 32000u / FS; }
+static void pb_fenv_set(uint32_t ti, int32_t a);
+static void pb_lead_set(track_t *t)
+{
+    static const uint8_t ID[] = {P_E0, P_E1, P_E2, P_E3, P_E4, P_E5, P_E6, P_E7, P_ATK, P_DEC, P_SUS, P_REL,
+                                 P_EG2_ATK, P_EG2_DEC, P_EG2_SUS, P_VOICE, P_PRIO, P_GLMODE, P_GLIDE};
+    static const int16_t V[] = {6, 4, 30, 0, 60, 52, 8, 64, 10, 70, 115, 62,
+                                0, 66, 24, V_LEGATO, 0, 1, PB_GLIDE_DEF};
+    uint32_t i;
+    for (i = 0; i < sizeof ID; i++)
+        t->p[ID[i]] = V[i];
+    t->p[P_ED_FLT] = 0;                          /* (el filtro lo abre ENV 2, no el ADSR) */
+    pb_fenv_set((uint32_t)(t - trk), 30);
 }
 /* dest 0: acordes (pista 1, siempre polifónica), 1: melodía (pista 2, como el preset). Con las funciones de Skiff
  * (ui.c set_engine_of, apply_preset_to): el cambio de motor se funde (voice.c) y suelta lo que suena */
@@ -1686,6 +1716,8 @@ static void pb_snd_apply(uint32_t dest)
     if (t->eng_req % NENGINES != P->eng)
         set_engine_of(t, P->eng);
     apply_preset_to(t, P->pre);
+    if (P->x == PB_X_LEAD)
+        pb_lead_set(t);
     if (!dest)
         t->p[P_VOICE] = V_POLY;
     for (i = 0; i < (filt ? 8u : 3u); i++)       /* los envíos siempre; el filtro y su drive, si estaba puesto */
@@ -2218,7 +2250,7 @@ static int pb_sel_held(void);
  * INSERT FILTR de Skiff (fx.c) y DIST; la batería, KIT PITCH DECAY del motor DRUM y LEVEL */
 /* (Port 22) una fila por motor de las familias (antes sólo ANALOG y FM6: con el piano de muestras, "Grosor" movía su
  * afinación). Los nombres de Skiff de cada uno, en el comentario */
-#define PB_NMAC 8u
+#define PB_NMAC 9u
 static const uint8_t PB_MAC_ID[PB_NMAC][4] = {
     {P_E4, P_E5, P_E1, P_E3},                                    /* ANALOG: CUTOFF RES DETUNE NOISE */
     {P_E2, P_E4, P_E3, P_E6},                                    /* FM6: MOD LVL MOD ENV RATIO DETUNE */
@@ -2227,12 +2259,14 @@ static const uint8_t PB_MAC_ID[PB_NMAC][4] = {
     {P_E2, P_E3, P_E4, P_E6},                                    /* PHASE: DCW ENV DETUNE SUB */
     {P_E7, P_E3, P_E5, P_E4},                                    /* LOFI: TONE CRUSH VIBRATO SWEEP */
     {P_E4, P_E0, P_E5, P_E1},                                    /* VOICE: BUZZ VOWEL BREATH VOWEL2 */
-    {P_E2, P_E3, P_E5, P_E4}};                                   /* PHYS: BRIGHT DAMP ACCENT POS */
+    {P_E2, P_E3, P_E5, P_E4},                                    /* PHYS: BRIGHT DAMP ACCENT POS */
+    {P_GLIDE, P_VOICE, P_E4, P_E5}};                             /* (Port 26) GLIDE LEAD: GLIDE, VOICE, CUTOFF RES */
 static const char *const PB_MAC_L[PB_NMAC][4] = {
     {"Brillo", "Resonan.", "Grosor", "Ruido"}, {"Brillo", "Golpe", "Ratio", "Grosor"},
     {"Brillo", "Lo-fi", "Saturac.", "Volumen"}, {"Brillo", "Golpe", "Grave", "Leslie"},
     {"Brillo", "Golpe", "Grosor", "Grave"}, {"Brillo", "Lo-fi", "Vibrato", "Barrido"},
-    {"Brillo", "Vocal", "Aire", "Vocal 2"}, {"Brillo", "Caída", "Golpe", "Posición"}};
+    {"Brillo", "Vocal", "Aire", "Vocal 2"}, {"Brillo", "Caída", "Golpe", "Posición"},
+    {"Glide", "Modo", "Corte", "Resonan."}};
 static const char *const PB_FILT_L[4] = {"Tipo", "Corte", "Reson.", "Drive"};
 static const char *const PB_FTYPE[3] = {"bajos", "banda", "altos"};
 static const uint8_t PB_FSHAPE[3] = {0, 64, 127};               /* FILTR SHAPE: LP, BP, HP */
@@ -2245,6 +2279,8 @@ static uint32_t pb_ed_trk(void)
 }
 static uint32_t pb_mac_eng(uint32_t ti)
 {
+    if (pb_is_lead(ti))
+        return 8u;
     switch (trk[ti].eng_req % NENGINES) {
     case ENGI_FM6: return 1u;
     case PB_SAMPLE: return 2u;
@@ -2261,18 +2297,44 @@ static uint32_t pb_ftype(uint32_t ti) { int32_t s = trk[ti].p[P_IC]; return s < 
 static void pb_tp_text(uint32_t ti, uint32_t id, char *b)       /* como lo escribe Skiff */
 {
     const char *u;
+    if (id == P_GLIDE && pb_is_lead(ti)) {                     /* (Port 26) en ms; 0: sin glide */
+        if (!trk[ti].p[P_GLIDE]) {
+            strcpy(b, "no");
+            return;
+        }
+        pb_num(pb_glide_ms(trk[ti].p[P_GLIDE]), b);
+        strcat(b, " ms");
+        return;
+    }
+    if (id == P_VOICE && pb_is_lead(ti)) {
+        strcpy(b, trk[ti].p[P_VOICE] == V_MONO ? "siempre" : "legato");
+        return;
+    }
     param_format(track_desc(&trk[ti], id), trk[ti].p[id], b, &u);
     strcat(b, u);
 }
 static uint32_t pb_tp_pct(uint32_t ti, uint32_t id)             /* para la barra: 0..100 en su rango */
 {
     const param_desc_t *d = track_desc(&trk[ti], id);
+    if (id == P_GLIDE && pb_is_lead(ti))
+        return (uint32_t)(trk[ti].p[P_GLIDE] * 100 / PB_GLIDE_MAX);
+    if (id == P_VOICE && pb_is_lead(ti))
+        return trk[ti].p[P_VOICE] == V_MONO ? 100u : 0u;
     int32_t r = d->max - d->min;
     return r > 0 ? (uint32_t)((trk[ti].p[id] - d->min) * 100 / r) : 0u;
 }
 static void pb_tp_turn(uint32_t ti, uint32_t id, int32_t d)     /* los rangos largos de a 4; con SEL, de a 1 */
 {
     const param_desc_t *ds = track_desc(&trk[ti], id);
+    if (id == P_GLIDE && pb_is_lead(ti)) {                     /* (Port 26) 0..500 ms; con SEL, fino */
+        int32_t g = trk[ti].p[P_GLIDE] + d * (pb_sel_held() ? 1 : 2);
+        trk[ti].p[P_GLIDE] = (int16_t)(g < 0 ? 0 : g > PB_GLIDE_MAX ? PB_GLIDE_MAX : g);
+        return;
+    }
+    if (id == P_VOICE && pb_is_lead(ti)) {                     /* legato (izquierda) · siempre (derecha) */
+        trk[ti].p[P_VOICE] = (int16_t)(d > 0 ? V_MONO : V_LEGATO);
+        return;
+    }
     if (ds->fmt != F_ENUM && ds->max - ds->min >= 100 && !pb_sel_held())
         d *= 4;
     trk[ti].p[id] = (int16_t)param_turn(ds, trk[ti].p[id], d);

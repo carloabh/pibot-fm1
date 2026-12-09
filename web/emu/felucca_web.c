@@ -791,6 +791,27 @@ EXPORT void web_pb_bass_set(uint32_t fam, uint32_t var)
 EXPORT uint32_t web_pb_dyn(void) { return pb_dyn; }
 /* (Port 24) la mascota: 0 x, 1 modo (0 quieta, 1 camina, 2 pelotita, 3 duerme), 2 la pelotita (-1 no hay), 3 ms desde
  * el salto, 4 y, 5 / 6 dónde se dibuja (x, y: con el salto y el baile) */
+/* (Port 26) la voz de la melodía (la última que arrancó, sonando): 0 cuántas con la tecla apretada, 1 su tono ahora
+ * (1/16 st, con el glide), 2 adónde va, 3 su edad (cambia si se redispara), 4 GLIDE, 5 VOICE, 6 la página de EDIT */
+EXPORT int32_t web_pb_mv(uint32_t f)
+{
+    const track_t *t = &trk[PB_MEL_TRK];
+    const voice_t *b = 0;
+    uint32_t i, n = 0;
+    for (i = 0; i < NVOICE; i++)
+        if (t->v[i].active) {
+            n += t->v[i].gate != 0;
+            if (!b || t->v[i].age > b->age)
+                b = &t->v[i];
+        }
+    if (f == 0u)
+        return (int32_t)n;
+    if (f >= 4u)
+        return f == 4u ? t->p[P_GLIDE] : f == 5u ? t->p[P_VOICE] : pu.epage;
+    if (!b)
+        return -1;
+    return f == 1u ? b->pitch_cur : f == 2u ? b->pitch16 : (int32_t)b->age;
+}
 EXPORT void web_pb_redraw(void) { pet.t = fm1_ms; pu.drawn = 0; pibot_draw(); }   /* (Port 25) la pantalla entera, ya (sin un paso más de la mascota) */
 EXPORT int32_t web_pb_pet(uint32_t f)
 {

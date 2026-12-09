@@ -625,3 +625,22 @@ Pedido de Carlo: que ande por toda la pantalla, no sólo por el encabezado, y qu
 - (técnico) Se redibujan sólo las filas donde estaba y donde está (`pet_rows`), toda la anchura; si cambia algo
   más, la pantalla entera como siempre. Prueba nueva: tras moverse, la pantalla es idéntica a redibujarla entera
   (sin rastros). Lo de pasar por detrás de los textos del encabezado (Port 24) se quitó.
+
+## Port 26: GLIDE LEAD
+Pedido de Carlo: un lead monofónico con glide. Acordado: con lo que Skiff ya tiene, sin DSP nuevo.
+- Solista, variante 5: GLIDE LEAD (ANALOG). Modo LEG de Skiff: monofónico, prioridad a la última nota; al soltar,
+  vuelve deslizando a la que sigue apretada; el glide sólo entre notas ligadas y sin redisparar la envolvente. Notas
+  sueltas: sin glide, la envolvente se redispara.
+- El glide va en semitonos (logarítmico), con GL MODE TIME: el mismo tiempo para cualquier intervalo. De 0 a 500 ms,
+  118 ms de fábrica (GLIDE 36: dura (1 + g²/8) bloques de 32 muestras; el tope de πbot es 74 = 497 ms).
+- Sonido: WAVE SUB (una sierra y, una octava abajo, una cuadrada a poco nivel: Skiff no tiene sierra y cuadrada a la
+  misma altura), pasabajos con algo de resonancia, y ENV 2 (la envolvente de filtro de πbot) corta: abre en ~120 ms
+  hasta un 24 %. LFO y envíos, los de la pista. Volumen medido: a la par de SAW LEAD (lv −4).
+- EDIT de la melodía con GLIDE LEAD: K1 Glide (en ms; "no" en 0) · K2 Modo (legato / siempre) · K3 Corte ·
+  K4 Resonancia. "Siempre" es MONO de Skiff: desliza también entre notas sueltas, y redispara.
+- (técnico, arreglo en Skiff) `voice.c` glide TIME (πbot): el paso iba en 1/16 de semitono por bloque como mínimo,
+  así que un intervalo chico se deslizaba mucho más rápido que lo puesto (2 semitonos a 118 ms duraban ~23 ms).
+  Ahora el paso lleva fracción (`gacc`, 1/256): dura lo puesto para cualquier intervalo. RATE (lo de Skiff de
+  siempre) no cambia.
+- Pruebas en el simulador: legato 2 semitonos 118 ms sin redisparar; vuelve a la nota apretada deslizando; nota
+  suelta sin glide; glide al tope, una octava en ~500 ms; modo siempre desliza y redispara.

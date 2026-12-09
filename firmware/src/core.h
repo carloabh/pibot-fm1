@@ -296,7 +296,9 @@ typedef struct {
     int32_t env;                 /* Q24 */
     int32_t env_out;             /* last control-rate amplitude, Q15 */
     int32_t pitch16, pitch_cur;  /* 1/16 semitone, with glide */
-    int32_t gstep;               /* glide TIME mode: 1/16 st per control tick, 0 = RATE mode */
+    int32_t gstep;               /* glide TIME mode: 1/16 st per control tick, 0 = RATE mode ((πbot) in 1/256 of that:
+                                  * a short interval glides for the whole time too, not 1/16 st a tick) */
+    int32_t gacc;                /* (πbot) TIME mode: the fraction of a 1/16 st not yet moved (gstep's 1/256) */
     int32_t fine;                /* unison detune: phase increment * (1 + fine / 4096) */
     uint32_t ph[3];
     int32_t s[8];                /* engine state (filters, envs) */
