@@ -37,7 +37,7 @@ jobs:
       - name: Emscripten
         uses: mymindstorm/setup-emsdk@v14
       - name: Simulador del navegador
-        run: web/emu/build.sh
+        run: sh web/emu/build.sh   # en Skiff no tiene permiso de ejecución
       - name: Armar el sitio
         run: |
           mkdir -p _site
