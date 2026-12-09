@@ -698,6 +698,8 @@ EXPORT uint32_t web_pb_gen_seed(void) { return pb_gen.seed; }
 EXPORT const char *web_pb_song_name(void) { return pb.song.name; }
 EXPORT uint32_t web_pb_mel(void) { return pb.mel; }   /* (πbot) SEL */
 EXPORT int32_t web_pb_oct(void) { return pb.oct; }
+EXPORT uint32_t web_pb_snd(uint32_t d) { return (uint32_t)pb_snd[d & 1u].fam << 8 | pb_snd[d & 1u].var; }   /* (πbot) EDIT */
+EXPORT uint32_t web_pb_trk_sound(uint32_t t) { return trk[t].eng_req | (uint32_t)trk[t].preset << 8 | (uint32_t)trk[t].p[P_VOICE] << 16; }
 EXPORT const char *web_pb_toast(void) { return (int32_t)(pu.toast_until - fm1_ms) > 0 ? pu.toast : ""; }
 EXPORT void web_pb_test_drums(uint32_t style)   /* (la demo no trae batería: un estilo en todas las partes) */
 {

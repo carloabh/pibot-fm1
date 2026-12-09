@@ -344,3 +344,18 @@ Tres reglas: si algo existe, se ve; el mismo gesto hace lo mismo en todas partes
 - GLO interpretación suma K2 escala fija (la melodía, a la escala de la tonalidad) y, en el grupo 2, la octava de
   la melodía.
 - (técnico) Con REC o MELODÍA en el encabezado, la tira de páginas no cabe: se muestra sólo la página actual.
+
+## Port 7: EDIT y el sonido (hito 3, primera parte)
+- Cada familia de sonido de πbot apunta a presets de Skiff (tabla de docs/PLAN.md, buscados por nombre en su código):
+  Piano (FM6 GLASS KEYS, FM6 TINE EP, ANALOG SINE KEY), EP (TINE EP, GLASS KEYS, ISOTOPE), Pad (ANALOG SOFT PAD,
+  SUNSET PAD, FM6 PAD, ANALOG DARK STRINGS), Órgano (FM6 FM ORGAN), Cuerdas (ANALOG STRINGS, PWM STR, DARK STRINGS),
+  Pluck (ANALOG SYNTH PLUCK, FM6 NYLON PICK, FM MARIMBA), Campana (FM6 GLASS BELL, GRAVE BELL), Drone (ANALOG WIND
+  SWEEP, FM6 DARK MATTER). Es una primera propuesta para escuchar: las variantes son presets de Skiff, no las del
+  prototipo (Cola, Vertical…), porque esos sonidos no existen en el FM-1.
+- EDIT abre el sonido del instrumento activo (P1 acordes, P2 melodía); EDIT otra vez cambia de página y el teclado va
+  con ella, como en el prototipo. PRESETS cambia la familia y ALGORITHM la variante, desde cualquier pantalla, con
+  un aviso ("acordes: Pad · SOFT PAD").
+- (técnico) El cambio usa las funciones de Skiff (set_engine_of, apply_preset_to): el motor se cambia con su
+  fundido y suelta lo que suena. Los acordes quedan siempre polifónicos.
+- Pendiente: las macros K1–K4 de cada familia (brillo, martillo…), el filtro propio, la batería (EDIT P3), FX, ENV,
+  LFO y ARP.

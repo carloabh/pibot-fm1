@@ -35,7 +35,7 @@ static const char *const PB_NOTE[12] = {"C", "Db", "D", "Eb", "E", "F", "F#", "G
 static const char *const PB_MSHORT[PV_NMODES] = {"mayor", "menor", "dórico", "frigio", "lidio", "mixol."};
 
 /* las páginas de HOME (FAMILY.home del prototipo): canción, pivote, batería; HOME pasa a la siguiente, en loop */
-enum { PB_HOME, PB_PIVOT, PB_DRUM, PB_NSCR, PB_SEQ = PB_NSCR, PB_GLO, PB_SAVE };   /* SEQ, GLO, SAVE: fuera del loop de HOME */
+enum { PB_HOME, PB_PIVOT, PB_DRUM, PB_NSCR, PB_SEQ = PB_NSCR, PB_GLO, PB_SAVE, PB_EDIT };   /* fuera del loop de HOME */
 enum { PB_SONGS, PB_TPL, PB_GEN };                    /* las páginas de SAVE */
 static const char *const PB_SAVE_NAME[3] = {"canciones", "plantillas", "generador"};
 static const char *const PB_PAGE_NAME[PB_NSCR] = {"canción", "pivote", "batería"};
@@ -51,7 +51,8 @@ static const char *const PB_KITS[PV_NKIT] = {"acústica", "808", "lo-fi", "cuart
 static struct {
     uint8_t scr;                             /* la página (PB_HOME..) */
     uint8_t row;                             /* la fila elegida: una parte, o npart = la fila "+" (sólo en HOME P1) */
-    uint8_t grps[PB_SAVE + 1];               /* el grupo de K2–K4 (SELECT) de cada página, de SEQ, GLO y SAVE */
+    uint8_t grps[PB_EDIT + 1];               /* el grupo de K2–K4 (SELECT) de cada página y pantalla */
+    uint8_t epage;                           /* EDIT: 0 acordes, 1 melodía */
     uint8_t spage, scur, tsel;               /* SAVE: la página, la canción y la plantilla elegidas */
     uint8_t sel_down;                        /* SEL apretado: desde sel_t; al soltar sin usarlo, cambia el teclado */
     uint32_t sel_t;
@@ -253,7 +254,7 @@ static int pb_mod_active(uint32_t i)        /* hay modulación hacia la parte si
 static uint32_t pb_grp_count(void)
 {
     uint32_t sp = pb.part;
-    if (pu.scr == PB_SAVE)
+    if (pu.scr == PB_SAVE || pu.scr == PB_EDIT)
         return 1u;
     if (pu.scr == PB_GLO)                       /* canción: 2 grupos; interpretación: uno */
         return 2u;
@@ -332,8 +333,8 @@ static void pb_head(const char *name, const char *ctx, const char *right, uint16
     char pg[8] = "P1/3";
     int32_t w;
     if (pu.scr != PB_SEQ) {                              /* la página, sólo donde hay más de una */
-        pg[1] = (char)('1' + (pu.scr == PB_GLO ? pu.gpage : pu.scr == PB_SAVE ? pu.spage : pu.scr));
-        if (pu.scr == PB_GLO)
+        pg[1] = (char)('1' + (pu.scr == PB_GLO ? pu.gpage : pu.scr == PB_SAVE ? pu.spage : pu.scr == PB_EDIT ? pu.epage : pu.scr));
+        if (pu.scr == PB_GLO || pu.scr == PB_EDIT)
             pg[3] = '2';
         w = pb_w(&AF_S, pg) + 8;
         cv_rect(x - 2, 4, w, 13, PB_SELBG);
@@ -1366,6 +1367,93 @@ static void pb_draw_gen(void)
     pb_clip(8, 195, &AF_S, b, PB_GRAY, PB_BG, 224);
 }
 
+/* el sonido (hito 3, docs/PLAN.md "Sonidos"): cada familia de πbot apunta a presets de Skiff (motor, preset); la
+ * variante elige entre ellos. Primera propuesta, a escuchar: Skiff no tiene muestras de piano en 1 MiB */
+#define PB_ANALOG 0u                         /* engines.c ENGINES[0] */
+typedef struct { uint8_t eng, pre; } pb_pre;
+typedef struct { const char *name; uint8_t n; pb_pre v[4]; } pb_fam;
+static const pb_fam PB_FAMS[] = {
+    {"Piano", 3, {{ENGI_FM6, 9}, {ENGI_FM6, 0}, {PB_ANALOG, 5}}},                          /* GLASS KEYS, TINE EP, SINE KEY */
+    {"EP", 3, {{ENGI_FM6, 0}, {ENGI_FM6, 9}, {ENGI_FM6, 10}}},                             /* TINE EP, GLASS KEYS, ISOTOPE */
+    {"Pad", 4, {{PB_ANALOG, 1}, {PB_ANALOG, 17}, {ENGI_FM6, 4}, {PB_ANALOG, 14}}},          /* SOFT PAD, SUNSET PAD, PAD, DARK STRINGS */
+    {"Órgano", 1, {{ENGI_FM6, 6}}},                                                         /* FM ORGAN */
+    {"Cuerdas", 3, {{PB_ANALOG, 11}, {PB_ANALOG, 3}, {PB_ANALOG, 14}}},                     /* STRINGS, PWM STR, DARK STRINGS */
+    {"Pluck", 3, {{PB_ANALOG, 8}, {ENGI_FM6, 7}, {ENGI_FM6, 5}}},                           /* SYNTH PLUCK, NYLON PICK, FM MARIMBA */
+    {"Campana", 2, {{ENGI_FM6, 1}, {ENGI_FM6, 8}}},                                         /* GLASS BELL, GRAVE BELL */
+    {"Drone", 2, {{PB_ANALOG, 10}, {ENGI_FM6, 11}}},                                        /* WIND SWEEP, DARK MATTER */
+};
+#define PB_NFAM (sizeof PB_FAMS / sizeof PB_FAMS[0])
+static struct { uint8_t fam, var; } pb_snd[2] = {{1, 0}, {5, 0}};   /* acordes: EP; melodía: Pluck (el prototipo) */
+
+static const pb_pre *pb_snd_pre(uint32_t dest) { return &PB_FAMS[pb_snd[dest].fam].v[pb_snd[dest].var]; }
+static const char *pb_snd_preset_name(uint32_t dest)
+{
+    const pb_pre *P = pb_snd_pre(dest);
+    return ENGINES[P->eng]->presets[P->pre].name;
+}
+/* dest 0: acordes (pista 1, siempre polifónica), 1: melodía (pista 2, como el preset). Con las funciones de Skiff
+ * (ui.c set_engine_of, apply_preset_to): el cambio de motor se funde (voice.c) y suelta lo que suena */
+static void pb_snd_apply(uint32_t dest)
+{
+    const pb_pre *P = pb_snd_pre(dest);
+    track_t *t = &trk[dest ? PB_MEL_TRK : PB_CHORD_TRK];
+    if (t->eng_req % NENGINES != P->eng)
+        set_engine_of(t, P->eng);
+    apply_preset_to(t, P->pre);
+    if (!dest)
+        t->p[P_VOICE] = V_POLY;
+}
+static void pb_snd_step(uint32_t dest, int fam, int d)
+{
+    if (fam) {
+        pb_snd[dest].fam = (uint8_t)((((int)pb_snd[dest].fam + d) % (int)PB_NFAM + (int)PB_NFAM) % (int)PB_NFAM);
+        pb_snd[dest].var = 0;
+    } else {
+        int n = PB_FAMS[pb_snd[dest].fam].n;
+        pb_snd[dest].var = (uint8_t)((((int)pb_snd[dest].var + d) % n + n) % n);
+    }
+    pb_snd_apply(dest);
+}
+
+/* ----------------------------------------------------------------- EDIT --- */
+/* el sonido de los acordes (P1) o de la melodía (P2): la familia en grande, la variante (el preset de Skiff), las
+ * familias abajo. PRESETS cambia la familia, ALGORITHM la variante, desde cualquier pantalla (el instrumento activo) */
+static void pb_draw_edit(void)
+{
+    uint32_t dest = pu.epage, f = pb_snd[dest].fam, i;
+    const pb_fam *F = &PB_FAMS[f];
+    char b[40];
+    pb_head("EDIT", dest ? "sonido de la melodía" : "sonido de los acordes", 0, PB_GRAY);
+    pb_text(8, 52, &AF_M, F->name, 0xFFFFu, PB_BG, 'l');
+    pb_text(8, 72, &AF_M, pb_snd_preset_name(dest), PB_ACC, PB_BG, 'l');
+    pb_text(232, 72, &AF_S, ENGINES[pb_snd_pre(dest)->eng]->name, PB_GRAY, PB_BG, 'r');
+    for (i = 0; i < F->n; i++)                     /* las variantes: un punto cada una */
+        cv_rect(232 - (int32_t)(F->n - i) * 11 + 4, 42, 7, 7, i == pb_snd[dest].var ? PB_ACC : PB_RGB(0x3a, 0x3a, 0x3c));
+    for (i = 0; i < PB_NFAM; i++) {                /* las familias: la elegida marcada */
+        int32_t x = 8 + (int32_t)(i % 4u) * 57, y = 104 + (int32_t)(i / 4u) * 24;
+        uint32_t on = i == f;
+        cv_rect(x, y - 13, 53, 19, on ? PB_SELBG : PB_BAR);
+        pb_clip(x + 4, y + 1, &AF_S, PB_FAMS[i].name, on ? PB_INK : PB_GRAY, on ? PB_SELBG : PB_BAR, 47);
+    }
+    pb_text(8, 158, &AF_S, "PRESETS: familia · ALGORITHM: variante", PB_GRAY, PB_BG, 'l');
+    strcpy(b, "EDIT: ");
+    strcat(b, dest ? "los acordes" : "la melodía");
+    pb_text(8, 174, &AF_S, b, PB_GRAY, PB_BG, 'l');
+}
+static void pb_snd_turn(uint32_t fam, int32_t d)   /* PRESETS (fam) y ALGORITHM: el instrumento activo */
+{
+    uint32_t dest = pu.scr == PB_EDIT ? pu.epage : pb.mel;
+    char t[48];
+    if (!d)
+        return;
+    pb_snd_step(dest, (int)fam, d > 0 ? 1 : -1);
+    strcpy(t, dest ? "melodía: " : "acordes: ");
+    strcat(t, PB_FAMS[pb_snd[dest].fam].name);
+    strcat(t, " · ");
+    strncat(t, pb_snd_preset_name(dest), sizeof t - strlen(t) - 1u);
+    pb_toast(t);
+}
+
 /* el pie: lo que hace cada perilla (K1–K4) y su valor; la girada se ilumina, la bloqueada lleva candado (legendFor y
  * footer2 del prototipo). Sobre K2–K4, si hay grupos, una barra corta por grupo (SELECT) con el activo en verde; al girar
  * SELECT, el nombre de cada grupo encima */
@@ -1377,6 +1465,10 @@ static void pb_legend(uint32_t g, pb_slot *L)
     for (i = 0; i < 4u; i++)
         L[i] = (pb_slot){"", "", 0};
     L[0].l = "\xE2\x86\x95";                                 /* ↕ */
+    if (pu.scr == PB_EDIT) {                                 /* (las perillas del sonido: más adelante) */
+        L[0].l = "";
+        return;
+    }
     if (pu.scr == PB_SAVE && pu.spage == PB_GEN) {           /* Nº · estilo · largo · batería */
         static char sd[8], lg[12];
         static const uint8_t BARS[5] = {0, 2, 4, 6, 8};
@@ -1641,6 +1733,8 @@ static void pb_page(void)
         pb_draw_seq();
     else if (pu.scr == PB_GLO)
         pb_draw_glo();
+    else if (pu.scr == PB_EDIT)
+        pb_draw_edit();
     else if (pu.scr == PB_SAVE && pu.spage == PB_SONGS)
         pb_draw_songs();
     else if (pu.scr == PB_SAVE && pu.spage == PB_TPL)
@@ -1693,6 +1787,7 @@ static uint32_t pb_signature(void)
     PB_MIX(pb.csel);
     PB_MIX(pu.addrole);
     PB_MIX(pb.pl.solo);
+    PB_MIX(pu.epage | pb_snd[0].fam << 1 | pb_snd[0].var << 5 | pb_snd[1].fam << 8 | pb_snd[1].var << 12);
     PB_MIX(pb.mel | pb.lock << 1 | (uint32_t)(uint8_t)pb.oct << 2 | (uint32_t)pb_shift_view() << 10);
     PB_MIX(pu.spage | pu.scur << 2 | pu.tsel << 8);
     PB_MIX(pb_gen.seed | pb_gen.style << 14 | pb_gen.bars << 20 | pb_gen.drums << 23 | pb_gen.on << 24);
@@ -2044,6 +2139,8 @@ static void pb_turn(uint32_t k, int32_t d)
         pb_save_turn(k, d);
         return;
     }
+    if (pu.scr == PB_EDIT)
+        return;
     if (pu.scr != PB_HOME && k == 1u && !pb_sel_held()) {   /* P2, P3: K1 recorre las partes, sin fin */
         pb_row((uint32_t)((((int32_t)pb.part + d) % (int32_t)nt + (int32_t)nt) % (int32_t)nt));
         return;
@@ -2290,8 +2387,19 @@ static void pibot_input(void)
             }
         } else if (b == B_OCTUP || b == B_OCTDN)
             pb_oct(b == B_OCTUP ? 1 : -1);
-        else if (b == B_HOME && (pu.scr == PB_SEQ || pu.scr == PB_GLO || pu.scr == PB_SAVE))
+        else if (b == B_HOME && (pu.scr == PB_SEQ || pu.scr == PB_GLO || pu.scr == PB_SAVE || pu.scr == PB_EDIT))
             pb_seq_close();
+        else if (b == B_EDIT) {                   /* EDIT: el sonido de los acordes ↔ de la melodía; el teclado va con él */
+            if (pu.scr == PB_EDIT)
+                pu.epage = (uint8_t)!pu.epage;
+            else {
+                pb.seq = pb.rec = 0;
+                pu.scr = PB_EDIT;
+                pu.epage = pb.mel;
+            }
+            if (pb.mel != pu.epage)
+                pb_set_mel(pu.epage);
+        }
         else if (b == B_SAVE) {                   /* SAVE: canciones → plantillas → generador, en loop */
             if (pu.scr == PB_SAVE)
                 pu.spage = (uint8_t)((pu.spage + 1u) % 3u);
@@ -2356,6 +2464,8 @@ static void pibot_input(void)
         pb.full = 0;
         pb_toast("máximo 16 acordes");
     }
+    pb_snd_turn(1, panel_enc(EN_PRESET));
+    pb_snd_turn(0, panel_enc(EN_ALGO));
     pb_turn(PB_HOT_SELECT, panel_enc(EN_SELECT));
     for (b = 0; b < 4u; b++)
         pb_turn(b + 1u, panel_enc(EN_K1 + b));

@@ -196,8 +196,8 @@ tap(BB.OCTUP);
 check("borrar con OCT+: vuelve a las partes de antes", ex.web_pb_npart() === n0, `${ex.web_pb_npart()} partes`);
 turn(0, 1);
 // un botón sin uso lo dice
-tap(BB.EDIT);
-check("EDIT: «sin uso todavía»", cstr(ex.web_pb_toast()) === "EDIT: sin uso todavía", cstr(ex.web_pb_toast()));
+tap(0);
+check("FX: «sin uso todavía»", cstr(ex.web_pb_toast()) === "FX: sin uso todavía", cstr(ex.web_pb_toast()));
 png("10-aviso");
 
 // ---- HOME P2 (pivote) y P3 (batería): HOME pasa de página, en loop
@@ -376,6 +376,27 @@ check("SEL + sostén: pedal con el bajo en la tónica", cstr(ex.web_pb_toast()) 
 keyUp(BLACK[9]); render(60);
 ex.web_buttons(SELMASK | 1 << B.PLAY); render(60); ex.web_buttons(0); render(60);
 check("SEL + PLAY: pánico", cstr(ex.web_pb_toast()) === "pánico: todo en silencio" && ex.web_pb_mel() === 0, cstr(ex.web_pb_toast()));
+
+// ---- EDIT: el sonido de los acordes y de la melodía (familias de πbot → presets de Skiff)
+const EDITB = 4, PRESETS = 2, ALGO = 1;
+render(1800);
+tap(EDITB);
+check("EDIT: el sonido de los acordes (EP, TINE EP de FM6)", ex.web_pb_scr() === 6 && ex.web_pb_snd(0) === 0x100 && (ex.web_pb_trk_sound(0) & 255) === 12, ex.web_pb_trk_sound(0).toString(16));
+turn(PRESETS, 1);
+check("PRESETS: la familia siguiente (Pad: ANALOG SOFT PAD), polifónica", ex.web_pb_snd(0) === 0x200 && (ex.web_pb_trk_sound(0) & 0xFFFF) === 0x0100 && cstr(ex.web_pb_toast()) === "acordes: Pad · SOFT PAD", `${ex.web_pb_trk_sound(0).toString(16)} · ${cstr(ex.web_pb_toast())}`);
+turn(ALGO, 1);
+check("ALGORITHM: la variante (SUNSET PAD)", ex.web_pb_snd(0) === 0x201 && ((ex.web_pb_trk_sound(0) >> 8) & 255) === 17);
+render(300);
+keyDown(WHITE[0]); render(400);
+png("30-edit");
+keyUp(WHITE[0]); render(60);
+check("los acordes suenan con el sonido nuevo", ex.web_pb_ons() > 0);
+tap(EDITB);
+check("EDIT otra vez: la melodía, y el teclado pasa a melodía", ex.web_pb_mel() === 1 && ex.web_pb_snd(1) === 0x500);
+turn(PRESETS, -1); turn(PRESETS, 1);
+check("PRESETS en la melodía: vuelve a Pluck", ex.web_pb_snd(1) === 0x500 && (ex.web_pb_trk_sound(1) & 0xFFFF) === 0x0800);
+tap(EDITB); tap(HOMEB);
+check("EDIT P1 vuelve el teclado a acordes; HOME a la canción", ex.web_pb_mel() === 0 && ex.web_pb_scr() === 0);
 
 console.log(fails ? `pibot: ${fails} FALLAN` : "pibot: todo ok");
 process.exit(fails ? 1 : 0);
