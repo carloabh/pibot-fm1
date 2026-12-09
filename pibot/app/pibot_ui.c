@@ -77,18 +77,20 @@ static struct {
 /* los efectos, la envolvente y el LFO: parámetros de Skiff, con sus rangos y su forma de mostrarse (params.c TP / GP,
  * param_format, param_turn). Cada página: filas como GLO (la que está en las perillas de abajo dice su K), y en las
  * que son del sonido, el instrumento al que tocan (el activo: SEL cambia) */
-enum { PB_W_G, PB_W_INS, PB_W_CH, PB_W_MEL, PB_W_DR };   /* de quién: global, instrumento activo, acordes, melodía, batería */
+enum { PB_W_G, PB_W_INS, PB_W_CH, PB_W_MEL, PB_W_DR, PB_W_GINV, PB_W_MST };   /* de quién: global, instrumento activo, acordes,
+                                                    * melodía, batería; global al revés (Tono = −DAMP); el master de πbot */
 typedef struct { const char *l; uint8_t who, id; } pb_ps;     /* rótulo (≤ 8), de quién, el parámetro */
 typedef struct { const char *name; uint8_t ng; pb_ps s[2][4]; } pb_ppage;
 enum { PB_FX, PB_ENV, PB_LFO, PB_NPF };
 static const char *const PB_PF_BTN[PB_NPF] = {"FX", "ENV", "LFO"};
-static const pb_ppage PB_PP_FX[3] = {
-    {"delay", 2, {{{"Tiempo", PB_W_G, G_DTIME}, {"Repet.", PB_W_G, G_DFDBK}, {"Color", PB_W_G, G_DCOLOR}, {"Mezcla", PB_W_G, G_DMIX}},
+static const pb_ppage PB_PP_FX[4] = {            /* (πbot) como el prototipo; se dibujan en pb_draw_fx */
+    {"delay", 2, {{{"Tipo", PB_W_G, G_DMODE}, {"Tiempo", PB_W_G, G_DTIME}, {"Repet.", PB_W_G, G_DFDBK}, {"Tono", PB_W_G, G_DCOLOR}},
                   {{"", 0, 0}, {"Acordes", PB_W_CH, P_DLY}, {"Melodía", PB_W_MEL, P_DLY}, {"Batería", PB_W_DR, P_DLY}}}},
-    {"reverb", 2, {{{"Tipo", PB_W_G, G_RTYPE}, {"Tamaño", PB_W_G, G_RSIZE}, {"Apagado", PB_W_G, G_RDAMP}, {"", 0, 0}},
+    {"reverb", 2, {{{"Tipo", PB_W_G, G_RTYPE}, {"Tamaño", PB_W_G, G_RSIZE}, {"", 0, 0}, {"Tono", PB_W_GINV, G_RDAMP}},
                    {{"", 0, 0}, {"Acordes", PB_W_CH, P_REV}, {"Melodía", PB_W_MEL, P_REV}, {"Batería", PB_W_DR, P_REV}}}},
     {"modulación", 2, {{{"Tipo", PB_W_G, G_CMODE}, {"Veloc.", PB_W_G, G_CRATE}, {"Prof.", PB_W_G, G_CDEPTH}, {"Realim.", PB_W_G, G_CFDBK}},
                        {{"", 0, 0}, {"Acordes", PB_W_CH, P_CHOR}, {"Melodía", PB_W_MEL, P_CHOR}, {"Batería", PB_W_DR, P_CHOR}}}},
+    {"master", 1, {{{"Filtro", PB_W_MST, 0}, {"Satur.", PB_W_MST, 1}, {"Compr.", PB_W_MST, 2}, {"Brillo", PB_W_MST, 3}}}},
 };
 static const pb_ppage PB_PP_ENV[2] = {           /* (πbot) ENV se dibuja aparte: pb_draw_env */
     {"amplitud", 1, {{{"Ataque", PB_W_INS, P_ATK}, {"Decay", PB_W_INS, P_DEC}, {"Sust.", PB_W_INS, P_SUS}, {"Rel.", PB_W_INS, P_REL}}}},
@@ -99,7 +101,7 @@ static const pb_ppage PB_PP_LFO[2] = {           /* (πbot) las LFO de πbot: se
     {"LFO 2", 2, {{{"", 0, 0}}}},
 };
 static const pb_ppage *const PB_PF[PB_NPF] = {PB_PP_FX, PB_PP_ENV, PB_PP_LFO};
-static const uint8_t PB_PF_N[PB_NPF] = {3, 2, 2};
+static const uint8_t PB_PF_N[PB_NPF] = {4, 2, 2};
 static const char *const PB_PF_HEAD[PB_NPF] = {"FX", "ENV", "LFO"};
 
 static const pb_ppage *pb_pp(void) { return &PB_PF[pu.pfam][pu.ppage % PB_PF_N[pu.pfam]]; }
@@ -1533,9 +1535,15 @@ typedef struct { const char *l, *v; uint8_t lock; } pb_slot;
 static int16_t *pb_ps_ref(const pb_ps *P, const param_desc_t **d)
 {
     uint32_t t;
-    if (P->who == PB_W_G) {
+    static const param_desc_t MST[4] = {PD("FILT", F_INT, -50, 50, 0), PD("SAT", F_INT, 0, 100, 0),
+                                         PD("COMP", F_INT, 0, 100, 0), PD("BRI", F_INT, -50, 50, 0)};
+    if (P->who == PB_W_G || P->who == PB_W_GINV) {
         *d = &GP[P->id];
         return &song.g[P->id];
+    }
+    if (P->who == PB_W_MST) {
+        *d = &MST[P->id & 3u];
+        return &pb_mst[P->id & 3u];
     }
     t = P->who == PB_W_INS ? (pb.mel ? PB_MEL_TRK : PB_CHORD_TRK) : P->who == PB_W_CH ? PB_CHORD_TRK
         : P->who == PB_W_MEL ? PB_MEL_TRK : PB_DRUM_TRK;
@@ -1546,8 +1554,32 @@ static void pb_ps_text(const pb_ps *P, char *b)       /* el valor como lo escrib
 {
     const param_desc_t *d;
     const char *u;
+    static const char *const DM[3] = {"mono", "estéreo", "ping-pong"}, *const RT[3] = {"sala", "resorte", "hall"},
+                             *const CM[3] = {"chorus", "flanger", "phaser"};
     int16_t *v = pb_ps_ref(P, &d);
-    param_format(d, *v, b, &u);
+    if (P->who == PB_W_MST) {                    /* el master: como el prototipo */
+        int32_t x = *v;
+        if (P->id == 0u) {
+            if (!x) {
+                strcpy(b, "abierto");
+                return;
+            }
+            strcpy(b, x < 0 ? "bajos " : "altos ");
+            pb_num((uint32_t)(x < 0 ? -x : x), b + strlen(b));
+        } else if (P->id == 3u) {
+            strcpy(b, x > 0 ? "+" : x < 0 ? "-" : "");
+            pb_num((uint32_t)(x < 0 ? -x : x), b + strlen(b));
+        } else if (!x)
+            strcpy(b, "no");
+        else
+            pb_num((uint32_t)x, b);
+        return;
+    }
+    if (P->who == PB_W_G && (P->id == G_DMODE || P->id == G_RTYPE || P->id == G_CMODE)) {
+        strcpy(b, (P->id == G_DMODE ? DM : P->id == G_RTYPE ? RT : CM)[*v % 3]);
+        return;
+    }
+    param_format(d, P->who == PB_W_GINV ? (int16_t)(d->max + d->min - *v) : *v, b, &u);
     strcat(b, u);
 }
 static int pb_ps_ins(const pb_ppage *G)               /* la página toca el sonido del instrumento activo */
@@ -1581,6 +1613,7 @@ static void pb_freeze(uint32_t on)
 
 static void pb_draw_env(void);
 static void pb_draw_lfo(void);
+static void pb_draw_fx(void);
 static void pb_draw_par(void)
 {
     const pb_ppage *G = pb_pp();
@@ -1590,6 +1623,10 @@ static void pb_draw_par(void)
     }
     if (pu.pfam == PB_LFO) {
         pb_draw_lfo();
+        return;
+    }
+    if (pu.pfam == PB_FX) {
+        pb_draw_fx();
         return;
     }
     uint32_t g, k, gi = pb_grp();
@@ -1620,10 +1657,6 @@ static void pb_draw_par(void)
         }
         y += 4;
     }
-    if (pu.pfam == PB_FX && pu.ppage == 1u && pb_frz.on)
-        pb_text(8, 182, &AF_S, "congelada · SEL + FX la suelta", PB_ACC, PB_BG, 'l');
-    else if (pu.pfam == PB_FX && pu.ppage == 1u && y <= 172)
-        pb_text(8, 182, &AF_S, "SEL + FX: congelar", PB_GRAY, PB_BG, 'l');
     if (pb_ps_ins(G) && y <= 172) {                       /* si no cabe, basta la cabecera ("LFO · acordes") */
         pb_text(8, 182, &AF_S, pb.mel ? "instrumento: melodía" : "instrumento: acordes", PB_ACC, PB_BG, 'l');
         pb_text(232, 182, &AF_S, "SEL cambia", PB_GRAY, PB_BG, 'r');
@@ -1667,7 +1700,9 @@ static void pb_par_turn(uint32_t k, int32_t d, uint32_t g)
     if (!P->l[0])
         return;
     v = pb_ps_ref(P, &ds);
-    *v = (int16_t)param_turn(ds, *v, d);
+    *v = (int16_t)param_turn(ds, *v, P->who == PB_W_GINV ? -d : d);
+    if (P->who == PB_W_MST)
+        pb_mst_apply();
 }
 
 /* ------------------------------------------------------------------ ARP --- */
@@ -2196,6 +2231,151 @@ static void pb_lfo_turn(uint32_t k, int32_t d, uint32_t g)
     else if (k == 4u)
         F->dest = pb_wrapu(F->dest, s, PB_NLD);
 }
+
+/* ------------------------------------------------------------------- FX --- */
+/* FX como el prototipo (drawDly, drawRvb, drawMod, drawMst): arriba un dibujo de lo que hace, abajo los envíos de cada
+ * instrumento (barras; SELECT 2 los mueve). P1 delay · P2 reverb · P3 modulación · P4 master */
+static float pb_fexp2(float x);
+static float pb_fsqrt(float x);
+static float pb_flog2(float x)                   /* log2, para el dibujo (±0.01) */
+{
+    union { float f; uint32_t u; } v = {x};
+    float e = (float)((int32_t)((v.u >> 23) & 255u) - 127), m;
+    v.u = (v.u & 0x007FFFFFu) | 0x3F800000u;     /* 1..2 */
+    m = v.f - 1.0f;
+    return e + m * (1.3465f - 0.3465f * m);
+}
+static void pb_fx_plot(int32_t x0, int32_t y0, int32_t w, int32_t h) { cv_rect(x0, y0, w, h, PB_RGB(0x18, 0x18, 0x1a)); }
+static void pb_fx_sends(uint32_t id, int32_t y)  /* acordes · melodía · batería: su envío a este efecto */
+{
+    static const char *const N[3] = {"acordes", "melodía", "batería"};
+    static const uint8_t T[3] = {PB_CHORD_TRK, PB_MEL_TRK, PB_DRUM_TRK};
+    uint32_t i, g1 = pb_grp() == 1u;
+    for (i = 0; i < 3u; i++) {
+        int32_t x = 8 + (int32_t)i * 76, w = 70, v = trk[T[i]].p[id];
+        uint32_t hot = g1 && pb_hot(i + 2u);
+        if (id == P_REV && pb_frz.on)
+            v = pb_frz.send[i];
+        pb_text(x, y, &AF_S, N[i], hot ? PB_ACC : PB_GRAY, PB_BG, 'l');
+        cv_rect(x, y + 4, w, 4, PB_LINE);
+        cv_rect(x, y + 4, w * clamp(v, 0, 127) / 127, 4, hot ? PB_INK : PB_ACC);
+    }
+}
+static float pb_rev_sec(int32_t size) { return 0.5f * pb_fexp2((float)size * 0.0333f); }   /* HALL: 0.5 s .. 4 s a 90 .. 9 s */
+static void pb_draw_fx(void)
+{
+    uint32_t pg = pu.ppage % 4u, k;
+    int32_t x0 = 8, y0 = 26, w = 224, h = 96;
+    char b[48], n[12];
+    const pb_ppage *G = pb_pp();
+    strcpy(b, G->name);
+    if (pg < 3u) {
+        pb_ps_text(&G->s[0][0], n);
+        strcat(b, " · ");
+        strcat(b, n);
+    }
+    pb_head("FX", b, 0, PB_GRAY);
+    pb_fx_plot(x0, y0, w, h);
+    if (pg == 0u) {                              /* delay: los ecos en 4 negras */
+        uint32_t bs = beat_samples(), ds = delay_samples(), pp = song.g[G_DMODE] == DM_PING;
+        float a = 0.7f, fb = (float)song.g[G_DFDBK] / 128.0f * 0.9f, span = 4.0f * (float)bs;
+        for (k = 0; k <= 4u; k++)
+            cv_rect(x0 + (int32_t)k * (w - 1) / 4, y0, 1, h, PB_LINE);
+        cv_rect(x0 + 2, y0 + 8, 4, h - 16, PB_INK);
+        for (k = 1; (float)(ds * k) < span && a > 0.01f && k < 64u; k++, a *= fb) {
+            int32_t x = x0 + 2 + (int32_t)((float)(ds * k) / span * (float)w), hh = (int32_t)((float)(h - 16) * (a * 1.2f > 1.0f ? 1.0f : a * 1.2f) * (pp ? 0.5f : 1.0f));
+            int32_t yb = pp ? ((k & 1u) ? y0 + h / 2 : y0 + h - 8) : y0 + h - 8;
+            cv_rect(x, yb - hh, 4, hh, ux_mix(PB_LINE, PB_ACC, (int32_t)(35.0f + 65.0f * (a / 0.7f > 1.0f ? 1.0f : a / 0.7f))));
+        }
+        if (pp) {
+            pb_text(x0 + w - 8, y0 + 14, &AF_S, "I", PB_GRAY, PB_BG, 'c');
+            pb_text(x0 + w - 8, y0 + h / 2 + 14, &AF_S, "D", PB_GRAY, PB_BG, 'c');
+        }
+        pb_num(ds * 1000u / 44100u, b);
+        strcat(b, " ms a ");
+        pb_num(pb.song.bpm, n);
+        strcat(b, n);
+        strcat(b, " BPM");
+        pb_text(8, 140, &AF_S, b, PB_GRAY, PB_BG, 'l');
+        pb_fx_sends(P_DLY, 160);
+        pb_text(8, 192, &AF_S, "SELECT: envíos de cada instrumento", PB_GRAY, PB_BG, 'l');
+    } else if (pg == 1u) {                       /* reverb: la cola en 10 s */
+        int32_t sz = pb_frz.on ? pb_frz.size : song.g[G_RSIZE], top = h - 20, i, bri = 30 + 70 * (127 - song.g[G_RDAMP]) / 127;
+        float sec = pb_rev_sec(sz), tail = pb_frz.on ? 10.0f : sec;
+        for (i = 1; i < 10; i++)
+            cv_rect(x0 + i * w / 10, y0, 1, h, PB_LINE);
+        cv_rect(x0 + 2, y0 + 8, 3, h - 16, PB_INK);
+        for (i = 0; i < w - 6; i++) {
+            float t = (float)i / (float)(w - 6) * 10.0f, u = t / tail;
+            int32_t hh;
+            if (u >= 1.0f)
+                break;
+            hh = pb_frz.on ? top * 6 / 10 : (int32_t)((float)top * (1.0f - u) * (1.0f - u) * (1.0f - u));
+            cv_rect(x0 + 5 + i, y0 + h - 8 - hh, 1, hh, ux_mix(PB_BG, PB_ACC, bri));
+        }
+        if (pb_frz.on)
+            strcpy(b, "congelada · SEL + FX la suelta");
+        else {
+            int32_t ds = (int32_t)(sec * 10.0f + 0.5f);
+            strcpy(b, "cola ");
+            pb_num((uint32_t)(ds / 10), n);
+            strcat(b, n);
+            if (ds < 100) {
+                strcat(b, ",");
+                pb_num((uint32_t)(ds % 10), n);
+                strcat(b, n);
+            }
+            strcat(b, " s");
+        }
+        pb_text(8, 140, &AF_S, b, pb_frz.on ? PB_ACC : PB_GRAY, PB_BG, 'l');
+        pb_fx_sends(P_REV, 160);
+        pb_text(8, 192, &AF_S, "SELECT: envíos · SEL + FX: congelar", PB_GRAY, PB_BG, 'l');
+    } else if (pg == 2u) {                       /* modulación: la onda que mueve el retardo */
+        static const char *const D[3] = {"una voz que se desafina y vuelve", "la realimentación da el silbido",
+                                         "barre fases: un vaivén hueco"};
+        float cyc = 1.0f + (float)song.g[G_CRATE] / 127.0f * 8.0f, amp = (float)(h / 2 - 10) * (0.15f + 0.85f * (float)song.g[G_CDEPTH] / 127.0f);
+        int32_t i, py = 0;
+        for (i = 0; i <= w - 2; i++) {
+            float x = (float)i / (float)w * cyc;
+            int32_t y = y0 + h / 2 - (int32_t)((float)sine_i((uint32_t)((x - (float)(int32_t)x) * 4294967295.0f)) / 32767.0f * amp);
+            if (i)
+                pb_line2(x0 + i - 1, py, x0 + i, y, pb_hot(2) || pb_hot(3) ? PB_INK : PB_ACC);
+            py = y;
+        }
+        pb_text(8, 140, &AF_S, D[song.g[G_CMODE] % 3], PB_GRAY, PB_BG, 'l');
+        pb_fx_sends(P_CHOR, 160);
+        pb_text(8, 192, &AF_S, "SELECT: envíos de cada instrumento", PB_GRAY, PB_BG, 'l');
+    } else {                                     /* master: la respuesta (filtro DJ y brillo) */
+        float lp = pb_mst[0] < 0 ? 20000.0f * pb_fexp2((float)-pb_mst[0] / 50.0f * -7.4f) : 20000.0f,
+              hp = pb_mst[0] > 0 ? 10.0f * pb_fexp2((float)pb_mst[0] / 50.0f * 8.64f) : 10.0f, Q = pb_mst[0] > 3 || pb_mst[0] < -3 ? 4.0f : 0.7f;
+        int32_t i, py = 0;
+        static const int32_t F[3] = {100, 1000, 10000};
+        for (i = 0; i < 3; i++)
+            cv_rect(x0 + (int32_t)(pb_flog2((float)F[i] / 20.0f) / 9.966f * (float)w), y0, 1, h, PB_LINE);
+        for (i = 0; i <= w - 2; i++) {
+            float f = 20.0f * pb_fexp2((float)i / (float)w * 9.966f), r1 = f / lp, r2 = f / hp, m, db, y;
+            m = 1.0f / pb_fsqrt((1.0f - r1 * r1) * (1.0f - r1 * r1) + (r1 / Q) * (r1 / Q));
+            m *= r2 * r2 / pb_fsqrt((1.0f - r2 * r2) * (1.0f - r2 * r2) + (r2 / Q) * (r2 / Q));
+            if (f > 4000.0f)
+                m *= pb_fexp2((float)pb_mst[3] / 50.0f);   /* ±6 dB */
+            db = m > 1e-6f ? 6.0206f * pb_flog2(m) : -120.0f;
+            db = db < -36.0f ? -36.0f : db > 18.0f ? 18.0f : db;
+            y = (float)(y0 + 6) + (18.0f - db) / 54.0f * (float)(h - 12);
+            if (i)
+                pb_line2(x0 + i - 1, py, x0 + i, (int32_t)y, pb_hot(1) ? PB_INK : PB_ACC);
+            py = (int32_t)y;
+        }
+        pb_text(8, 140, &AF_S, "a toda la mezcla, al final", PB_GRAY, PB_BG, 'l');
+        for (i = 0; i < 2; i++) {
+            int32_t x = 8 + i * 114, v = pb_mst[1 + i];
+            pb_text(x, 160, &AF_S, i ? "compresión" : "saturación", pb_hot((uint32_t)i + 2u) ? PB_ACC : PB_GRAY, PB_BG, 'l');
+            cv_rect(x, 164, 108, 4, PB_LINE);
+            cv_rect(x, 164, 108 * v / 100, 4, pb_hot((uint32_t)i + 2u) ? PB_INK : PB_ACC);
+        }
+        pb_text(8, 192, &AF_S, "K1: a la izquierda pasa bajos; a la derecha, altos", PB_GRAY, PB_BG, 'l');
+    }
+}
+
 
 
 static void pb_filt_start(uint32_t ti)       /* el filtro se enciende al tocarlo: abierto, sin resonancia, pasa bajos */

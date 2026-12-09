@@ -736,11 +736,12 @@ EXPORT int32_t web_mslot(uint32_t t, uint32_t src)   /* (πbot) la matriz: DST *
             return trk[t % NTRK].p[P_M1DST + 3u * k] * 256 + (trk[t % NTRK].p[P_M1AMT + 3u * k] & 255);
     return -1;
 }
+EXPORT int32_t web_pb_mst(uint32_t i) { return i < 4u ? pb_mst[i] : perf_k[0]; }   /* (πbot) FX master */
 EXPORT uint32_t web_pb_arpn(void) { return pa.lastnote; }   /* (πbot) ARP: la última nota que encendió */
 EXPORT uint32_t web_pb_arp(uint32_t f) { const uint8_t *a = &pb_as.mode; return f < 5u ? a[f] : pu.apage; }   /* (πbot) */
 EXPORT int32_t web_tp(uint32_t t, uint32_t id) { return trk[t % NTRK].p[id % P_COUNT]; }   /* (πbot) FX ENV LFO */
 EXPORT int32_t web_g(uint32_t id) { return song.g[id % G_COUNT]; }
-EXPORT uint32_t web_pid(uint32_t k) { static const uint8_t I[8] = {P_ATK, P_LRATE, P_DLY, G_DMIX, P_EG2_ATK, P_EG2_REL, P_REL, P_M1SRC}; return I[k & 7u]; }
+EXPORT uint32_t web_pid(uint32_t k) { static const uint8_t I[8] = {P_ATK, P_LRATE, P_DLY, G_DCOLOR, P_EG2_ATK, P_EG2_REL, P_REL, P_M1SRC}; return I[k & 7u]; }
 EXPORT const char *web_pb_toast(void) { return (int32_t)(pu.toast_until - fm1_ms) > 0 ? pu.toast : ""; }
 EXPORT void web_pb_test_drums(uint32_t style)   /* (la demo no trae batería: un estilo en todas las partes) */
 {

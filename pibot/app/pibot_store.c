@@ -22,6 +22,7 @@ typedef struct {
     int16_t gp[11];                              /* los efectos globales de Skiff (PB_ST_G) */
     pb_arpset arp;                               /* (2) el ARP */
     pb_lfoset lfo[2];                            /* (3) las dos LFO */
+    int16_t mst[4];                              /* (3) FX master: filtro, saturación, compresión, brillo */
 } pb_strec_t;
 #define PB_ST_RSZ(x) (((x) + 3u) & ~(size_t)3u)  /* el registro viejo terminaba ahí, redondeado como el struct */
 #define PB_ST_V1_SIZE PB_ST_RSZ(offsetof(pb_strec_t, arp))
@@ -86,6 +87,8 @@ static uint32_t pb_song_sig(void)                /* FNV de la canción y de los 
         h = (h ^ ((const uint8_t *)&pb_as)[i]) * 16777619u;
     for (i = 0; i < sizeof pb_lfo; i++)
         h = (h ^ ((const uint8_t *)pb_lfo)[i]) * 16777619u;
+    for (i = 0; i < sizeof pb_mst; i++)
+        h = (h ^ ((const uint8_t *)pb_mst)[i]) * 16777619u;
     for (i = 0; i < 3u; i++) {
         const uint8_t *q = (const uint8_t *)trk[PB_ST_TRK[i]].p;
         uint32_t j;
@@ -123,6 +126,7 @@ static int pb_store_put(uint32_t obj)
     }
     pb_strec.arp = pb_as;
     memcpy(pb_strec.lfo, pb_lfo, sizeof pb_lfo);
+    memcpy(pb_strec.mst, pb_mst, sizeof pb_mst);
     if (pb_frz.on) {                             /* congelada: se guarda como estaba */
         uint32_t i;
         for (i = 0; i < 3u; i++)
@@ -143,9 +147,11 @@ static int pb_store_get(uint32_t obj)
     if (n == (int)PB_ST_V1_SIZE && pb_strec.ver == 1u) {   /* la versión 1: sin ARP, el de siempre */
         pb_strec.arp = PB_ARP0;
         memcpy(pb_strec.lfo, PB_LFO0, sizeof pb_strec.lfo);
-    } else if (n == (int)PB_ST_V2_SIZE && pb_strec.ver == 2u)   /* la 2: sin LFO, apagadas */
+        memset(pb_strec.mst, 0, sizeof pb_strec.mst);
+    } else if (n == (int)PB_ST_V2_SIZE && pb_strec.ver == 2u) {   /* la 2: sin LFO, apagadas */
         memcpy(pb_strec.lfo, PB_LFO0, sizeof pb_strec.lfo);
-    else if (n != (int)sizeof pb_strec || pb_strec.ver != PB_ST_VER)
+        memset(pb_strec.mst, 0, sizeof pb_strec.mst);
+    } else if (n != (int)sizeof pb_strec || pb_strec.ver != PB_ST_VER)
         return 0;
     if (pb_strec.magic != PB_ST_MAGIC || pb_strec.size != sizeof(pv_song))
         return 0;
@@ -174,6 +180,9 @@ static void pb_store_use(void)                   /* lo leído pasa a ser la canc
     {
         uint32_t i;
         memcpy(pb_lfo, pb_strec.lfo, sizeof pb_lfo);
+        for (i = 0; i < 4u; i++)                  /* el master (las de antes: sin él, 0) */
+            pb_mst[i] = (int16_t)clamp(pb_strec.mst[i], i == 1u || i == 2u ? 0 : -50, i == 1u || i == 2u ? 100 : 50);
+        pb_mst_apply();
         for (i = 0; i < 2u; i++) {                /* dentro de los rangos */
             pb_lfo[i].shape %= 5u;
             pb_lfo[i].rate %= PB_NLRATE;

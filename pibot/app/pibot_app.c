@@ -986,6 +986,51 @@ static void pb_panic(void)
             trk_note_off(&trk[t], n);
 }
 
+/* ------------------------------------------------------------- MASTER --- */
+/* FX P4 master, como el prototipo (MST): a toda la mezcla, al final. Filtro DJ: el de Skiff (perform.c, la perilla
+ * FILTER de su capa FX: perf_k[0]); brillo, saturación y compresión no los tiene Skiff: van aquí, muestra por muestra,
+ * en master_out (fx.c), antes de su limitador. Todo en 0: no se toca nada (el sonido de siempre, bit a bit).
+ * pb_mst: filtro −50..50 (− pasa bajos, + pasa altos), saturación 0..100, compresión 0..100, brillo −50..50 */
+static int16_t pb_mst[4];
+static struct { int32_t lp[2], env; } pb_mx;
+static void pb_mst_apply(void) { perf_k[0] = (int16_t)(pb_mst[0] * 2); }   /* (fuera del audio) */
+static inline __attribute__((always_inline)) void pb_mst_px(int32_t *l, int32_t *r)   /* Q22, en master_out */
+{
+    int32_t x[2], c, sat = pb_mst[1], cmp = pb_mst[2], bri = pb_mst[3], a, k;
+    if (!(sat | cmp | bri))
+        return;
+    x[0] = *l >> 7;                              /* a Q15 */
+    x[1] = *r >> 7;
+    for (c = 0; c < 2; c++) {
+        if (bri) {                               /* brillo: lo de arriba de ~3 kHz, +6 dB a +50, −6 dB a −50 */
+            pb_mx.lp[c] += ((x[c] - pb_mx.lp[c]) * 11469) >> 15;
+            k = bri > 0 ? bri * 4096 / 50 : bri * 2048 / 50;
+            x[c] += ((x[c] - pb_mx.lp[c]) * k) >> 12;
+        }
+        if (sat) {                               /* saturación: más entrada a la curva suave (hasta 4x), y de vuelta */
+            int32_t g = 4096 + sat * 123, mk = 4096 * 100 / (100 + sat * 2);
+            x[c] = ((softclip22(clamp(x[c], -65535, 65535) * g >> 5) >> 7) * mk) >> 12;
+        }
+    }
+    if (cmp) {                                   /* compresión: 4:1 sobre un umbral que baja hasta −10 dB; recupera */
+        int32_t T = 32767 - cmp * 229, g = 32767, mk = 4096 + cmp * 33;
+        a = x[0] < 0 ? -x[0] : x[0];
+        k = x[1] < 0 ? -x[1] : x[1];
+        a = a > k ? a : k;
+        if (a > pb_mx.env)
+            pb_mx.env += (a - pb_mx.env) >> 6;   /* ~1.5 ms */
+        else
+            pb_mx.env -= pb_mx.env >> 13;        /* ~0.2 s */
+        if (pb_mx.env > T)
+            g = (int32_t)(((int64_t)(T + (pb_mx.env - T) / 4) << 15) / pb_mx.env);
+        g = (g * mk) >> 12;
+        x[0] = (int32_t)(((int64_t)x[0] * g) >> 15);
+        x[1] = (int32_t)(((int64_t)x[1] * g) >> 15);
+    }
+    *l = x[0] * 128;
+    *r = x[1] * 128;
+}
+
 /* ---------------------------------------------------------------- LFO --- */
 /* dos LFO, como el prototipo (LFOS): forma, velocidad en compases o figuras, profundidad (0 = apagada), destino,
  * instrumento y fase. Skiff tiene una LFO por pista y ninguna sigue al compás de πbot ni vuelve a empezar con el

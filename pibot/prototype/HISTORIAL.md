@@ -490,3 +490,25 @@ Tres reglas: si algo existe, se ve; el mismo gesto hace lo mismo en todas partes
   venga en el sonido.
 - (aparato) Por verificar en el FM-1: que corte y volumen muevan la batería (el motor DRUM pasa por la matriz, pero
   no lo medí).
+
+## Port 18: FX del prototipo (delay, reverb, modulación, master)
+- FX tiene cuatro páginas, como el prototipo, cada una con su dibujo arriba y los envíos de acordes, melodía y batería
+  abajo (barras; SELECT 2 los mueve, K2 · K3 · K4):
+  - P1 delay: K1 tipo · K2 tiempo · K3 repeticiones · K4 tono; los ecos en 4 negras (ping-pong: izquierda y derecha),
+    y cuántos ms son al tempo.
+  - P2 reverb: K1 tipo · K2 tamaño · K4 tono; la cola en 10 s y cuánto dura. Congelada (SEL + FX), lo dice.
+  - P3 modulación: K1 tipo · K2 velocidad · K3 profundidad · K4 realimentación; la onda.
+  - P4 master, a toda la mezcla al final: K1 filtro (a la izquierda pasa bajos, a la derecha pasa altos) · K2
+    saturación · K3 compresión · K4 brillo; la respuesta dibujada y dos barras. Se guarda con la canción.
+- (técnico) Delay, reverb y modulación son los de Skiff (GLO de Skiff): DELAY MODE, TIME, FEEDBACK, COLOR; REVERB
+  TYPE, SIZE, DAMP (Tono es DAMP al revés); CHORUS MODE, RATE, DEPTH, FEEDBACK. El filtro del master es el de la capa
+  FX de Skiff (perform.c, su perilla FILTER). Saturación, compresión (4:1, umbral hasta −10 dB) y brillo (±6 dB sobre
+  ~3 kHz) Skiff no los tiene: los escribí en πbot, muestra por muestra antes del limitador de Skiff (fx.c master_out,
+  marcado "(πbot)"). En 0 no hacen nada.
+- Diferencias con el prototipo, por lo que tiene Skiff (decisión para Carlo):
+  - delay: mono, estéreo y ping-pong (no hay "cinta"; el COLOR oscurece las repeticiones);
+  - reverb: sala, resorte y hall (no hay placa ni shimmer) y no tiene pre-delay: K3 queda vacía;
+  - modulación: chorus, flanger y phaser (no hay ensamble).
+  Si hacen falta, se pueden escribir en πbot como el master; cuestan CPU y memoria (el pre-delay, unos 17 KB).
+- (aparato) Por medir en el FM-1: el costo del master de πbot (unas pocas multiplicaciones y una división por
+  muestra, solo si algo está en uso).

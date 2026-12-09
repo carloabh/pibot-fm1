@@ -305,6 +305,9 @@ static inline int32_t softclip22(int32_t x)
  * product, fx.c master_q22). The DC blocker and SPEAKER EQ's high-passes take all 22 bits (BASS+'s harmonics are
  * made from the Q15 part); the limiter follows the Q15 part and, acting on a loud signal, drops the bits under it;
  * the soft clip takes all 22 bits */
+#if PIBOT
+static inline void pb_mst_px(int32_t *l, int32_t *r);   /* (πbot) el master de πbot (pibot/app/pibot_app.c) */
+#endif
 static inline void master_out(int32_t *l, int32_t *r)
 {
     int32_t al, ar, a, xl = dc_block(*l, &dc_l, &dce_l), xr = dc_block(*r, &dc_r, &dce_r), ql, qr;
@@ -316,6 +319,9 @@ static inline void master_out(int32_t *l, int32_t *r)
         xr = lowcut1(xr, &lc_r1, &lce[2], sh);
         xr = lowcut1(xr, &lc_r2, &lce[3], sh) + b;
     }
+#if PIBOT
+    pb_mst_px(&xl, &xr);                             /* (πbot) brillo, saturación, compresión; antes del limitador */
+#endif
     ql = xl >> 7;
     qr = xr >> 7;
     al = ql < 0 ? -ql : ql;
