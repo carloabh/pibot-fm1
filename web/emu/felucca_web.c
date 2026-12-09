@@ -721,11 +721,12 @@ EXPORT int32_t web_pb_edit(uint32_t f)   /* (πbot) EDIT: kit, filtro de los aco
     default: return trk[3].p[P_E1];
     }
 }
+EXPORT int32_t web_pb_fenv(uint32_t t) { return pb_fenv_amt(t); }   /* (πbot) ENV: cuánto abre el filtro */
 EXPORT uint32_t web_pb_arpn(void) { return pa.lastnote; }   /* (πbot) ARP: la última nota que encendió */
 EXPORT uint32_t web_pb_arp(uint32_t f) { const uint8_t *a = &pb_as.mode; return f < 5u ? a[f] : pu.apage; }   /* (πbot) */
 EXPORT int32_t web_tp(uint32_t t, uint32_t id) { return trk[t % NTRK].p[id % P_COUNT]; }   /* (πbot) FX ENV LFO */
 EXPORT int32_t web_g(uint32_t id) { return song.g[id % G_COUNT]; }
-EXPORT uint32_t web_pid(uint32_t k) { static const uint8_t I[4] = {P_ATK, P_LRATE, P_DLY, G_DMIX}; return I[k & 3u]; }
+EXPORT uint32_t web_pid(uint32_t k) { static const uint8_t I[8] = {P_ATK, P_LRATE, P_DLY, G_DMIX, P_EG2_ATK, P_EG2_REL, P_REL, P_M1SRC}; return I[k & 7u]; }
 EXPORT const char *web_pb_toast(void) { return (int32_t)(pu.toast_until - fm1_ms) > 0 ? pu.toast : ""; }
 EXPORT void web_pb_test_drums(uint32_t style)   /* (la demo no trae batería: un estilo en todas las partes) */
 {

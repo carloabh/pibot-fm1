@@ -460,3 +460,14 @@ Tres reglas: si algo existe, se ve; el mismo gesto hace lo mismo en todas partes
   Sin las líneas de barrido ni la viñeta del navegador (el lienzo no tiene transparencias).
 - (aparato) Las escenas pesadas van con menos puntos que en el navegador (toro, Mandelbrot de 40 pasos). Falta medir
   en el FM-1 que dibujar no le quite tiempo al audio; si pesa, se baja el ritmo de cuadros.
+
+## Port 16: ENV del prototipo
+- ENV ya no es una lista de perillas: como el prototipo (drawEnv, drawFenv), dos páginas del instrumento activo.
+  P1 amplitud: K1 ataque · K2 decay · K3 sustain · K4 release, con la curva ADSR; el tramo que se gira se ilumina.
+  P2 filtro, de cada nota: K1 cantidad (0 = apagado, "no") · K2 ataque · K3 decay · K4 sustain; el release es el de
+  amplitud. Apagado, la pantalla lo dice ("K1 Cantidad lo enciende").
+- (técnico) Con lo de Skiff: P1 es el ADSR de la pista (P_ATK..P_REL); P2 es su ENV 2 (P_EG2_*) llevado al corte por
+  la matriz de modulación (un lugar con ENV2 → CUT; usa el que ya lo tenga, o uno libre, o el 4). En ANALOG abre su
+  filtro; en FM6 sube el nivel de modulación (su brillo). El release de ENV 2 sigue al de amplitud.
+- Cada familia guarda la suya: lo que se gire en ENV queda para esa familia; al cambiar de familia y volver, vuelve.
+  Si nunca se tocó, la familia trae la del sonido. (Por ahora esa memoria es de la sesión: no se guarda con la canción.)

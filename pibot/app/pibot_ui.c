@@ -90,15 +90,16 @@ static const pb_ppage PB_PP_FX[3] = {
     {"modulación", 2, {{{"Tipo", PB_W_G, G_CMODE}, {"Veloc.", PB_W_G, G_CRATE}, {"Prof.", PB_W_G, G_CDEPTH}, {"Realim.", PB_W_G, G_CFDBK}},
                        {{"", 0, 0}, {"Acordes", PB_W_CH, P_CHOR}, {"Melodía", PB_W_MEL, P_CHOR}, {"Batería", PB_W_DR, P_CHOR}}}},
 };
-static const pb_ppage PB_PP_ENV[1] = {
-    {"envolvente", 1, {{{"Ataque", PB_W_INS, P_ATK}, {"Caída", PB_W_INS, P_DEC}, {"Sostén", PB_W_INS, P_SUS}, {"Suelta", PB_W_INS, P_REL}}}},
+static const pb_ppage PB_PP_ENV[2] = {           /* (πbot) ENV se dibuja aparte: pb_draw_env */
+    {"amplitud", 1, {{{"Ataque", PB_W_INS, P_ATK}, {"Decay", PB_W_INS, P_DEC}, {"Sust.", PB_W_INS, P_SUS}, {"Rel.", PB_W_INS, P_REL}}}},
+    {"filtro", 1, {{{"", 0, 0}, {"Ataque", PB_W_INS, P_EG2_ATK}, {"Decay", PB_W_INS, P_EG2_DEC}, {"Sust.", PB_W_INS, P_EG2_SUS}}}},
 };
 static const pb_ppage PB_PP_LFO[1] = {
     {"LFO", 2, {{{"Veloc.", PB_W_INS, P_LRATE}, {"Forma", PB_W_INS, P_LWAVE}, {"Altura", PB_W_INS, P_LD_PIT}, {"Filtro", PB_W_INS, P_LD_FLT}},
                 {{"Entrada", PB_W_INS, P_LFADE}, {"Volumen", PB_W_INS, P_LD_AMP}, {"Timbre", PB_W_INS, P_LD_SHP}, {"Fase", PB_W_INS, P_LPHASE}}}},
 };
 static const pb_ppage *const PB_PF[PB_NPF] = {PB_PP_FX, PB_PP_ENV, PB_PP_LFO};
-static const uint8_t PB_PF_N[PB_NPF] = {3, 1, 1};
+static const uint8_t PB_PF_N[PB_NPF] = {3, 2, 1};
 static const char *const PB_PF_HEAD[PB_NPF] = {"FX", "ENV", "LFO"};
 
 static const pb_ppage *pb_pp(void) { return &PB_PF[pu.pfam][pu.ppage % PB_PF_N[pu.pfam]]; }
@@ -1474,6 +1475,7 @@ static const char *pb_snd_preset_name(uint32_t dest)
 }
 /* dest 0: acordes (pista 1, siempre polifónica), 1: melodía (pista 2, como el preset). Con las funciones de Skiff
  * (ui.c set_engine_of, apply_preset_to): el cambio de motor se funde (voice.c) y suelta lo que suena */
+static void pb_env_load(uint32_t dest);
 static void pb_snd_apply(uint32_t dest)
 {
     static const uint8_t KP[8] = {P_DLY, P_REV, P_CHOR, P_ITYPE, P_IA, P_IB, P_IC, P_DIST};
@@ -1490,6 +1492,7 @@ static void pb_snd_apply(uint32_t dest)
         t->p[P_VOICE] = V_POLY;
     for (i = 0; i < (filt ? 8u : 3u); i++)       /* los envíos siempre; el filtro y su drive, si estaba puesto */
         t->p[KP[i]] = keep[i];
+    pb_env_load(dest);                           /* la envolvente que esta familia ya tenía */
 }
 static void pb_snd_step(uint32_t dest, int fam, int d)
 {
@@ -1576,9 +1579,14 @@ static void pb_freeze(uint32_t on)
     pb_frz.on = (uint8_t)on;
 }
 
+static void pb_draw_env(void);
 static void pb_draw_par(void)
 {
     const pb_ppage *G = pb_pp();
+    if (pu.pfam == PB_ENV) {
+        pb_draw_env();
+        return;
+    }
     uint32_t g, k, gi = pb_grp();
     int32_t y = 40;
     char b[24], ctx[40];
@@ -1616,11 +1624,16 @@ static void pb_draw_par(void)
         pb_text(232, 182, &AF_S, "SEL cambia", PB_GRAY, PB_BG, 'r');
     }
 }
+static void pb_env_legend(pb_slot *L);
 static void pb_par_legend(uint32_t g, pb_slot *L)
 {
     static char v[4][16];
     const pb_ppage *G = pb_pp();
     uint32_t k;
+    if (pu.pfam == PB_ENV) {
+        pb_env_legend(L);
+        return;
+    }
     L[0].l = "";
     if (g >= G->ng)
         return;
@@ -1902,6 +1915,158 @@ static void pb_tp_turn(uint32_t ti, uint32_t id, int32_t d)     /* los rangos la
         d *= 4;
     trk[ti].p[id] = (int16_t)param_turn(ds, trk[ti].p[id], d);
 }
+
+/* ------------------------------------------------------------------ ENV --- */
+/* la envolvente del instrumento activo (drawEnv, drawFenv del prototipo). P1 amplitud: K1 ataque · K2 decay ·
+ * K3 sustain · K4 release, con la curva (el tramo que se mueve se ilumina). P2 filtro, de cada nota: K1 cantidad
+ * (0 = apagado) · K2 ataque · K3 decay · K4 sustain; el release es el de amplitud. Con lo de Skiff: el ADSR de la pista
+ * (P_ATK..P_REL) y su ENV 2 (P_EG2_*) por la matriz de modulación hacia CUT (en ANALOG el corte de su filtro; en FM6 el
+ * nivel de modulación, su brillo). Cada familia guarda la suya (pb_env_save / pb_env_load, en pb_snd_step) */
+#define PB_MS_ENV2 9                             /* N_MSRC: ENV2 */
+#define PB_MD_CUT 2                              /* N_MDST: CUT */
+static const uint8_t PB_ENV_ID[2][4] = {{P_ATK, P_DEC, P_SUS, P_REL}, {0, P_EG2_ATK, P_EG2_DEC, P_EG2_SUS}};
+static const char *const PB_ENV_L[2][4] = {{"Ataque", "Decay", "Sust.", "Rel."}, {"Cantidad", "Ataque", "Decay", "Sust."}};
+static struct { uint8_t ok; int16_t v[9]; } pb_envmem[2][8];     /* por instrumento y familia */
+static const uint8_t PB_ENVMEM_ID[8] = {P_ATK, P_DEC, P_SUS, P_REL, P_EG2_ATK, P_EG2_DEC, P_EG2_SUS, P_EG2_REL};
+
+static uint32_t pb_env_trk(void) { return pb.mel ? PB_MEL_TRK : PB_CHORD_TRK; }
+static uint32_t pb_fenv_slot(uint32_t ti)       /* el lugar de la matriz: el nuestro, o uno libre, o el 4 */
+{
+    const int16_t *p = trk[ti].p;
+    uint32_t j;
+    for (j = 0; j < 4u; j++)
+        if (p[P_M1SRC + 3u * j] == PB_MS_ENV2 && p[P_M1DST + 3u * j] == PB_MD_CUT)
+            return j;
+    for (j = 0; j < 4u; j++)
+        if (!p[P_M1SRC + 3u * j])
+            return j;
+    return 3u;
+}
+static int32_t pb_fenv_amt(uint32_t ti)         /* 0..63: cuánto abre el filtro; 0 apagado */
+{
+    const int16_t *p = trk[ti].p;
+    uint32_t j = pb_fenv_slot(ti);
+    if (p[P_M1SRC + 3u * j] != PB_MS_ENV2 || p[P_M1DST + 3u * j] != PB_MD_CUT)
+        return 0;
+    return p[P_M1AMT + 3u * j] > 0 ? p[P_M1AMT + 3u * j] : 0;
+}
+static void pb_fenv_set(uint32_t ti, int32_t a)
+{
+    int16_t *p = trk[ti].p;
+    uint32_t j = pb_fenv_slot(ti);
+    a = a < 0 ? 0 : a > 63 ? 63 : a;
+    p[P_M1SRC + 3u * j] = (int16_t)(a ? PB_MS_ENV2 : 0);
+    p[P_M1DST + 3u * j] = (int16_t)(a ? PB_MD_CUT : 0);
+    p[P_M1AMT + 3u * j] = (int16_t)a;
+    p[P_EG2_REL] = p[P_REL];                     /* el release del filtro es el de amplitud */
+}
+static void pb_env_save(uint32_t dest)           /* al girar: la de esta familia */
+{
+    uint32_t ti = dest ? PB_MEL_TRK : PB_CHORD_TRK, f = pb_snd[dest].fam % 8u, i;
+    for (i = 0; i < 8u; i++)
+        pb_envmem[dest][f].v[i] = trk[ti].p[PB_ENVMEM_ID[i]];
+    pb_envmem[dest][f].v[8] = (int16_t)pb_fenv_amt(ti);
+    pb_envmem[dest][f].ok = 1;
+}
+static void pb_env_load(uint32_t dest)           /* al llegar a la familia: la suya, si ya la tenía */
+{
+    uint32_t ti = dest ? PB_MEL_TRK : PB_CHORD_TRK, f = pb_snd[dest].fam % 8u, i;
+    if (!pb_envmem[dest][f].ok)
+        return;
+    for (i = 0; i < 8u; i++)
+        trk[ti].p[PB_ENVMEM_ID[i]] = pb_envmem[dest][f].v[i];
+    pb_fenv_set(ti, pb_envmem[dest][f].v[8]);
+}
+
+static float pb_env_sec(int32_t v) { return (float)TIME_MS_X10[v & 127] / 10000.0f; }
+static void pb_line2(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c)   /* una línea de 2 px */
+{
+    int32_t dx = x1 - x0, dy = y1 - y0, n = (dx < 0 ? -dx : dx) > (dy < 0 ? -dy : dy) ? (dx < 0 ? -dx : dx) : (dy < 0 ? -dy : dy), k;
+    if (!n)
+        n = 1;
+    for (k = 0; k <= n; k++)
+        cv_rect(x0 + dx * k / n, y0 + dy * k / n, 2, 2, c);
+}
+static void pb_draw_env(void)
+{
+    uint32_t ti = pb_env_trk(), f = pb_snd[pb.mel].fam;
+    const int16_t *p = trk[ti].p;
+    int32_t x0 = 10, w = 220, y0 = 160, h = 104, i;
+    char b[48];
+    pb_head("ENV", pu.ppage ? (pb.mel ? "filtro · melodía" : "filtro · acordes") : (pb.mel ? "amplitud · melodía" : "amplitud · acordes"),
+            0, PB_GRAY);
+    strcpy(b, PB_FAMS[f].name);
+    strcat(b, " · ");
+    strncat(b, pb_snd_preset_name(pb.mel), sizeof b - strlen(b) - 1u);
+    pb_text(8, 38, &AF_S, b, PB_GRAY, PB_BG, 'l');
+    cv_rect(x0, y0 - h, w, h, PB_RGB(0x18, 0x18, 0x1a));
+    if (!pu.ppage) {
+        float A = pb_env_sec(p[P_ATK]) + 0.003f, D = pb_env_sec(p[P_DEC]) + 0.02f, S = (float)p[P_SUS] / 127.0f, R = pb_env_sec(p[P_REL]);
+        float hold = (A + D) * 0.4f > 0.6f ? (A + D) * 0.4f : 0.6f, tot = A + D + hold + R;
+        int32_t xa = x0 + (int32_t)(A / tot * w), xd = x0 + (int32_t)((A + D) / tot * w), xs = x0 + (int32_t)((A + D + hold) / tot * w);
+        int32_t ys = y0 - (int32_t)(S * h);
+        pb_line2(x0, y0 - 1, xa, y0 - h, pb_hot(1) ? PB_INK : PB_ACC);
+        pb_line2(xa, y0 - h, xd, ys, pb_hot(2) ? PB_INK : PB_ACC);
+        pb_line2(xd, ys, xs, ys, pb_hot(3) ? PB_INK : PB_ACC);
+        pb_line2(xs, ys, x0 + w - 2, y0 - 1, pb_hot(4) ? PB_INK : PB_ACC);
+        pb_text((x0 + xa) / 2, y0 + 13, &AF_S, "A", PB_GRAY, PB_BG, 'c');
+        pb_text((xa + xd) / 2, y0 + 13, &AF_S, "D", PB_GRAY, PB_BG, 'c');
+        pb_text((xd + xs) / 2, y0 + 13, &AF_S, "S", PB_GRAY, PB_BG, 'c');
+        pb_text((xs + x0 + w) / 2, y0 + 13, &AF_S, "R", PB_GRAY, PB_BG, 'c');
+        pb_text(8, 186, &AF_S, "nota sin soltar: tramo S", PB_GRAY, PB_BG, 'l');
+        return;
+    }
+    for (i = 0; i < 3; i++)                      /* 100, 1k, 10k: el corte sube hacia arriba */
+        cv_rect(x0, y0 - h * (i + 1) / 4, w, 1, PB_RGB(0x2c, 0x2c, 0x2a));
+    if (!pb_fenv_amt(ti)) {
+        cv_rect(x0, y0 - h + 2, w, 2, PB_RGB(0x5f, 0x5e, 0x5a));
+        pb_text(120, y0 - h / 2, &AF_S, "apagado: filtro como el sonido", PB_GRAY, PB_BG, 'c');
+        pb_text(120, y0 - h / 2 + 16, &AF_S, "K1 Cantidad lo enciende", PB_GRAY, PB_BG, 'c');
+    } else {
+        float A = pb_env_sec(p[P_EG2_ATK]) + 0.003f, D = pb_env_sec(p[P_EG2_DEC]) + 0.02f, S = (float)p[P_EG2_SUS] / 127.0f;
+        float hold = (A + D) * 0.4f > 0.6f ? (A + D) * 0.4f : 0.6f, R = 0.4f, tot = A + D + hold + R;
+        int32_t amt = pb_fenv_amt(ti), yc = y0 - 8 - (h - 16) * (63 - amt) / 63 / 2, yt = y0 - h + 4;   /* cerrado / abierto */
+        int32_t xa = x0 + (int32_t)(A / tot * w), xd = x0 + (int32_t)((A + D) / tot * w), xs = x0 + (int32_t)((A + D + hold) / tot * w);
+        int32_t ys = yc - (int32_t)(S * (float)(yc - yt));
+        pb_line2(x0, yc, xa, yt, pb_hot(2) ? PB_INK : PB_ACC);
+        pb_line2(xa, yt, xd, ys, pb_hot(3) ? PB_INK : PB_ACC);
+        pb_line2(xd, ys, xs, ys, pb_hot(4) ? PB_INK : PB_ACC);
+        pb_line2(xs, ys, x0 + w - 2, yc, PB_ACC);
+        cv_rect(x0, yc, w, 1, pb_hot(1) ? PB_INK : PB_RGB(0x5f, 0x5e, 0x5a));
+    }
+    pb_text(8, 186, &AF_S, "corte de cada nota · release: el de amplitud", PB_GRAY, PB_BG, 'l');
+}
+static void pb_env_legend(pb_slot *L)
+{
+    static char v[4][16];
+    uint32_t ti = pb_env_trk(), k;
+    for (k = 0; k < 4u; k++) {
+        if (pu.ppage && !k) {
+            int32_t a = pb_fenv_amt(ti);
+            if (a) {
+                pb_num((uint32_t)(a * 100 / 63), v[0]);
+                strcat(v[0], "%");
+            } else
+                strcpy(v[0], "no");
+        } else
+            pb_tp_text(ti, PB_ENV_ID[pu.ppage][k], v[k]);
+        L[k] = (pb_slot){PB_ENV_L[pu.ppage][k], v[k], 0};
+    }
+}
+static void pb_env_turn(uint32_t k, int32_t d)
+{
+    uint32_t ti = pb_env_trk();
+    if (k < 1u || k > 4u)
+        return;
+    if (pu.ppage && k == 1u)
+        pb_fenv_set(ti, pb_fenv_amt(ti) + d * (pb_sel_held() ? 1 : 3));
+    else {
+        pb_tp_turn(ti, PB_ENV_ID[pu.ppage][k - 1u], d);
+        trk[ti].p[P_EG2_REL] = trk[ti].p[P_REL];
+    }
+    pb_env_save(pb.mel);
+}
+
 static void pb_filt_start(uint32_t ti)       /* el filtro se enciende al tocarlo: abierto, sin resonancia, pasa bajos */
 {
     track_t *t = &trk[ti];
@@ -2946,6 +3111,8 @@ static uint32_t pb_signature(void)
             for (k2 = 0; k2 < 4u; k2++)
                 if (G->s[g2][k2].l[0])
                     PB_MIX((uint16_t)*pb_ps_ref(&G->s[g2][k2], &dd));
+        if (pu.pfam == PB_ENV)
+            PB_MIX((uint16_t)pb_fenv_amt(pb_env_trk()));
     }
     if (pu.scr == PB_EDIT) {
         const int16_t *tp = trk[pb_ed_trk()].p;
@@ -3410,6 +3577,10 @@ static void pb_turn(uint32_t k, int32_t d)
     }
     if (pu.scr == PB_ARP) {
         pb_arp_turn(k, d);
+        return;
+    }
+    if (pu.scr == PB_PAR && pu.pfam == PB_ENV) {
+        pb_env_turn(k, d);
         return;
     }
     if (pu.scr == PB_PAR) {                       /* (las de 0–127 de a 4; con SEL, de a 1) */
