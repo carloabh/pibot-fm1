@@ -292,3 +292,18 @@ Tres reglas: si algo existe, se ve; el mismo gesto hace lo mismo en todas partes
   de la parte a todas.
 - La letra suma ° ø — – −; las flechas → y ⤵ se dibujan a mano (no están en la letra de Skiff).
 - Pruebas: pibot/tests/emu_test.mjs suma P2 y P3 (estilo, tipo → personal, audición, OCT+ a todas).
+
+## Port 4: SEQ y REC
+- SEQ desde la canción abre la sección de la parte elegida, con el cursor en "+". Arriba, la tira de secciones; al
+  centro, los acordes en el tiempo (ancho según duración, color según función, el que suena con marco blanco y
+  barra de avance); abajo, lo elegido y la tonalidad y el largo. SEQ otra vez pasa a la sección siguiente y, tras la
+  última, a "+ nueva" (K2 rol, OCT+ la crea).
+- K1 recorre la sección, los acordes y "+". Sección: K2 rol, K3 base; SELECT 2 duplicar, SELECT 3 borrar (OCT+
+  confirma; si está en la canción, el candado parpadea). Acorde: K2 duración, K3 tipo, K4 inversión; SELECT 2 grado;
+  SELECT 3 borrar. SEL + K1 mueve el acorde.
+- REC: en SEQ enciende o apaga la escritura; fuera de SEQ abre la sección de la parte escribiendo desde el primer
+  acorde. Con REC, la blanca reemplaza el acorde elegido (conserva su duración) y pasa al siguiente; en "+" agrega al
+  final (máximo 16). Una negra después de la blanca reescribe lo grabado; soltarla no lo borra.
+- PLAY en SEQ toca la sección sola, en loop, en la tonalidad de la parte desde la que se entró. HOME vuelve a la canción.
+- (πbot, técnico) Borrar una sección con la audición sonando pide detenerla primero: el reproductor la está leyendo.
+- La letra suma ª y ½.

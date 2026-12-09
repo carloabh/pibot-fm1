@@ -677,6 +677,15 @@ EXPORT uint32_t web_pb_scr(void) { return pu.scr; }
 EXPORT uint32_t web_pb_part_drum(uint32_t i) { return pb.song.part[i].drum; }
 EXPORT uint32_t web_pb_part_flags(uint32_t i) { return pb.song.part[i].flags; }
 EXPORT uint32_t web_pb_mod_trans(uint32_t i) { return (uint32_t)pv_mod_spec(&pb.song, (int)i).trans; }
+EXPORT uint32_t web_pb_sprog(void) { return pb.seqnew ? 255u : pb.sprog; }   /* (πbot) SEQ */
+EXPORT int32_t web_pb_csel(void) { return pb.csel; }
+EXPORT uint32_t web_pb_rec(void) { return pb.rec; }
+EXPORT uint32_t web_pb_nprog(void) { return pb.song.nprog; }
+EXPORT uint32_t web_pb_prog_n(uint32_t p) { return pb.song.prog[p].n; }
+EXPORT uint32_t web_pb_pc_deg(uint32_t p, uint32_t i) { return pb.song.prog[p].ch[i].deg; }
+EXPORT uint32_t web_pb_pc_mul(uint32_t p, uint32_t i) { return pb.song.prog[p].ch[i].mul; }
+EXPORT uint32_t web_pb_pc_ntones(uint32_t p, uint32_t i) { return (uint32_t)pv_chord_ntones(&pb.song.prog[p].ch[i]); }
+EXPORT int32_t web_pb_solo(void) { return pb.playing ? pb.pl.solo : -2; }
 EXPORT const char *web_pb_toast(void) { return (int32_t)(pu.toast_until - fm1_ms) > 0 ? pu.toast : ""; }
 EXPORT void web_pb_test_drums(uint32_t style)   /* (la demo no trae batería: un estilo en todas las partes) */
 {

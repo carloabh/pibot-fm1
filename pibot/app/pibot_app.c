@@ -26,6 +26,7 @@ static const uint8_t PB_GM[PV_NDV] = {36, 38, 42, 46, 51, 39, 41, 45, 49};   /* 
 
 typedef struct {
     uint8_t on, white;                       /* la blanca que lo tocó */
+    int8_t rec;                              /* REC: el acorde que escribió en la sección (pb.sprog), o -1 */
     uint8_t n, notes[PV_MAX_NOTES + 1];
 } pb_held_t;
 
@@ -45,16 +46,67 @@ static struct {
     uint32_t acc;                            /* muestras desde la última semicorchea */
     uint8_t up[PV_MAX_NOTES + 1], nup;       /* el acorde que suena de la canción */
     uint8_t dr[PV_NDV];
+    /* SEQ (pibot_ui.c): la sección abierta; ahí PLAY la toca sola y, con REC, la blanca escribe */
+    uint8_t seq, seqnew, sprog, rec, full;   /* full: REC no pudo agregar (máximo 16 acordes) */
+    int8_t csel;                             /* -1 la sección, 0..n-1 un acorde, n "+" */
     /* para las pruebas (pibot/tests/emu_test.mjs, web_pb_* en felucca_web.c) */
     uint8_t last[1 + PV_MAX_NOTES + 1];      /* el último acorde tocado o cambiado: [n, notas...] */
     uint32_t ons, chords, hits;              /* notas encendidas en la pista 1, acordes de la canción, golpes */
 } pb;
 
-static pv_key pb_key(void)                   /* ctxKey del prototipo: sonando, la que suena; si no, la de la parte */
+/* seqKey del prototipo: la tonalidad de la parte desde la que se entró, si usa esta sección; si no, la de la primera
+ * parte que la usa. Así la misma blanca suena igual en HOME, en SEQ y al reproducir esa parte */
+static pv_key pb_seq_key(void)
+{
+    if (pb.song.part[pb.part].prog == pb.sprog)
+        return pb.song.part[pb.part].key;
+    return pv_prog_context_key(&pb.song, pb.sprog);
+}
+static pv_key pb_key(void)                   /* ctxKey del prototipo: sonando, la que suena; en SEQ, la de la sección */
 {
     if (pb.playing)
         return pb.pl.key;
+    if (pb.seq && !pb.seqnew)
+        return pb_seq_key();
     return pb.song.part[pb.part].key;
+}
+
+/* REC en SEQ (w_rec_append / w_rec_replace del prototipo): sobre un acorde lo reemplaza conservando su duración y pasa
+ * al siguiente; sobre "+" agrega al final */
+static void pb_rec_write(pb_held_t *h)
+{
+    pv_prog *P = &pb.song.prog[pb.sprog];
+    h->rec = -1;
+    if (!pb.rec || !pb.seq || pb.seqnew)
+        return;
+    if (pb.csel < 0)
+        pb.csel = 0;
+    if (pb.csel >= P->n) {
+        if (P->n >= PV_MAX_CHORDS) {
+            pb.full = 1;
+            return;
+        }
+        pv_palette_chord(h->white, pb.mods, pb.inv, &P->ch[P->n]);
+        h->rec = (int8_t)P->n++;
+        pb.csel = (int8_t)P->n;
+    } else {
+        uint8_t mul = P->ch[pb.csel].mul;
+        pv_palette_chord(h->white, pb.mods, pb.inv, &P->ch[pb.csel]);
+        P->ch[pb.csel].mul = mul;
+        h->rec = pb.csel++;
+    }
+}
+/* un modificador que llega después de la blanca reescribe el acorde recién grabado (conserva su duración); al soltar
+ * la negra no se borra: lo guardado es el último con modificador */
+static void pb_rec_rewrite(const pb_held_t *h)
+{
+    pv_prog *P = &pb.song.prog[pb.sprog];
+    uint8_t mul;
+    if (h->rec < 0 || h->rec >= P->n || !pb.rec || !pb.seq)
+        return;
+    mul = P->ch[h->rec].mul;
+    pv_palette_chord(h->white, pb.mods, pb.inv, &P->ch[h->rec]);
+    P->ch[h->rec].mul = mul;
 }
 
 static void pb_notes_off(pb_held_t *h)
@@ -95,12 +147,15 @@ static void pb_voice(pb_held_t *h, int fresh)
     memcpy(pb.last + 1, ns, n);
 }
 
-static void pb_revoice(void)
+static void pb_revoice(int released)
 {
     uint32_t k;
     for (k = 0; k < 27u; k++)
-        if (pb.held[k].on && !pb.sus[k])
+        if (pb.held[k].on && !pb.sus[k]) {
             pb_voice(&pb.held[k], 0);
+            if (!released)
+                pb_rec_rewrite(&pb.held[k]);
+        }
 }
 
 static void pb_release_sustained(void)
@@ -134,7 +189,7 @@ static void pb_key_down(uint32_t k, uint32_t cur)
             pb_recalc_mods(cur);
         else
             pb.inv = (int8_t)(i - 2u);       /* negras 4 y 5: inv1, inv2 */
-        pb_revoice();                        /* con una blanca apretada, el modificador la cambia en el acto */
+        pb_revoice(0);                       /* con una blanca apretada, el modificador la cambia en el acto */
         return;
     }
     pb_release_sustained();                  /* una blanca nueva reemplaza lo sostenido */
@@ -142,6 +197,7 @@ static void pb_key_down(uint32_t k, uint32_t cur)
         pb_notes_off(&pb.held[k]);
     pb.held[k].white = (uint8_t)i;
     pb_voice(&pb.held[k], 1);
+    pb_rec_write(&pb.held[k]);
 }
 
 static void pb_key_up(uint32_t k, uint32_t cur)
@@ -154,11 +210,12 @@ static void pb_key_up(uint32_t k, uint32_t cur)
             pb_recalc_mods(cur);
         else
             pb.inv = 0;
-        pb_revoice();
+        pb_revoice(1);
         if (i == PB_PEDAL_KEY)
             pb_release_sustained();
         return;
     }
+    pb.held[k].rec = -1;
     if (!pb.held[k].on)
         return;
     if (pb.pedal) {                          /* sostén apretado: sigue sonando */
@@ -240,7 +297,10 @@ static void pb_transport(uint32_t n)
 {
     uint32_t s16 = beat_samples() / 4u;      /* muestras por semicorchea (la negra de Skiff: múltiplo de 24) */
     if (song.playing && !pb.playing) {
-        pv_player_start(&pb.pl, &pb.song, pb.part);
+        if (pb.seq && !pb.seqnew)            /* en SEQ, PLAY toca la sección sola, en loop (w_play_solo) */
+            pv_player_start_solo(&pb.pl, &pb.song, pb.sprog, pb_seq_key());
+        else
+            pv_player_start(&pb.pl, &pb.song, pb.part);
         pb.playing = 1;
         pb.acc = s16;                        /* la primera semicorchea en este bloque */
     } else if (!song.playing && pb.playing) {
@@ -329,8 +389,10 @@ static void pibot_boot(void)
 {
     uint32_t i, k;
     memset(&pb, 0, sizeof pb);
-    for (k = 0; k < 27u; k++)
+    for (k = 0; k < 27u; k++) {
         pb.kind[k] = pb.idx[k] = -1;
+        pb.held[k].rec = -1;
+    }
     for (i = 0; i < 16u; i++) {
         pb.kind[PB_WHITE_NOTE[i]] = 'w';
         pb.idx[PB_WHITE_NOTE[i]] = (int8_t)i;
