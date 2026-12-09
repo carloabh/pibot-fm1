@@ -2312,8 +2312,10 @@ static const char *const PB_MAC_L[PB_NMAC][4] = {
     {"Brillo", "Lo-fi", "Saturac.", "Volumen"}, {"Brillo", "Golpe", "Grave", "Leslie"},
     {"Brillo", "Golpe", "Grosor", "Grave"}, {"Brillo", "Lo-fi", "Vibrato", "Barrido"},
     {"Brillo", "Vocal", "Aire", "Vocal 2"}, {"Brillo", "Caída", "Golpe", "Posición"},
-    {"Glide", "Modo", "Corte", "Resonan."}};
-static const char *const PB_FILT_L[4] = {"Tipo", "Corte", "Reson.", "Drive"};
+    {"Glide", "Modo", "Brillo", "Resonan."}};                    /* (Port 29) el corte del motor: "Brillo", como en todos */
+/* (Port 29) el filtro de la página de SELECT es otro (el INSERT FILTR de Skiff, después del sonido): sus rótulos lo
+ * dicen, para no confundirlos con el corte y la resonancia del motor ("Brillo", "Resonan.") */
+static const char *const PB_FILT_L[4] = {"Filtro", "F. corte", "F. reson.", "Drive"};
 static const char *const PB_FTYPE[3] = {"bajos", "banda", "altos"};
 static const uint8_t PB_FSHAPE[3] = {0, 64, 127};               /* FILTR SHAPE: LP, BP, HP */
 static const uint8_t PB_DRUM_ID[3] = {P_E1, P_E3, P_LEVEL};     /* tono, caída, volumen */
@@ -2958,12 +2960,13 @@ static void pb_draw_edit(void)
         cv_rect(232 - (int32_t)(F->n - i) * 11 + 4, 42, 7, 7, i == pb_snd[dest].var ? PB_ACC : PB_RGB(0x3a, 0x3a, 0x3c));
     if (pb_grp() == 1u) {
         pb_filt_plot(ti, 8, 84, 224, 92);
-        pb_text(8, 198, &AF_S, dest ? "filtro propio de la melodía" : "filtro propio de los acordes", PB_GRAY, PB_BG, 'l');
+        pb_text(8, 198, &AF_S, dest ? "filtro extra, después del sonido · melodía" : "filtro extra, después del sonido · acordes",
+                PB_GRAY, PB_BG, 'l');
         return;
     }
     for (i = 0; i < 4u; i++)
         pb_vbar(32 + (int32_t)i * 58, pb_tp_pct(ti, PB_MAC_ID[me][i]), PB_MAC_L[me][i], pb_hot(i + 1u));
-    pb_text(8, 198, &AF_S, "PRESETS · ALGORITHM · SELECT: filtro", PB_GRAY, PB_BG, 'l');
+    pb_text(8, 198, &AF_S, "PRESETS · ALGORITHM · SELECT: filtro extra", PB_GRAY, PB_BG, 'l');
 }
 static void pb_edit_legend(uint32_t g, pb_slot *L)
 {
@@ -3196,6 +3199,13 @@ static void pb_grp_name(uint32_t g, char *b, uint32_t n)
     pb_slot L[4];
     const char *s = "";
     uint32_t i, k = 0;
+    if (pu.scr == PB_EDIT && pu.epage < 2u) {           /* (Port 29) EDIT: lo que es cada grupo, no su K2 */
+        s = g ? "filtro extra" : "sonido";
+        for (; *s && k + 1u < n; s++)
+            b[k++] = *s;
+        b[k] = 0;
+        return;
+    }
     pb_legend(g, L);
     for (i = 1; i < 4u && !L[i].l[0]; i++)
         ;

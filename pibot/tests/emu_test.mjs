@@ -938,5 +938,29 @@ render(4000);
   ex.web_pb_set_mel(0); tap(PB.HOME);
 }
 
+// ---- (Port 29) EDIT: el corte del motor y el filtro extra no comparten nombres, en ningún sonido ----
+{
+  const PB = { EDIT: 4, HOME: 6 }, labels = () => [0, 1, 2, 3].map((k) => cstr(ex.web_pb_foot(k)).split("=")[0]);
+  keys = 0; ex.web_keys(0); render(200);
+  let bad = [], n = 0;
+  for (let dest = 0; dest < 2; dest++)
+    for (let fam = 0; fam < ex.web_pb_nfam(); fam++)
+      for (let v = 0; v < 5; v++) {
+        ex.web_pb_snd_set(dest, fam, v); render(30);
+        tap(PB.HOME);
+        while (ex.web_pb_scr() !== 6 || ex.web_pb_mv(6) !== dest) tap(PB.EDIT);
+        const main = labels(); turn(0, 1); const filt = labels(); turn(0, 1); render(30);
+        const both = main.filter((l) => l && filt.includes(l));
+        n++;
+        if (both.length) bad.push(`${dest}/${fam}/${v}: ${both}`);
+      }
+  check("EDIT: en ningún sonido la principal y el filtro extra repiten un rótulo", bad.length === 0, `${n} sonidos ${bad.slice(0, 3)}`);
+  ex.web_pb_snd_set(1, 9, 4); render(30);
+  while (ex.web_pb_scr() !== 6 || ex.web_pb_mv(6) !== 1) tap(PB.EDIT);
+  const lm = labels(); turn(0, 1); const lf = labels(); png("edit-lead-filtro-extra"); turn(0, 1);
+  check("EDIT GLIDE LEAD: Brillo y Resonan. (el motor); el filtro extra: Filtro, F. corte, F. reson.", lm.join() === "Glide,Modo,Brillo,Resonan." && lf.join() === "Filtro,F. corte,F. reson.,Drive", `${lm} / ${lf}`);
+  ex.web_pb_snd_set(0, 0, 0); ex.web_pb_snd_set(1, 8, 0); ex.web_pb_set_mel(0); tap(PB.HOME);
+}
+
 console.log(fails ? `pibot: ${fails} FALLAN` : "pibot: todo ok");
 process.exit(fails ? 1 : 0);

@@ -687,3 +687,10 @@ Carlo: la mascota por toda la pantalla no funciona. Vuelve a la franja de arriba
    pisaba los valores. Ahora primero los nombres y después la leyenda del grupo actual (`pb_footer_legend`); vale
    para todas las pantallas con grupos. Prueba: con el destello de SELECT y sin él, el pie dice lo mismo (VOX PAD,
    GLIDE LEAD, PIANO); con el orden de antes, falla como lo vio Carlo.
+2. Dos filtros con los mismos nombres. En EDIT, la principal tiene el corte y la resonancia del motor (en ANALOG:
+   CUTOFF, RES) y la página de SELECT es otro filtro, el INSERT FILTR de Skiff, después del sonido ("abierto" y 0 %:
+   apagado). Pasaba en GLIDE LEAD ("Corte"/"Corte") y en todo ANALOG ("Resonan."/"Reson."). Ahora: el corte del
+   motor se llama "Brillo" en todos los sonidos (GLIDE LEAD también); el otro, "Filtro" (bajos, banda, altos),
+   "F. corte", "F. reson.", "Drive", con "filtro extra, después del sonido". Con SELECT, los grupos se llaman
+   "sonido" y "filtro extra". Prueba: en ningún sonido (acordes y melodía, todas las variantes) la principal y el
+   filtro extra repiten un rótulo. (Queda: ENV P2 "filtro" mueve el corte del motor, el "Brillo".)
