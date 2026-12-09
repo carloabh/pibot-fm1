@@ -979,5 +979,20 @@ render(4000);
   ex.web_pb_snd_set(0, 0, 0); tap(PB.HOME);
 }
 
+// ---- (Port 29) LFO: la etiqueta del encabezado dice a qué se aplica la LFO (no el teclado) ----
+{
+  const PB = { LFO: 3, HOME: 6 }, tag = () => cstr(ex.web_pb_tag());
+  keys = 0; ex.web_keys(0); render(200);
+  ex.web_pb_set_mel(1); tap(PB.HOME);
+  check("HOME con el teclado en melodía: MELODÍA", tag() === "MELODÍA", tag());
+  tap(PB.LFO); render(100);
+  ex.web_pb_lfo_set(0, 40, 0, 0); render(100);
+  check("LFO 1 a los acordes, con el teclado en melodía: la etiqueta dice ACORDES", ex.web_pb_scr() !== 6 && tag() === "ACORDES", tag());
+  png("lfo-etiqueta");
+  ex.web_pb_lfo_set(0, 40, 0, 3); render(100);
+  check("… a todos: TODOS", tag() === "TODOS", tag());
+  ex.web_pb_lfo_set(0, 0, 0, 0); ex.web_pb_set_mel(0); tap(PB.HOME);
+}
+
 console.log(fails ? `pibot: ${fails} FALLAN` : "pibot: todo ok");
 process.exit(fails ? 1 : 0);

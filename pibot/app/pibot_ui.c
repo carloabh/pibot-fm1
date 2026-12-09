@@ -558,6 +558,20 @@ static void pb_num(uint32_t v, char *b)
 /* --------------------------------------------------------------- dibujo --- */
 /* el encabezado (head del prototipo): nombre, la página "P1/3", el contexto y a la derecha lo que pasa; al cambiar de
  * página, un momento la tira de las páginas del botón con la actual en blanco; la carita; la línea */
+/* la etiqueta del encabezado: REC si graba; en la LFO, a qué se aplica (Port 29: antes, el teclado, que ahí no
+ * importa: MELODÍA chocaba con "LFO 1 → acordes"); si no, MELODÍA cuando el teclado toca la melodía; 0 ninguna */
+static const char *pb_head_tag(uint16_t *c)
+{
+    static const char *const T[4] = {"ACORDES", "MELODÍA", "BATERÍA", "TODOS"};
+    *c = PB_RGB(0x2E, 0x7D, 0x6B);
+    if (pb.rec) {
+        *c = PB_RGB(0xE2, 0x4B, 0x4A);
+        return "REC";
+    }
+    if (pu.scr == PB_PAR && pu.pfam == PB_LFO)
+        return T[pb_lfo[pu.ppage & 1u].tgt % 4u];
+    return pb.mel ? "MELODÍA" : 0;
+}
 static void pb_head(const char *name, const char *ctx, const char *right, uint16_t rc)
 {
     int32_t x = 8 + pb_text(8, 14, &AF_M, name, PB_INK, PB_BG, 'l') + 6, rw = right ? pb_w(&AF_S, right) + 8 : 0;
@@ -577,13 +591,15 @@ static void pb_head(const char *name, const char *ctx, const char *right, uint16
         pb_text(x - 2 + w / 2, 14, &AF_S, pg, PB_INK, PB_SELBG, 'c');
         x += w + 4;
     }
-    if (pb.rec || pb.mel) {                              /* el teclado, cuando no es el normal: graba o toca melodía */
-        const char *tg = pb.rec ? "REC" : "MELODÍA";
-        uint16_t tc = pb.rec ? PB_RGB(0xE2, 0x4B, 0x4A) : PB_RGB(0x2E, 0x7D, 0x6B);
-        w = pb_w(&AF_S, tg) + 8;
-        cv_rect(x - 2, 4, w, 13, tc);
-        pb_text(x - 2 + w / 2, 14, &AF_S, tg, 0xFFFFu, tc, 'c');
-        x += w + 4;
+    {                                                    /* la etiqueta (pb_head_tag) */
+        uint16_t tc;
+        const char *tg = pb_head_tag(&tc);
+        if (tg) {
+            w = pb_w(&AF_S, tg) + 8;
+            cv_rect(x - 2, 4, w, 13, tc);
+            pb_text(x - 2 + w / 2, 14, &AF_S, tg, 0xFFFFu, tc, 'c');
+            x += w + 4;
+        }
     }
     pu.pet_hide[0][0] = pu.pet_hide[0][1] = pu.pet_hide[1][0] = pu.pet_hide[1][1] = 0;
     if (pb.mix) {                                        /* algo silenciado (SEL + SEQ): siempre a la vista */
@@ -2608,8 +2624,7 @@ static void pb_draw_lfo(void)
     int32_t py = 0;
     char b[48];
     uint16_t c;
-    strcpy(b, i ? "LFO 2 → " : "LFO 1 → ");
-    strcat(b, PB_LTGT[L->tgt % 4u]);
+    strcpy(b, i ? "LFO 2" : "LFO 1");            /* (Port 29) a qué se aplica: la etiqueta del encabezado (pb_head) */
     pb_head("LFO", b, 0, PB_GRAY);
     win = T > 96u ? T : 96u;                     /* 2 negras… : 2 compases, o un ciclo entero si es más largo */
     if (win / T > 32u)

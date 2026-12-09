@@ -837,6 +837,7 @@ EXPORT const char *web_pb_foot(uint32_t k)
     strcat(b, L[k & 3u].v);
     return b;
 }
+EXPORT const char *web_pb_tag(void) { uint16_t c; const char *t = pb_head_tag(&c); return t ? t : ""; }   /* (Port 29) */
 EXPORT void web_pb_redraw(void) { pet.t = fm1_ms; pu.drawn = 0; pibot_draw(); }   /* (Port 25, 28) la pantalla entera, ya (sin un paso más de la mascota) */
 EXPORT int32_t web_pb_pet(uint32_t f)
 {

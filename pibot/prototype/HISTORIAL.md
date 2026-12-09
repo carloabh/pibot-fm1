@@ -700,3 +700,7 @@ Carlo: la mascota por toda la pantalla no funciona. Vuelve a la franja de arriba
    (~0,5 s): cada nota empieza en Vocal y se desliza hacia ella. Mientras TALK esté en 0, "Va hacia" sigue a Vocal,
    así lo que se ve es lo que suena. Vocal y Va hacia, de a 1/8 de vocal (con SEL, fino). Pruebas: el recorrido
    A … U, y que girar Va hacia enciende TALK.
+4. LFO: la etiqueta del encabezado mostraba el teclado (MELODÍA) y chocaba con "LFO 1 → acordes". En la LFO, la
+   etiqueta dice ahora a qué se aplica (ACORDES, MELODÍA, BATERÍA, TODOS) y el título queda "LFO 1"; REC, si graba,
+   sigue mandando. La etiqueta sale de `pb_head_tag`. Prueba: con el teclado en melodía, HOME dice MELODÍA y la LFO
+   a los acordes dice ACORDES (a todos, TODOS).
