@@ -1,9 +1,15 @@
-# (πbot) Compila el firmware en GitHub Actions (Linux x86-64, donde corre la toolchain de JieLi sin Docker).
+# (πbot) Compila el firmware y el simulador del navegador en GitHub Actions (Linux x86-64, donde corre la
+# toolchain de JieLi sin Docker), y publica el simulador en GitHub Pages (Settings > Pages > Source: GitHub Actions).
 name: build
 on:
   push:
     branches: [pibot]
   workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pages
+  cancel-in-progress: true
 jobs:
   fm1:
     runs-on: ubuntu-latest
@@ -28,3 +34,29 @@ jobs:
             build/felucca.fwsc
             build/felucca.bin
             build/loader/ota.bin
+      - name: Emscripten
+        uses: mymindstorm/setup-emsdk@v14
+      - name: Simulador del navegador
+        run: web/emu/build.sh
+      - name: Armar el sitio
+        run: |
+          mkdir -p _site
+          cp -r build/emu _site/emu
+          cp build/panel.js _site/
+          printf '%s\n' '<!DOCTYPE html><meta charset="utf-8"><title>πbot</title>' \
+            '<meta http-equiv="refresh" content="0; url=emu/"><a href="emu/">Simulador</a>' > _site/index.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  pages:
+    needs: fm1
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}emu/
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
