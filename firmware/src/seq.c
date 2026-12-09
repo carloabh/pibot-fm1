@@ -2056,6 +2056,9 @@ static __attribute__((noinline)) uint32_t clock_ext_block(void)
  * inlined into the audio ISR's render loop, a cold stub the compiler parks before that loop's head (an external clock's
  * seq_n = 0, the second core's wait) moved with each small change here, and its backward jump read as a loop around
  * hundreds of instructions; a call once a block costs nothing) */
+#if PIBOT
+static void pibot_block(uint32_t n);                  /* (πbot) pibot/app/pibot_app.c, incluido después */
+#endif
 static __attribute__((noinline)) void events_block(uint32_t n)
 {
     uint32_t i, pr, ord, seq_n = n, pulse;
@@ -2134,7 +2137,11 @@ static __attribute__((noinline)) void events_block(uint32_t n)
     strum_tick(n);                                    /* ((2.5) a strum's notes whose time came; this block's kept */
     sq_in = 1;                                        /* for strum_flush, at the end (voice.c)) */
     kb_ped_block(pr);                                 /* (the keys held: the hold's end, another track, a panic) */
+#if PIBOT
+    pibot_block(n);                                   /* (πbot) las teclas y la canción de πbot (pibot/app/pibot_app.c) */
+#else
     keyboard_block();
+#endif
     while (mi_r != mi_w) {                            /* USB-MIDI (and TRS) in */
         uint32_t at = mi_r % MQ, pkt = midi_in_q[at], status = (pkt >> 8) & 0xFFu;
         uint32_t st = status & 0xF0u, ch = status & 0x0Fu;

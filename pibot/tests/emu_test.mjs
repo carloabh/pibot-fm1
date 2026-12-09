@@ -1,0 +1,131 @@
+// El simulador con πbot (build/pibot/felucca.wasm, pibot/tools/build_emu.sh) en Node, como lo corre la página.
+//   node pibot/tests/emu_test.mjs [build/pibot/felucca.wasm] [CARPETA_CAPTURAS]
+// Comprueba: arranca; una blanca toca un acorde de πbot (≥ 3 notas, el bajo en el grado de la tonalidad); una negra con
+// la blanca apretada cambia el acorde sin re-atacar (sólo entran las notas nuevas); inv1 cambia el bajo; una negra sola
+// no suena; el sostén mantiene el acorde al soltar la blanca y lo apaga al soltarse; PLAY toca la canción (acordes y
+// batería) y STOP la detiene. Con CARPETA_CAPTURAS guarda la pantalla en PNG.
+// El .wasm de zig (WASI) pide funciones de WASI: aquí se le dan vacías (el simulador no las usa).
+import fs from "fs";
+import zlib from "zlib";
+
+const wasmPath = process.argv[2] || "build/pibot/felucca.wasm", shots = process.argv[3];
+const bytes = fs.readFileSync(wasmPath);
+const B = { PLAY: 10 };
+const WHITE = [0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26];   // posición de cada blanca (semitonos desde F3)
+const BLACK = [1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25];                       // 7, 9, sus4, inv1, inv2, 6/9, #11, sus2, abierto, sostén, prest.
+let fails = 0;
+const check = (what, ok, info = "") => { console.log(`pibot: ${what.padEnd(64)} ${ok ? "ok" : "FAIL"} ${info}`); if (!ok) fails++; };
+
+const wasi = new Proxy({}, { get: () => () => 0 });
+const { instance } = await WebAssembly.instantiate(bytes, { wasi_snapshot_preview1: wasi, env: wasi });
+const ex = instance.exports, mem = ex.memory;
+if (ex._initialize) ex._initialize();
+ex.web_nor_erase();
+ex.web_boot();
+
+let peak = 0;
+const render = (ms) => {
+  const n = Math.round(ms * ex.web_sample_rate() / 1000);
+  peak = 0;
+  for (let k = 0; k < n; k += 128) {
+    const m = Math.min(128, n - k);
+    ex.web_render(m);
+    const l = new Float32Array(mem.buffer, ex.web_out_l(), m), r = new Float32Array(mem.buffer, ex.web_out_r(), m);
+    for (let i = 0; i < m; i++) peak = Math.max(peak, Math.abs(l[i]), Math.abs(r[i]));
+  }
+  return peak;
+};
+let keys = 0;
+const keyDown = (pos) => { keys |= 1 << pos; ex.web_keys(keys); };
+const keyUp = (pos) => { keys &= ~(1 << pos); ex.web_keys(keys); };
+const last = () => { const p = ex.web_pb_last(), b = new Uint8Array(mem.buffer, p, 9); return Array.from(b.slice(1, 1 + b[0])); };
+const png = (name) => {
+  if (!shots) return;
+  const fb = new Uint16Array(mem.buffer, ex.web_screen(), 240 * 240), raw = Buffer.alloc(240 * (1 + 240 * 3));
+  for (let y = 0; y < 240; y++) {
+    raw[y * 721] = 0;
+    for (let x = 0; x < 240; x++) {
+      const v = fb[y * 240 + x], c = ((v & 0xFF) << 8) | (v >> 8), o = y * 721 + 1 + x * 3;   // el panel recibe el byte alto primero
+      raw[o] = ((c >> 11) & 31) * 255 / 31; raw[o + 1] = ((c >> 5) & 63) * 255 / 63; raw[o + 2] = (c & 31) * 255 / 31;
+    }
+  }
+  const crc = (buf) => { let c = ~0; for (const b of buf) { c ^= b; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xEDB88320 & -(c & 1)); } return ~c >>> 0; };
+  const chunk = (t, d) => { const h = Buffer.alloc(8), f = Buffer.alloc(4); h.writeUInt32BE(d.length); h.write(t, 4); f.writeUInt32BE(crc(Buffer.concat([h.subarray(4), d]))); return Buffer.concat([h, d, f]); };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(240); ihdr.writeUInt32BE(240, 4); ihdr[8] = 8; ihdr[9] = 2;
+  fs.mkdirSync(shots, { recursive: true });
+  fs.writeFileSync(`${shots}/${name}.png`, Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", zlib.deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]));
+};
+
+// ---- arranque
+render(1500);
+check("arranca en silencio", peak < 0.01, `pico ${peak.toFixed(3)}`);
+png("1-inicio");
+
+// ---- una blanca: el acorde del grado I de la tonalidad de la parte
+const tonic = ex.web_pb_tonic();
+keyDown(WHITE[0]);
+render(300);
+const c1 = last();
+check("la 1ª blanca toca un acorde (≥ 3 notas)", c1.length >= 3, JSON.stringify(c1));
+check("su bajo es la tónica de la parte", c1.length && c1[0] % 12 === tonic, `tónica ${tonic}`);
+check("suena", peak > 0.02, `pico ${peak.toFixed(3)}`);
+
+// ---- con la blanca apretada, la negra «7» suma la séptima sin re-atacar
+let ons = ex.web_pb_ons();
+keyDown(BLACK[0]);
+render(200);
+const c7 = last(), added = c7.filter((x) => !c1.includes(x)).length;
+check("«7» con la blanca: el acorde cambia", c7.length > c1.length || added > 0, JSON.stringify(c7));
+check("«7» no re-ataca: sólo entran las notas nuevas", ex.web_pb_ons() - ons === added, `${ex.web_pb_ons() - ons} encendidas, ${added} nuevas`);
+keyUp(BLACK[0]);
+render(200);
+check("soltar «7» vuelve al acorde base", JSON.stringify(last()) === JSON.stringify(c1), JSON.stringify(last()));
+
+// ---- inv1 cambia el bajo
+keyDown(BLACK[3]);
+render(200);
+const ci = last();
+check("inv1 con la blanca: otro bajo", ci.length && ci[0] % 12 !== c1[0] % 12, JSON.stringify(ci));
+keyUp(BLACK[3]);
+keyUp(WHITE[0]);
+render(2500); render(500);
+check("al soltar, se apaga", peak < 0.05, `pico ${peak.toFixed(3)}`);
+
+// ---- una negra sola no suena
+ons = ex.web_pb_ons();
+keyDown(BLACK[1]);
+render(300);
+check("una negra sola no suena", ex.web_pb_ons() === ons);
+keyUp(BLACK[1]);
+render(100);
+
+// ---- el sostén
+keyDown(BLACK[9]);
+keyDown(WHITE[4]);
+render(200);
+keyUp(WHITE[4]);
+render(600);
+check("sostén: el acorde sigue al soltar la blanca", peak > 0.02, `pico ${peak.toFixed(3)}`);
+png("2-sosten");
+keyUp(BLACK[9]);
+render(2500); render(500);
+check("al soltar el sostén, se apaga", peak < 0.05, `pico ${peak.toFixed(3)}`);
+
+// ---- PLAY: la canción de fábrica, acordes y batería (la demo no trae batería: se le pone el estilo 2)
+ex.web_pb_test_drums(2);
+const ch0 = ex.web_pb_chords(), h0 = ex.web_pb_hits();
+ex.web_buttons(1 << B.PLAY); render(60); ex.web_buttons(0);
+render(4000);
+check("PLAY: Skiff corre", ex.web_playing() === 1);
+check("PLAY: la canción toca acordes", ex.web_pb_chords() - ch0 >= 1, `${ex.web_pb_chords() - ch0} acordes en 4 s`);
+check("PLAY: la batería toca", ex.web_pb_hits() - h0 > 4, `${ex.web_pb_hits() - h0} golpes`);
+check("PLAY: suena", peak > 0.05, `pico ${peak.toFixed(3)}`);
+png("3-play");
+ex.web_buttons(1 << B.PLAY); render(60); ex.web_buttons(0);
+const h1 = ex.web_pb_hits();
+render(2500); render(500);
+check("STOP: para", ex.web_playing() === 0 && ex.web_pb_hits() === h1);
+check("STOP: se apaga", peak < 0.05, `pico ${peak.toFixed(3)}`);
+
+console.log(fails ? `pibot: ${fails} FALLAN` : "pibot: todo ok");
+process.exit(fails ? 1 : 0);

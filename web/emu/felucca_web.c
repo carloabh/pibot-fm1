@@ -62,6 +62,9 @@ static uint8_t smk_ut_w, smk_ut_r;
 #define main hostsim_main
 #include "../../tests/hostsim.c"
 #undef main
+#if PIBOT
+#include "../../pibot/app/pibot_app.c"   /* (πbot) las teclas y la canción de πbot (pibot/tools/build_emu.sh) */
+#endif
 
 /* ------------------------------------------------------------ the clock --- */
 #define FM1_TICKS_PER_US 24u             /* TIMER4: 24 MHz */
@@ -387,6 +390,10 @@ static void web_power_on(void)
 #ifdef FOLLOW_DEMO
     follow_demo();
 #endif
+#if PIBOT
+    pibot_boot();                         /* (πbot) la canción de fábrica, EP en la pista 1, batería en la 4 */
+    ui.force = 1;
+#endif
     web_boot_ms = fm1_ms + 430u;         /* main.c: 30 + 400 ms before the first frame */
     web_booted = 1;
 }
@@ -644,6 +651,21 @@ EXPORT void web_test_heavy(void)
 
 EXPORT uint32_t web_test_user_preset(uint32_t i) { return (uint32_t)up_used(i); }
 
+#if PIBOT
+/* (πbot) para pibot/tests/emu_test.mjs: el último acorde [n, notas...], la tónica de la parte elegida, notas encendidas en
+ * la pista 1, acordes y golpes de la canción */
+EXPORT uint8_t *web_pb_last(void) { return pb.last; }
+EXPORT uint32_t web_pb_tonic(void) { return pb_key().tonic; }
+EXPORT uint32_t web_pb_ons(void) { return pb.ons; }
+EXPORT uint32_t web_pb_chords(void) { return pb.chords; }
+EXPORT uint32_t web_pb_hits(void) { return pb.hits; }
+EXPORT void web_pb_test_drums(uint32_t style)   /* (la demo no trae batería: un estilo en todas las partes) */
+{
+    uint32_t i;
+    for (i = 0; i < pb.song.npart; i++)
+        pb.song.part[i].drum = (uint8_t)style;
+}
+#endif
 EXPORT uint16_t *web_screen(void) { return web_fb; }
 EXPORT uint32_t web_screen_draws(void) { return web_draws; }
 EXPORT uint32_t web_now_ms(void) { return fm1_ms; }

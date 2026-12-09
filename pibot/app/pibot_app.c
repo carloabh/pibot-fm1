@@ -1,0 +1,288 @@
+/* πbot dentro de Skiff (PIBOT=1): las teclas tocan acordes de πbot y PLAY toca la canción de πbot.
+ * Se incluye después de tests/hostsim.c (web/emu/felucca_web.c): usa las pistas, los motores y el reloj de Skiff.
+ *   pista 1 (trk[0]): los acordes, con el bajo, como en el prototipo (todas las notas al instrumento de acordes)
+ *   pista 4 (trk[3]): la batería de πbot (DRUM de Skiff, mapa GM)
+ * Teclado (prototipo, index.src.html): 16 blancas = grados (pv_palette_chord), 11 negras = colores. Las negras
+ * solas no suenan; con una blanca apretada cambian el acorde en vivo sin re-atacar (sólo entran y salen las notas que
+ * cambian). Negras 4 y 5 invierten; la 10 (sostén) sostiene: el acorde sigue al soltar la blanca, una blanca nueva lo
+ * reemplaza, al soltar el sostén se apaga.
+ * pibot_block corre una vez por bloque de audio, donde Skiff lee su teclado (seq.c events_block). */
+#include "pivot_core.h"
+
+#define PB_CHORD_TRK 0u
+#define PB_DRUM_TRK 3u
+#define PB_VEL_LIVE 85u                      /* prototipo: noteOn(x, 85) al tocar, 90 al reproducir */
+#define PB_VEL_PLAY 90u
+
+/* las 27 teclas del FM-1 (F3..G5) por semitono desde F3: las negras como BLACK_NOTE del prototipo; las blancas, el
+ * resto, en orden (el WHITE_NOTE del prototipo es la escala de la melodía, no la posición de la tecla) */
+static const uint8_t PB_WHITE_NOTE[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26};
+static const uint8_t PB_BLACK_NOTE[11] = {1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25};
+/* negras: 7, 9, sus4, inv1, inv2, 6/9, #11, sus2, abierto, sostén, prestado */
+static const uint16_t PB_BLACK_MOD[11] = {PV_MOD_SEV, PV_MOD_NINE, PV_MOD_SUS, 0, 0, PV_MOD_SIX, PV_MOD_ELEV,
+                                          PV_MOD_SUS2, PV_MOD_OPEN, PV_MOD_PED, PV_MOD_PAR};
+#define PB_PEDAL_KEY 9
+static const uint8_t PB_GM[PV_NDV] = {36, 38, 42, 46, 51, 39, 41, 45, 49};   /* bombo caja hh abierto ride aro tom tom platillo */
+
+typedef struct {
+    uint8_t on, white;                       /* la blanca que lo tocó */
+    uint8_t n, notes[PV_MAX_NOTES + 1];
+} pb_held_t;
+
+static struct {
+    pv_song song;
+    pv_player pl;
+    pv_voice_state vs;                       /* conducción de voces de lo que se toca (w_preview del prototipo) */
+    uint8_t part;                            /* la parte elegida: su tonalidad, de ahí arranca PLAY */
+    int8_t kind[27], idx[27];                /* por tecla: 'w' o 'b' y su índice */
+    uint32_t prev;                           /* las teclas del bloque anterior */
+    uint16_t mods;
+    int8_t inv;
+    uint8_t pedal;
+    pb_held_t held[27];                      /* por tecla blanca apretada (o sostenida) */
+    uint8_t sus[27];                         /* teclas blancas soltadas con el sostén apretado: siguen sonando */
+    uint8_t playing;
+    uint32_t acc;                            /* muestras desde la última semicorchea */
+    uint8_t up[PV_MAX_NOTES + 1], nup;       /* el acorde que suena de la canción */
+    uint8_t dr[PV_NDV];
+    /* para las pruebas (pibot/tests/emu_test.mjs, web_pb_* en felucca_web.c) */
+    uint8_t last[1 + PV_MAX_NOTES + 1];      /* el último acorde tocado o cambiado: [n, notas...] */
+    uint32_t ons, chords, hits;              /* notas encendidas en la pista 1, acordes de la canción, golpes */
+} pb;
+
+static pv_key pb_key(void)                   /* ctxKey del prototipo: sonando, la que suena; si no, la de la parte */
+{
+    if (pb.playing)
+        return pb.pl.key;
+    return pb.song.part[pb.part].key;
+}
+
+static void pb_notes_off(pb_held_t *h)
+{
+    uint32_t i;
+    for (i = 0; i < h->n; i++)
+        trk_note_off(&trk[PB_CHORD_TRK], h->notes[i]);
+    h->n = 0;
+    h->on = 0;
+}
+
+/* el acorde de la blanca con los modificadores de ahora; sólo entran y salen las notas que cambian */
+static void pb_voice(pb_held_t *h, int fresh)
+{
+    pv_chord c;
+    uint8_t ns[PV_MAX_NOTES + 1];
+    uint32_t n, i, j;
+    pv_palette_chord(h->white, pb.mods, pb.inv, &c);
+    n = (uint32_t)pv_voice(pb_key(), &c, &pb.vs, ns);
+    for (i = 0; !fresh && i < h->n; i++) {
+        for (j = 0; j < n && ns[j] != h->notes[i]; j++)
+            ;
+        if (j == n)
+            trk_note_off(&trk[PB_CHORD_TRK], h->notes[i]);
+    }
+    for (j = 0; j < n; j++) {
+        for (i = 0; !fresh && i < h->n && h->notes[i] != ns[j]; i++)
+            ;
+        if (fresh || i == h->n) {
+            trk_note_on(&trk[PB_CHORD_TRK], ns[j], PB_VEL_LIVE);
+            pb.ons++;
+        }
+    }
+    memcpy(h->notes, ns, n);
+    h->n = (uint8_t)n;
+    h->on = 1;
+    pb.last[0] = (uint8_t)n;
+    memcpy(pb.last + 1, ns, n);
+}
+
+static void pb_revoice(void)
+{
+    uint32_t k;
+    for (k = 0; k < 27u; k++)
+        if (pb.held[k].on && !pb.sus[k])
+            pb_voice(&pb.held[k], 0);
+}
+
+static void pb_release_sustained(void)
+{
+    uint32_t k;
+    for (k = 0; k < 27u; k++)
+        if (pb.sus[k]) {
+            pb.sus[k] = 0;
+            pb_notes_off(&pb.held[k]);
+        }
+}
+
+static void pb_recalc_mods(uint32_t cur)
+{
+    uint32_t k;
+    pb.mods = 0;
+    for (k = 0; k < 27u; k++)
+        if (((cur >> k) & 1u) && pb.kind[k] == 'b' && (uint32_t)pb.idx[k] != PB_PEDAL_KEY)
+            pb.mods |= PB_BLACK_MOD[(uint32_t)pb.idx[k]];
+}
+
+static void pb_key_down(uint32_t k, uint32_t cur)
+{
+    uint32_t i = (uint32_t)pb.idx[k];
+    if (pb.kind[k] == 'b') {
+        if (i == PB_PEDAL_KEY) {             /* el sostén sostiene (con SEL, además el bajo en la tónica: más adelante) */
+            pb.pedal = 1;
+            return;
+        }
+        if (PB_BLACK_MOD[i])
+            pb_recalc_mods(cur);
+        else
+            pb.inv = (int8_t)(i - 2u);       /* negras 4 y 5: inv1, inv2 */
+        pb_revoice();                        /* con una blanca apretada, el modificador la cambia en el acto */
+        return;
+    }
+    pb_release_sustained();                  /* una blanca nueva reemplaza lo sostenido */
+    if (pb.held[k].on)
+        pb_notes_off(&pb.held[k]);
+    pb.held[k].white = (uint8_t)i;
+    pb_voice(&pb.held[k], 1);
+}
+
+static void pb_key_up(uint32_t k, uint32_t cur)
+{
+    uint32_t i = (uint32_t)pb.idx[k];
+    if (pb.kind[k] == 'b') {
+        if (i == PB_PEDAL_KEY)
+            pb.pedal = 0;
+        else if (PB_BLACK_MOD[i])
+            pb_recalc_mods(cur);
+        else
+            pb.inv = 0;
+        pb_revoice();
+        if (i == PB_PEDAL_KEY)
+            pb_release_sustained();
+        return;
+    }
+    if (!pb.held[k].on)
+        return;
+    if (pb.pedal) {                          /* sostén apretado: sigue sonando */
+        pb.sus[k] = 1;
+        return;
+    }
+    pb_notes_off(&pb.held[k]);
+}
+
+static void pb_keys(void)
+{
+    uint32_t cur = fm1_in.notes & ((1u << 27) - 1u), ch = cur ^ pb.prev, k;
+    if (!ch)
+        return;
+    if (kb_boot_hold) {                      /* bajo la pantalla de inicio las teclas no suenan (seq.c) */
+        pb.prev = cur;
+        return;
+    }
+    for (k = 0; k < 27u; k++)                /* primero las negras: el modificador vale para la blanca del mismo bloque */
+        if (((ch >> k) & 1u) && pb.kind[k] == 'b')
+            ((cur >> k) & 1u) ? pb_key_down(k, cur) : pb_key_up(k, cur);
+    for (k = 0; k < 27u; k++)
+        if (((ch >> k) & 1u) && pb.kind[k] == 'w')
+            ((cur >> k) & 1u) ? pb_key_down(k, cur) : pb_key_up(k, cur);
+    pb.prev = cur;
+}
+
+/* ------------------------------------------------------------ la canción --- */
+static void pb_song_off(void)
+{
+    uint32_t i;
+    for (i = 0; i < pb.nup; i++)
+        trk_note_off(&trk[PB_CHORD_TRK], pb.up[i]);
+    pb.nup = 0;
+    for (i = 0; i < PV_NDV; i++)
+        if (pb.dr[i]) {
+            trk_note_off(&trk[PB_DRUM_TRK], PB_GM[i]);
+            pb.dr[i] = 0;
+        }
+}
+
+static void pb_tick(void)
+{
+    uint8_t vel[PV_NDV];
+    uint32_t i;
+    int ev = pv_player_tick(&pb.pl), m;
+    if (ev & PV_EV_STOP) {                   /* la canción terminó (FINAL: detiene): Skiff para también */
+        pb_song_off();
+        pb.playing = 0;
+        transport_req = 2;
+        return;
+    }
+    if (ev & PV_EV_CHORD) {                  /* acorde nuevo: suelta el anterior, toca el nuevo (playNotes) */
+        for (i = 0; i < pb.nup; i++)
+            trk_note_off(&trk[PB_CHORD_TRK], pb.up[i]);
+        for (i = 0; i < pb.pl.nnotes; i++)
+            trk_note_on(&trk[PB_CHORD_TRK], pb.up[i] = pb.pl.notes[i], PB_VEL_PLAY);
+        pb.nup = pb.pl.nnotes;
+        pb.last[0] = pb.nup;
+        memcpy(pb.last + 1, pb.up, pb.nup);
+        pb.chords++;
+    }
+    for (i = 0; i < PV_NDV; i++)
+        if (pb.dr[i]) {
+            trk_note_off(&trk[PB_DRUM_TRK], PB_GM[i]);
+            pb.dr[i] = 0;
+        }
+    m = pv_player_drum(&pb.pl, vel);
+    for (i = 0; i < PV_NDV; i++)
+        if (m & (1 << i)) {
+            trk_note_on(&trk[PB_DRUM_TRK], PB_GM[i], vel[i]);
+            pb.dr[i] = 1;
+            pb.hits++;
+        }
+}
+
+/* PLAY y STOP son los de Skiff (song.playing): πbot sigue su transporte */
+static void pb_transport(uint32_t n)
+{
+    uint32_t s16 = beat_samples() / 4u;      /* muestras por semicorchea (la negra de Skiff: múltiplo de 24) */
+    if (song.playing && !pb.playing) {
+        pv_player_start(&pb.pl, &pb.song, pb.part);
+        pb.playing = 1;
+        pb.acc = s16;                        /* la primera semicorchea en este bloque */
+    } else if (!song.playing && pb.playing) {
+        pv_player_stop(&pb.pl);
+        pb_song_off();
+        pb.playing = 0;
+    }
+    if (!pb.playing)
+        return;
+    pb.acc += n;
+    while (pb.playing && pb.acc >= s16) {
+        pb.acc -= s16;
+        pb_tick();
+    }
+}
+
+static void pibot_block(uint32_t n)
+{
+    pb_transport(n);
+    pb_keys();
+}
+
+/* al encender, después de la sesión guardada de Skiff: la canción de fábrica 0 (como el prototipo), EP en la pista 1,
+ * batería en la 4, el tempo de la canción */
+static void pibot_boot(void)
+{
+    uint32_t i, k;
+    memset(&pb, 0, sizeof pb);
+    for (k = 0; k < 27u; k++)
+        pb.kind[k] = pb.idx[k] = -1;
+    for (i = 0; i < 16u; i++) {
+        pb.kind[PB_WHITE_NOTE[i]] = 'w';
+        pb.idx[PB_WHITE_NOTE[i]] = (int8_t)i;
+    }
+    for (i = 0; i < 11u; i++) {
+        pb.kind[PB_BLACK_NOTE[i]] = 'b';
+        pb.idx[PB_BLACK_NOTE[i]] = (int8_t)i;
+    }
+    pv_factory_load(0, &pb.song);
+    host_tracks_init();                      /* pistas vacías: el secuenciador de Skiff no toca nada propio */
+    host_preset(&trk[PB_CHORD_TRK], ENGI_FM6, 0);   /* FM6 TINE EP (docs/PLAN.md: EP) */
+    trk[PB_CHORD_TRK].p[P_VOICE] = V_POLY;
+    host_drums(&trk[PB_DRUM_TRK]);
+    song.g[G_BPM] = pb.song.bpm;
+}

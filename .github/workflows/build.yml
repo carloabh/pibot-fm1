@@ -38,13 +38,18 @@ jobs:
         uses: mymindstorm/setup-emsdk@v14
       - name: Simulador del navegador
         run: sh web/emu/build.sh   # en Skiff no tiene permiso de ejecución
+      - name: Simulador con πbot
+        run: sh pibot/tools/build_emu.sh
+      - name: Pruebas del simulador con πbot
+        run: node pibot/tests/emu_test.mjs build/pibot/felucca.wasm
       - name: Armar el sitio
         run: |
           mkdir -p _site
           cp -r build/emu _site/emu
+          cp -r build/pibot _site/pibot
           cp build/panel.js _site/
           printf '%s\n' '<!DOCTYPE html><meta charset="utf-8"><title>πbot</title>' \
-            '<meta http-equiv="refresh" content="0; url=emu/"><a href="emu/">Simulador</a>' > _site/index.html
+            '<meta http-equiv="refresh" content="0; url=pibot/"><a href="pibot/">πbot</a> · <a href="emu/">Skiff</a>' > _site/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

@@ -240,3 +240,20 @@ Tres reglas: si algo existe, se ve; el mismo gesto hace lo mismo en todas partes
 ## Carita siempre visible (v4.58)
 
 - El ícono de πbot queda arriba a la derecha también mientras se muestra el arte, sobre un pequeño fondo oscuro para que se lea encima de los caracteres.
+
+## Port 1: πbot suena en el simulador de Skiff
+
+- Con `PIBOT=1`, el simulador de Skiff toca πbot (`pibot/app/pibot_app.c`, compilado por `pibot/tools/build_emu.sh`): las
+  16 blancas son los grados de la tonalidad de la parte, las 11 negras los colores (como el prototipo: solas no suenan,
+  con la blanca cambian el acorde en vivo sin re-atacar, 4 y 5 invierten, el sostén mantiene). Todas las notas del
+  acorde, con el bajo, van a la pista 1 (FM6 TINE EP); la batería de πbot a la pista 4 (DRUM de Skiff, mapa GM).
+- PLAY y STOP son los de Skiff: πbot sigue su transporte y avanza una semicorchea por cada cuarto de negra de Skiff.
+  Arranca con la canción de fábrica 0, como el prototipo. La pantalla todavía es la de Skiff.
+- Las teclas del FM-1 se leen por su posición real (F3..G5). El `WHITE_NOTE` del prototipo no sirve para eso: es la
+  escala de la melodía y pone la cuarta blanca en Bb (ver pendiente abajo).
+- Cambios en Skiff, marcados "(πbot)": `firmware/src/seq.c` (πbot en vez del teclado de Skiff) y `web/emu/felucca_web.c`
+  (incluir πbot, arrancarlo, funciones para las pruebas). Sin `PIBOT=1` Skiff queda igual.
+- Pruebas: `pibot/tests/emu_test.mjs` (18 comprobaciones: acordes, «7» sin re-ataque, inversión, negra sola, sostén,
+  PLAY con acordes y batería, STOP). Las 177 del núcleo siguen pasando.
+- Pendiente de revisar en el prototipo: en modo melodía la tecla B3 tocaría Bb (`WHITE_NOTE[3] = 5`, que también es
+  una negra).
