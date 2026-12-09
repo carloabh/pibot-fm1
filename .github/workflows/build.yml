@@ -41,6 +41,7 @@ jobs:
       - name: Simulador con πbot
         run: sh pibot/tools/build_emu.sh
       - name: Pruebas del simulador con πbot
+        timeout-minutes: 10
         run: node pibot/tests/emu_test.mjs build/pibot/felucca.wasm
       - name: Armar el sitio
         run: |
