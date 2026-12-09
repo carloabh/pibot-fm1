@@ -3374,8 +3374,85 @@ static void pb_draw_art(void)
     pb_face(224, 5);
 }
 
+/* ------------------------------------------------------------ ARRANQUE --- */
+/* como el prototipo (drawBoot): al encender, 2,6 s del logo de πbot en fósforo, como un computador que enciende. El
+ * robot línea a línea (como una impresora; los ojos parpadean), "πbot" grande, "firmware de acordes · FM-1" y
+ * "> listo_". Cualquier botón, tecla o perilla lo corta y hace lo suyo. Sin el brillo difuso ni las líneas de barrido
+ * del navegador (el lienzo no tiene transparencias): un borde verde oscuro hace de brillo, y el fondo va a rayas */
+#define PB_BOOT_MS 2600u
+static struct { uint8_t on; } pb_boot = {1};
+static const char *const PB_LOGO[6] = {"      .", "   ___|___", " [=(o)=(o)=]", "    |   |", "    |   |", "   _|   |_"};
+static const uint8_t PB_BIG[4][7] = {           /* π b o t, 5 x 7 (bit 4 a la izquierda) */
+    {0x00, 0x1F, 0x0A, 0x0A, 0x0A, 0x0A, 0x13},
+    {0x10, 0x10, 0x1E, 0x11, 0x11, 0x11, 0x1E},
+    {0x00, 0x00, 0x0E, 0x11, 0x11, 0x11, 0x0E},
+    {0x08, 0x08, 0x1E, 0x08, 0x08, 0x09, 0x06}};
+#define PB_BOOT_INK PB_RGB(0x7C, 0xFF, 0xB2)
+#define PB_BOOT_GLOW PB_RGB(0x1E, 0x4A, 0x32)
+#define PB_BOOT_BG PB_RGB(0x0a, 0x12, 0x0d)
+static void pb_boot_end(void) { pb_boot.on = 0; }
+static int pb_boot_live(void)
+{
+    if (!pb_boot.on)
+        return 0;
+    if (fm1_ms - pb_boot_t0 >= PB_BOOT_MS)
+        pb_boot.on = 0;
+    return pb_boot.on;
+}
+static void pb_boot_text(int32_t x, int32_t y, const char *s)   /* con su brillo: el mismo texto oscuro alrededor */
+{
+    pb_text(x - 1, y, &AF_S, s, PB_BOOT_GLOW, PB_BOOT_BG, 'l');
+    pb_text(x + 1, y, &AF_S, s, PB_BOOT_GLOW, PB_BOOT_BG, 'l');
+    pb_text(x, y, &AF_S, s, PB_BOOT_INK, PB_BOOT_BG, 'l');
+}
+static void pb_draw_boot(void)
+{
+    uint32_t t = fm1_ms - pb_boot_t0, shown = t * 9u / 1000u, i, j;
+    int32_t y;
+    for (y = 0; y < 240; y += 2) {               /* el fondo, a rayas */
+        cv_rect(0, y, 240, 1, PB_BOOT_BG);
+        cv_rect(0, y + 1, 240, 1, PB_RGB(0x06, 0x0c, 0x09));
+    }
+    if (shown > 6u)
+        shown = 6u;
+    for (i = 0; i < shown; i++) {                /* el robot, en celdas de 8 px (es dibujo de letras: va a ancho fijo) */
+        const char *s = i == 2u && (t * 3u / 1000u) % 5u == 4u ? " [=(-)=(-)=]" : PB_LOGO[i];
+        for (j = 0; s[j]; j++) {
+            char c[2] = {s[j], 0};
+            int32_t x = 52 + (int32_t)j * 8 + 4;
+            if (c[0] == ' ')
+                continue;
+            pb_text(x - 1, 52 + (int32_t)i * 15, &AF_S, c, PB_BOOT_GLOW, PB_BOOT_BG, 'c');
+            pb_text(x + 1, 52 + (int32_t)i * 15, &AF_S, c, PB_BOOT_GLOW, PB_BOOT_BG, 'c');
+            pb_text(x, 52 + (int32_t)i * 15, &AF_S, c, PB_BOOT_INK, PB_BOOT_BG, 'c');
+        }
+    }
+    if (t > 800u) {                              /* πbot: letras de píxel, de 4 px */
+        uint32_t k, r, q;
+        for (q = 0; q < 2u; q++)                 /* primero el brillo, después la tinta */
+            for (k = 0; k < 4u; k++)
+                for (r = 0; r < 7u; r++)
+                    for (j = 0; j < 5u; j++)
+                        if (PB_BIG[k][r] >> (4u - j) & 1u) {
+                            int32_t x = 74 + (int32_t)(k * 24u + j * 4u), yy = 146 + (int32_t)r * 4;
+                            if (q)
+                                cv_rect(x, yy, 4, 4, PB_BOOT_INK);
+                            else
+                                cv_rect(x - 1, yy - 1, 6, 6, PB_BOOT_GLOW);
+                        }
+    }
+    if (t > 1100u)
+        pb_boot_text(50, 192, "firmware de acordes · FM-1");
+    if (t > 1400u)
+        pb_boot_text(50, 214, (t * 5u / 2000u) % 2u ? "> listo_" : "> listo");
+}
+
 static void pb_page(void)
 {
+    if (pb_boot_live()) {
+        pb_draw_boot();
+        return;
+    }
     if (pb_art_on()) {
         pb_draw_art();
         return;
@@ -3417,6 +3494,8 @@ static uint32_t pb_signature(void)
 #define PB_MIX(v) (h = (h ^ (uint32_t)(v)) * 16777619u)
     for (i = 0; i < sizeof pb.song; i++)
         PB_MIX(s[i]);
+    if (pb_boot_live())                                   /* el arranque se anima */
+        PB_MIX(0xB007u + fm1_ms / 40u);
     PB_MIX(pu.row);
     PB_MIX(pb.playing);
     if (pb.playing) {
@@ -3897,6 +3976,7 @@ static void pb_turn(uint32_t k, int32_t d)
         return;
     if (pb_sel_held())
         pb.shift_used = 1;
+    pb_boot_end();
     pu_u.ftag = (uint16_t)k;
     pu.hot = (uint8_t)k;
     pu.hot_until = fm1_ms + PB_HOT_MS;
@@ -4131,6 +4211,8 @@ static void pibot_input(void)
                                          "REC", "OCT-", "OCT+"};
     uint32_t pressed = fm1_input_edges(0), b, held = (uint32_t)pb_sel_held();
     (void)fm1_input_note_edges();                 /* (las teclas las lee pibot_block) */
+    if (pressed || fm1_in.notes)                  /* el arranque: cualquier botón o tecla lo corta */
+        pb_boot_end();
     pb_lfo_slots();                               /* las LFO de πbot en la matriz de cada pista */
     pb.shift = (uint8_t)held;
     pb_undo_frame();

@@ -59,6 +59,10 @@ const png = (name) => {
 // ---- arranque
 render(1500);
 check("arranca en silencio", peak < 0.01, `pico ${peak.toFixed(3)}`);
+check("al encender: la pantalla de arranque", ex.web_pb_boot() === 1);
+png("0-arranque");
+render(1300);
+check("a los 2,6 s se va sola", ex.web_pb_boot() === 0);
 png("1-inicio");
 
 // ---- una blanca: el acorde del grado I de la tonalidad de la parte

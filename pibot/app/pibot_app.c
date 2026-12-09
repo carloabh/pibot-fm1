@@ -1322,6 +1322,7 @@ static void pibot_block(uint32_t n)
 
 /* al encender, después de la sesión guardada de Skiff: la canción de fábrica 0 (como el prototipo), EP en la pista 1,
  * batería en la 4, el tempo de la canción */
+static uint32_t pb_boot_t0;
 static void pibot_boot(void)
 {
     uint32_t i, k;
@@ -1350,4 +1351,5 @@ static void pibot_boot(void)
     pb.art = 1;
     pa.rnd = 0x1234567u;
     pb_fx_from_g();
+    pb_boot_t0 = fm1_ms;                         /* la pantalla de arranque cuenta desde aquí (pibot_ui.c) */
 }

@@ -531,3 +531,13 @@ Tres reglas: si algo existe, se ve; el mismo gesto hace lo mismo en todas partes
 - (aparato) Por medir en el FM-1: la CPU de cada uno (por muestra: la cinta, una lectura entre muestras y la curva de
   saturación; el ensamble, tres lecturas y seis senos; el shimmer, dos lecturas y dos divisiones) y que los 12 KB
   quepan junto a lo de Skiff.
+
+## Port 20: la pantalla de arranque
+- Como el prototipo (drawBoot): al encender, 2,6 s del logo en fósforo verde. El robot se imprime línea a línea y
+  parpadea; después "πbot" grande, "firmware de acordes · FM-1" y "> listo_" con el cursor. Cualquier botón, tecla o
+  perilla la corta (y hace lo suyo, como en el prototipo).
+- (técnico) "πbot" con letras de píxel propias (la letra grande de Skiff solo tiene números); el robot va letra por
+  letra en celdas de 8 px para que no se deforme. Sin el brillo difuso ni las líneas de barrido del navegador (el
+  lienzo no tiene transparencias): un borde verde oscuro hace de brillo y el fondo va a rayas.
+- (aparato) En el FM-1, antes de esta pantalla todavía aparece el logo de Skiff (main.c draw_splash, ~0,4 s); en el
+  hito 5 se decide si se reemplaza.
