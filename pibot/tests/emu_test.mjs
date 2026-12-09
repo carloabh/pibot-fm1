@@ -127,5 +127,31 @@ render(2500); render(500);
 check("STOP: para", ex.web_playing() === 0 && ex.web_pb_hits() === h1);
 check("STOP: se apaga", peak < 0.05, `pico ${peak.toFixed(3)}`);
 
+// ---- HOME P1: K1 elige la parte (su tonalidad manda en el teclado), K3 el tono, K4 las vueltas; PLAY desde la elegida
+const EN = { K1: 3, K2: 4, K3: 5, K4: 6 };
+const turn = (role, n) => { for (let i = 0; i < Math.abs(n); i++) { ex.web_enc(role, Math.sign(n)); render(40); } };
+render(500);
+check("HOME: arranca en la parte 1", ex.web_pb_row() === 0);
+turn(EN.K1, 1);
+check("K1: la parte 2 (Coro en G) manda en el teclado", ex.web_pb_row() === 1 && ex.web_pb_tonic() === 7, `fila ${ex.web_pb_row()} tónica ${ex.web_pb_tonic()}`);
+turn(EN.K1, -2);
+check("K1 sin fin: de la 1ª hacia atrás, la última", ex.web_pb_row() === 3, `fila ${ex.web_pb_row()}`);
+turn(EN.K1, 1);
+turn(EN.K3, 2);
+check("K3: el tono de la parte sube 2 (C → D)", ex.web_pb_tonic() === 2, `tónica ${ex.web_pb_tonic()}`);
+png("4-k3");
+turn(EN.K3, -2);
+const l0 = ex.web_pb_loops(0);
+turn(EN.K4, 1);
+check("K4: una vuelta más", ex.web_pb_loops(0) === l0 + 1, `${l0} → ${ex.web_pb_loops(0)}`);
+turn(EN.K4, -1);
+turn(EN.K1, 2);
+ex.web_buttons(1 << B.PLAY); render(60); ex.web_buttons(0);
+render(1000);
+check("PLAY desde la parte elegida (3, Puente)", ex.web_pb_play_part() === 2, `suena la ${ex.web_pb_play_part() + 1}`);
+png("5-play-puente");
+ex.web_buttons(1 << B.PLAY); render(60); ex.web_buttons(0);
+render(500);
+
 console.log(fails ? `pibot: ${fails} FALLAN` : "pibot: todo ok");
 process.exit(fails ? 1 : 0);

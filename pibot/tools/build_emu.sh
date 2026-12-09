@@ -11,8 +11,10 @@ cd "$(dirname "$0")/../.."
 VERSION=$(sed -n 's/^#define FELUCCA_VERSION "\([^"]*\)".*/\1/p' firmware/src/felucca.c)
 OUT=build/pibot
 mkdir -p "$OUT/fonts"
+# la fuente de Skiff con las letras de πbot (á é í ó ú ñ ¿ ¡ × ∞), antes que la de build/gen
+[ build/pibot-gen/ui_fonts.h -nt pibot/tools/gen_font.py ] || "${PYTHON:-python3}" pibot/tools/gen_font.py build/pibot-gen/ui_fonts.h
 set -- -O2 -ffp-contract=off -std=gnu99 -w -DPIBOT=1 "-DFELUCCA_VERSION=\"$VERSION\"" \
-    -Ibuild/gen -Ifirmware/src -Ipibot/core \
+    -Ibuild/pibot-gen -Ibuild/gen -Ifirmware/src -Ipibot/core \
     web/emu/felucca_web.c pibot/core/pivot_core.c pibot/core/pivot_gen.c pibot/core/pivot_drum.c
 if command -v emcc >/dev/null 2>&1 && [ -z "$PIBOT_ZIG" ]; then
     emcc "$@" --no-entry -sSTANDALONE_WASM -sSTACK_SIZE=1048576 -sINITIAL_MEMORY=33554432 -sFILESYSTEM=0 \

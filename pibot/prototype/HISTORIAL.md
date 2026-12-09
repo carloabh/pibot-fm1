@@ -261,3 +261,18 @@ Tres reglas: si algo existe, se ve; el mismo gesto hace lo mismo en todas partes
   Sospechas: el límite de voces de Skiff (8 con un núcleo; FM6 TINE EP con colas largas y acordes de 5 a 7 notas roba
   voces al entrar las notas nuevas), y que la conducción de voces se recalcula en cada cambio y puede mover notas que
   ya sonaban.
+
+## Port 2: HOME P1 en la pantalla del FM-1
+
+- Con `PIBOT=1` la pantalla y los controles son de πbot (`pibot/app/pibot_ui.c`): HOME P1 como `drawHome` / `drawList`
+  del prototipo, con el lienzo y las fuentes de Skiff y los colores del prototipo. Encabezado (HOME, canción, BPM o
+  vuelta / modula, la carita), la lista de partes (color del rol, ▶ y progreso en la que suena, sección, tono, vueltas,
+  duración; "vacía" en naranja), el total en minutos y compases, y el pie K1–K4.
+- K1 recorre las partes (sin fin) y la elegida manda en el teclado; K2 sección, K3 tono, K4 vueltas (0 = ∞); la perilla
+  girada se ilumina; una parte bloqueada no cambia y el candado parpadea. PLAY toca la canción desde la parte elegida.
+- La fuente: la de Skiff (Barlow Condensed) con á é í ó ú ñ ¿ ¡ × ∞ (`pibot/tools/gen_font.py`, sólo para πbot). El ▶
+  y la ↕ se dibujan (la fuente no los trae).
+- La pantalla se vuelve a dibujar sólo cuando cambia lo que muestra.
+- Todavía no: la fila "+ agregar", los grupos 2 y 3 de SELECT (modo y bloqueo; borrar), SEL + K1 para mover, REC en
+  HOME, los avisos, P2 y P3, y los demás botones (por ahora no hacen nada).
+- Pruebas: 6 más en `pibot/tests/emu_test.mjs` (K1, K1 sin fin, K3, K4, PLAY desde la parte elegida).

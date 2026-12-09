@@ -203,6 +203,11 @@ static int smk_trim_load(const uint8_t *rec) { (void)rec; return 0; }
 #include "../../firmware/src/ui_menu.c"
 #include "../../firmware/src/ui_input.c"
 #include "../../firmware/src/ui_layer.c"
+#if PIBOT
+#include "../../pibot/app/pibot_ui.c"     /* (πbot) la pantalla y los controles de πbot */
+#define ui_input pibot_input              /* (πbot) en vez de la interfaz de Skiff (web_frame, web_ms) */
+#define ui_draw pibot_draw
+#endif
 
 /* ------------------------------------------------------------ the flash --- */
 static uint32_t web_flash_writes;
@@ -659,6 +664,9 @@ EXPORT uint32_t web_pb_tonic(void) { return pb_key().tonic; }
 EXPORT uint32_t web_pb_ons(void) { return pb.ons; }
 EXPORT uint32_t web_pb_chords(void) { return pb.chords; }
 EXPORT uint32_t web_pb_hits(void) { return pb.hits; }
+EXPORT uint32_t web_pb_play_part(void) { return pb.playing ? pb.pl.part : 255u; }
+EXPORT uint32_t web_pb_row(void) { return pu.row; }
+EXPORT uint32_t web_pb_loops(uint32_t i) { return pb.song.part[i].loops; }
 EXPORT void web_pb_test_drums(uint32_t style)   /* (la demo no trae batería: un estilo en todas las partes) */
 {
     uint32_t i;
