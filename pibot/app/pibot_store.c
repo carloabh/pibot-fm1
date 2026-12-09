@@ -89,7 +89,7 @@ static uint32_t pb_song_sig(void)                /* FNV de la canción y de los 
     }
     for (i = 0; i < sizeof PB_ST_G; i++)
         h = (h ^ (uint16_t)song.g[PB_ST_G[i]]) * 16777619u;
-    return (h ^ (uint32_t)(uint8_t)pb.oct ^ pb.lock << 8 ^ (uint32_t)pb_kit << 9 ^ (uint32_t)(pb.metro | pb.countin << 1) << 13) * 16777619u;
+    return (h ^ (uint32_t)(uint8_t)pb.oct ^ pb.lock << 8 ^ (uint32_t)pb_kit << 9 ^ (uint32_t)(pb.metro | pb.countin << 1 | pb.art << 3) << 13) * 16777619u;
 }
 
 static int pb_store_put(uint32_t obj)
@@ -108,7 +108,7 @@ static int pb_store_put(uint32_t obj)
     pb_strec.oct = pb.oct;
     pb_strec.lock = pb.lock;
     pb_strec.kit = pb_kit;
-    pb_strec.gl = (uint8_t)(pb.metro | pb.countin << 1);
+    pb_strec.gl = (uint8_t)(pb.metro | pb.countin << 1 | (pb.art == 1u ? 0u : pb.art == 0u ? 1u : 2u) << 3);
     {
         uint32_t i;
         for (i = 0; i < 3u; i++)
@@ -156,6 +156,10 @@ static void pb_store_use(void)                   /* lo leído pasa a ser la canc
     pb_kit = (uint8_t)(pb_strec.kit % (PV_NKIT + 1u));
     pb.metro = pb_strec.gl & 1u;
     pb.countin = (uint8_t)((pb_strec.gl >> 1) % 3u);
+    {                                            /* el arte: 0 guardado = en vivo (lo de fábrica, y lo de antes) */
+        uint32_t a = (pb_strec.gl >> 3) & 3u;
+        pb.art = (uint8_t)(a == 0u ? 1u : a == 1u ? 0u : 2u);
+    }
     pb_as = pb_strec.arp;
     pb_arp_fix(&pb_as);
 }

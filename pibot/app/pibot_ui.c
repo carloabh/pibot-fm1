@@ -46,6 +46,7 @@ static const char *const PB_DRUM_SHORT[] = {"no", "pop", "rock", "altern.", "sho
                                             "neo soul", "rap", "trap", "electro", "p.punk"};
 static const char *const PB_ENERGY_NAME[3] = {"media", "suave", "fuerte"};
 static const uint8_t PB_ENERGY_ORDER[3] = {1, 0, 2};      /* la perilla va suave → media → fuerte */
+static const char *const PB_ART_MODES[3] = {"nunca", "en vivo", "siempre"};
 static const char *const PB_KITS[PV_NKIT] = {"acústica", "808", "lo-fi", "cuarto", "escobillas", "electro", "tambores"};
 
 static struct {
@@ -1185,6 +1186,8 @@ static uint32_t pb_glo_rows(uint32_t page, pb_grow *R)
         strcpy(R[n++].v, pb.lock ? "sí" : "no");
         R[n] = (pb_grow){"Octava melodía", "", 2, 1};
         pb_snum(pb.oct, R[n++].v);
+        R[n] = (pb_grow){"Arte al tocar", "", 3, 1};
+        strcpy(R[n++].v, PB_ART_MODES[pb.art % 3u]);
     }
     return n;
 }
@@ -2110,8 +2113,10 @@ static void pb_legend(uint32_t g, pb_slot *L)
         L[0].l = "";
         if (pu.gpage) {
             pb_snum(pb.oct, tr);
-            if (g == 1u)
+            if (g == 1u) {
                 L[1] = (pb_slot){"Octava", tr, 0};
+                L[2] = (pb_slot){"Arte", PB_ART_MODES[pb.art % 3u], 0};
+            }
             else {
                 L[0] = (pb_slot){"Metro", pb.metro ? "sí" : "no", 0};
                 L[1] = (pb_slot){"Esc. fija", pb.lock ? "sí" : "no", 0};
@@ -2348,8 +2353,524 @@ static void pb_toast_draw(void)
     pb_clip(12, 200, &AF_S, pu.toast, PB_INK, PB_LINE, 216);
 }
 
+/* ----------------------------------------------------------------- arte --- */
+/* arte al tocar (el prototipo: drawArt): mientras hay teclas apretadas, la pantalla es una lámina de caracteres en
+ * fósforo, como los primeros computadores y CAD. Cada tecla tiene su escena (blancas 1..12, negras 13..16); el acorde
+ * que suena ajusta sus proporciones. 40 x 30 celdas de 6 x 8 px, cada una un carácter de 5 x 7 y su brillo. GLO P2:
+ * nunca, en vivo (al tocar, salvo en SEQ o grabando), siempre. En el FM-1: unos 12 cuadros por segundo, y las escenas
+ * con menos puntos que en el navegador (toro, Mandelbrot), por la CPU: a medir en el aparato */
+#define PB_AC 40
+#define PB_AR 30
+#define PB_AW 6.0f
+#define PB_AH 8.0f
+static const char *const PB_ART_NAMES[16] = {"PERSPECTIVA", "HEXAEDRO", "TORO", "LISSAJOUS", "MANDELBROT", "AUTÓMATA",
+                                             "CURVAS DE NIVEL", "HIPOTROCOIDE", "ROSA POLAR", "CAMPO ESTELAR", "ICOSAEDRO",
+                                             "CRESTAS", "ESPIRAL ÁUREA", "MOIRÉ", "TESELADO", "ÓRBITAS"};
+static const uint16_t PB_ART_INK[4][2] = {{PB_RGB(0x7C, 0xFF, 0xB2), PB_RGB(0x0a, 0x12, 0x0d)},
+                                          {PB_RGB(0xFF, 0xB3, 0x47), PB_RGB(0x14, 0x0d, 0x05)},
+                                          {PB_RGB(0x7F, 0xE6, 0xFF), PB_RGB(0x06, 0x10, 0x1a)},
+                                          {PB_RGB(0xE8, 0xE6, 0xDF), PB_RGB(0x0d, 0x0d, 0x0f)}};
+/* los caracteres de las láminas, 5 x 7 (una fila por byte, el bit 4 a la izquierda) */
+static const char PB_GCH[] = " .:-=+*#%@|/\\_oxyO";
+static const uint8_t PB_GLY[sizeof PB_GCH - 1u][7] = {
+    {0, 0, 0, 0, 0, 0, 0},                       /* ' ' */
+    {0, 0, 0, 0, 0, 0x0C, 0x0C},                 /* . */
+    {0, 0x0C, 0x0C, 0, 0x0C, 0x0C, 0},           /* : */
+    {0, 0, 0, 0x1F, 0, 0, 0},                    /* - */
+    {0, 0, 0x1F, 0, 0x1F, 0, 0},                 /* = */
+    {0, 0x04, 0x04, 0x1F, 0x04, 0x04, 0},        /* + */
+    {0, 0x15, 0x0E, 0x1F, 0x0E, 0x15, 0},        /* * */
+    {0x0A, 0x0A, 0x1F, 0x0A, 0x1F, 0x0A, 0x0A},  /* # */
+    {0x18, 0x19, 0x02, 0x04, 0x08, 0x13, 0x03},  /* % */
+    {0x0E, 0x11, 0x17, 0x15, 0x17, 0x10, 0x0E},  /* @ */
+    {0x04, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04},  /* | */
+    {0x01, 0x01, 0x02, 0x04, 0x08, 0x10, 0x10},  /* / */
+    {0x10, 0x10, 0x08, 0x04, 0x02, 0x01, 0x01},  /* \ */
+    {0, 0, 0, 0, 0, 0, 0x1F},                    /* _ */
+    {0, 0, 0x0E, 0x11, 0x11, 0x11, 0x0E},        /* o */
+    {0, 0, 0x11, 0x0A, 0x04, 0x0A, 0x11},        /* x */
+    {0, 0, 0x11, 0x11, 0x0F, 0x01, 0x0E},        /* y */
+    {0x0E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E},  /* O */
+};
+static const char PB_RAMP[] = " .:-=+*#%@";
+static struct {
+    uint8_t n, scene, ink, live;                 /* n: teclas apretadas; live: se dibuja ahora */
+    uint32_t t0, seed;
+    uint64_t ca[PB_AR];                          /* el autómata: sus filas */
+    uint8_t nca;
+    float caT;
+    uint8_t ch[PB_AR][PB_AC], br[PB_AR][PB_AC];  /* la lámina: índice del carácter (0 vacío) y brillo 0..255 */
+} pb_art;
+
+static float pb_fsin(float x) { return (float)sine_i((uint32_t)(int64_t)(x * 683565275.6f)) / 32767.0f; }
+static float pb_fcos(float x) { return pb_fsin(x + 1.5707963f); }
+static int32_t pb_fround(float x) { return (int32_t)(x < 0.0f ? x - 0.5f : x + 0.5f); }
+static float pb_fabs(float x) { return x < 0.0f ? -x : x; }
+static float pb_fsqrt(float x)
+{
+    union { float f; uint32_t u; } v;
+    float y;
+    if (x <= 0.0f)
+        return 0.0f;
+    v.f = x;
+    v.u = 0x1FBD1DF5u + (v.u >> 1);
+    y = v.f;
+    y = 0.5f * (y + x / y);
+    return 0.5f * (y + x / y);
+}
+static float pb_fexp2(float x)                   /* 2^x */
+{
+    int32_t i = (int32_t)(x < 0.0f ? x - 1.0f : x);
+    float f = x - (float)i, p = 1.0f + f * (0.6931472f + f * (0.2402265f + f * 0.0555041f));
+    for (; i > 0; i--)
+        p *= 2.0f;
+    for (; i < 0; i++)
+        p *= 0.5f;
+    return p;
+}
+static float pb_fmod1(float x) { return x - (float)(int32_t)x; }   /* x >= 0 */
+
+static void pb_ap(float xf, float yf, char c, float b)   /* una celda: el carácter c si brilla más que lo que había */
+{
+    int32_t x = pb_fround(xf), y = pb_fround(yf), bi = (int32_t)(b * 200.0f);
+    uint32_t g;
+    if (x < 0 || y < 0 || x >= PB_AC || y >= PB_AR)
+        return;
+    for (g = 1; PB_GCH[g] && PB_GCH[g] != c; g++)
+        ;
+    if (!PB_GCH[g])
+        return;
+    bi = bi < 1 ? 1 : bi > 255 ? 255 : bi;
+    if (!pb_art.ch[y][x] || bi >= pb_art.br[y][x]) {
+        pb_art.ch[y][x] = (uint8_t)g;
+        pb_art.br[y][x] = (uint8_t)bi;
+    }
+}
+static void pb_aline(float x0, float y0, float x1, float y1, float b, char ov)
+{
+    float dx = x1 - x0, dy = y1 - y0, m = pb_fabs(dx) > pb_fabs(dy) ? pb_fabs(dx) : pb_fabs(dy), sl;
+    int32_t n = (int32_t)(m * 1.2f) + 1, k;
+    char c = ov;
+    if (!c) {
+        sl = pb_fabs(dx) < 0.01f ? 99.0f : -(dy / dx) * (PB_AW / PB_AH);
+        c = pb_fabs(sl) > 2.2f ? '|' : pb_fabs(sl) < 0.45f ? '-' : sl > 0.0f ? '/' : '\\';
+    }
+    for (k = 0; k <= n; k++)
+        pb_ap(x0 + dx * (float)k / (float)n, y0 + dy * (float)k / (float)n, c, b);
+}
+static char pb_lum(float v)
+{
+    int32_t i = (int32_t)(v * 9.0f + 0.5f);
+    return PB_RAMP[i < 0 ? 0 : i > 9 ? 9 : i];
+}
+static void pb_rot3(float *p, float ax, float ay, float az)
+{
+    float x = p[0], y = p[1], z = p[2], c, s, t;
+    c = pb_fcos(ax); s = pb_fsin(ax); t = y * c - z * s; z = y * s + z * c; y = t;
+    c = pb_fcos(ay); s = pb_fsin(ay); t = x * c + z * s; z = -x * s + z * c; x = t;
+    c = pb_fcos(az); s = pb_fsin(az); t = x * c - y * s; y = x * s + y * c; x = t;
+    p[0] = x; p[1] = y; p[2] = z;
+}
+/* las proporciones del acorde: los intervalos sobre la fundamental, como razones justas */
+static void pb_art_ratio(float *q, float *q2)
+{
+    static const uint8_t RT[13][2] = {{1, 1}, {16, 15}, {9, 8}, {6, 5}, {5, 4}, {4, 3}, {7, 5}, {3, 2}, {8, 5}, {5, 3},
+                                      {7, 4}, {15, 8}, {2, 1}};
+    uint32_t n = pb.last[0], i1 = n > 1u ? (uint32_t)(pb.last[2] - pb.last[1]) % 24u % 13u : 4u,
+             i2 = n > 2u ? (uint32_t)(pb.last[3] - pb.last[1]) % 24u % 13u : 7u;
+    if (!i1)
+        i1 = 4u;
+    if (!i2)
+        i2 = 7u;
+    q[0] = RT[i1][0];
+    q[1] = RT[i1][1];
+    q2[0] = RT[i2][0];
+    q2[1] = RT[i2][1];
+}
+static void pb_scene(uint32_t sc, float t)
+{
+    float q[2], q2[2];
+    int32_t r, c, k, i;
+    pb_art_ratio(q, q2);
+    switch (sc) {
+    case 0: {                                   /* rejilla en perspectiva hacia el horizonte, con sol rayado */
+        float hz = 11.0f, vx = PB_AC / 2.0f, sp = pb_fmod1(t * 1.2f);
+        for (r = 0; r < 11; r++)
+            for (c = 0; c < PB_AC; c++) {
+                float dx = ((float)c - vx) / 1.6f, dy = hz - (float)r;
+                if (dx * dx + dy * dy < 49.0f && dy > 0.0f && (r % 2 == 0 || r < 6))
+                    pb_ap((float)c, (float)r, r < 6 ? '#' : '=', 0.6f + 0.4f * (1.0f - (float)r / hz));
+            }
+        pb_aline(0, hz, PB_AC - 1, hz, 1.0f, '_');
+        for (k = -14; k <= 14; k++)
+            pb_aline(vx, hz, vx + (float)k * 4.2f, PB_AR - 1, 0.55f, 0);
+        for (k = 1; k < 14; k++) {
+            float zz = (float)k - sp, y;
+            if (zz <= 0.2f)
+                continue;
+            y = hz + 18.0f / zz;
+            if (y < PB_AR)
+                pb_aline(0, y, PB_AC - 1, y, 1.6f / zz + 0.3f > 1.0f ? 1.0f : 1.6f / zz + 0.3f, '-');
+        }
+        break;
+    }
+    case 1:
+    case 10: {                                  /* sólidos de alambre que giran (hexaedro, icosaedro) */
+        static const float PH = 1.618034f / 1.4f, U = 1.0f / 1.4f;
+        static const float ICO[12][3] = {{-U, PH, 0}, {U, PH, 0}, {-U, -PH, 0}, {U, -PH, 0}, {0, -U, PH}, {0, U, PH},
+                                         {0, -U, -PH}, {0, U, -PH}, {PH, 0, -U}, {PH, 0, U}, {-PH, 0, -U}, {-PH, 0, U}};
+        float V[12][3], P[12][3];
+        int32_t nv = sc == 1 ? 8 : 12, a, b;
+        for (i = 0; i < nv; i++) {
+            if (sc == 1) {
+                V[i][0] = (i & 1) ? 1.0f : -1.0f;
+                V[i][1] = (i & 2) ? 1.0f : -1.0f;
+                V[i][2] = (i & 4) ? 1.0f : -1.0f;
+            } else {
+                V[i][0] = ICO[i][0];
+                V[i][1] = ICO[i][1];
+                V[i][2] = ICO[i][2];
+            }
+            P[i][0] = V[i][0];
+            P[i][1] = V[i][1];
+            P[i][2] = V[i][2];
+            pb_rot3(P[i], t * 0.7f * q[0] / q[1], t * 0.9f, t * 0.3f);
+        }
+        for (a = 0; a < nv; a++)
+            for (b = a + 1; b < nv; b++) {
+                int e;
+                if (sc == 1) {
+                    int d = a ^ b;
+                    e = d == 1 || d == 2 || d == 4;
+                } else {
+                    float dx = V[a][0] - V[b][0], dy = V[a][1] - V[b][1], dz = V[a][2] - V[b][2], d2 = dx * dx + dy * dy + dz * dz;
+                    e = pb_fabs(d2 - 4.0f * U * U) < 0.1f;
+                }
+                if (e) {
+                    float ka = 4.0f / (4.0f + P[a][2]), kb = 4.0f / (4.0f + P[b][2]);
+                    pb_aline(PB_AC / 2.0f + P[a][0] * 10.0f * ka, PB_AR / 2.0f - P[a][1] * 10.0f * ka * PB_AW / PB_AH,
+                             PB_AC / 2.0f + P[b][0] * 10.0f * kb, PB_AR / 2.0f - P[b][1] * 10.0f * kb * PB_AW / PB_AH,
+                             0.45f + 0.55f * (1.0f - (P[a][2] + P[b][2] + 2.4f) / 4.8f), 0);
+                }
+            }
+        for (i = 0; i < nv; i++) {
+            float kk = 4.0f / (4.0f + P[i][2]);
+            pb_ap(PB_AC / 2.0f + P[i][0] * 10.0f * kk, PB_AR / 2.0f - P[i][1] * 10.0f * kk * PB_AW / PB_AH,
+                  P[i][2] < 0.0f ? 'o' : '+', 1.0f);
+        }
+        pb_aline(1, PB_AR - 2, 6, PB_AR - 2, 0.6f, '-');   /* plano de referencia y ejes, como en un CAD */
+        pb_aline(1, PB_AR - 2, 1, PB_AR - 6, 0.6f, '|');
+        pb_ap(7, PB_AR - 2, 'x', 0.8f);
+        pb_ap(1, PB_AR - 7, 'y', 0.8f);
+        break;
+    }
+    case 2: {                                   /* toro (a la donut.c): luminancia por la normal */
+        static float zb[PB_AR][PB_AC];
+        float A = t * 0.8f, B = t * 0.45f, R2 = 2.0f * q[0] / q[1], K1 = PB_AC * 6.0f * 0.32f / (1.0f + R2);
+        float cA = pb_fcos(A), sA = pb_fsin(A), cB = pb_fcos(B), sB = pb_fsin(B), th, ph;
+        memset(zb, 0, sizeof zb);
+        for (th = 0.0f; th < 6.28f; th += 0.15f) {
+            float ct = pb_fcos(th), st = pb_fsin(th), cx = R2 + ct, cy = st;
+            for (ph = 0.0f; ph < 6.28f; ph += 0.05f) {
+                float cp = pb_fcos(ph), sp = pb_fsin(ph);
+                float x = cx * (cB * cp + sA * sB * sp) - cy * cA * sB, y = cx * (sB * cp - sA * cB * sp) + cy * cA * cB;
+                float z = 6.0f + cA * cx * sp + cy * sA, oz = 1.0f / z;
+                float L = cp * ct * sB - cA * ct * sp - sA * st + cB * (cA * st - ct * sA * sp);
+                int32_t xp = pb_fround(PB_AC / 2.0f + K1 * oz * x), yp = pb_fround(PB_AR / 2.0f - K1 * oz * y * PB_AW / PB_AH);
+                if (xp >= 0 && xp < PB_AC && yp >= 0 && yp < PB_AR && L > 0.0f && oz > zb[yp][xp]) {
+                    zb[yp][xp] = oz;
+                    pb_art.ch[yp][xp] = 0;
+                    pb_ap((float)xp, (float)yp, pb_lum(L / 1.4f), 0.4f + 0.6f * L / 1.4f);
+                }
+            }
+        }
+        break;
+    }
+    case 3: {                                   /* Lissajous con las razones del acorde, sobre la retícula */
+        float dl = t * 0.6f;
+        for (c = 0; c < PB_AC; c += 5)
+            for (r = 0; r < PB_AR; r += 2)
+                pb_ap((float)c, (float)r, ':', 0.15f);
+        for (r = 0; r < PB_AR; r += 5)
+            for (c = 0; c < PB_AC; c += 2)
+                pb_ap((float)c, (float)r, '.', 0.15f);
+        for (k = 0; k < 900; k++) {
+            float s = (float)k / 900.0f * 6.2831853f;
+            pb_ap(PB_AC / 2.0f + pb_fsin(q2[0] * s + dl) * 18.0f, PB_AR / 2.0f + pb_fsin(q2[1] * s) * 13.0f, '*',
+                  0.5f + 0.5f * pb_fabs(pb_fcos(q2[0] * s + dl)));
+        }
+        break;
+    }
+    case 4: {                                   /* Mandelbrot: acercamiento lento a un borde */
+        float tz = pb_fmod1(t * 0.9f / 14.0f) * 14.0f, zm = 2.6f * pb_fexp2(tz * -0.2863041f);   /* 0.82^tz */
+        for (r = 0; r < PB_AR; r++)
+            for (c = 0; c < PB_AC; c++) {
+                float x0 = -0.7436f + ((float)c - PB_AC / 2.0f) / PB_AC * zm * 1.4f;
+                float y0 = 0.1318f + ((float)r - PB_AR / 2.0f) / PB_AR * zm * 1.4f * PB_AH / PB_AW * 0.75f;
+                float x = 0.0f, y = 0.0f;
+                int32_t it = 0;
+                while (x * x + y * y < 4.0f && it < 40) {
+                    float xt = x * x - y * y + x0;
+                    y = 2.0f * x * y + y0;
+                    x = xt;
+                    it++;
+                }
+                if (it < 40)
+                    pb_ap((float)c, (float)r, pb_lum((float)(it % 18) / 18.0f), 0.35f + 0.65f * (float)(it % 18) / 18.0f);
+                else
+                    pb_ap((float)c, (float)r, '@', 1.0f);
+            }
+        break;
+    }
+    case 5: {                                   /* autómata celular elemental que baja como papel de impresora */
+        static const uint8_t RULE[6] = {30, 90, 110, 150, 105, 45};
+        uint32_t rule = RULE[pb_art.seed % 6u];
+        if (!pb_art.nca) {
+            pb_art.ca[0] = 1ull << (PB_AC / 2);
+            pb_art.nca = 1;
+            pb_art.caT = t;
+        }
+        while (t - pb_art.caT > 0.09f) {
+            uint64_t p = pb_art.ca[pb_art.nca - 1u], nx = 0;
+            pb_art.caT += 0.09f;
+            for (c = 0; c < PB_AC; c++) {
+                uint32_t l = (uint32_t)(p >> ((c + PB_AC - 1) % PB_AC)) & 1u, m = (uint32_t)(p >> c) & 1u,
+                         rr = (uint32_t)(p >> ((c + 1) % PB_AC)) & 1u;
+                if ((rule >> (l << 2 | m << 1 | rr)) & 1u)
+                    nx |= 1ull << c;
+            }
+            if (pb_art.nca >= PB_AR - 2) {
+                memmove(pb_art.ca, pb_art.ca + 1, (PB_AR - 3) * sizeof pb_art.ca[0]);
+                pb_art.nca--;
+            }
+            pb_art.ca[pb_art.nca++] = nx;
+        }
+        for (r = 0; r < pb_art.nca; r++)
+            for (c = 0; c < PB_AC; c++)
+                if ((pb_art.ca[r] >> c) & 1u)
+                    pb_ap((float)c, (float)r, '#', 0.5f + 0.5f * (float)r / PB_AR);
+        pb_aline(0, PB_AR - 1, PB_AC - 1, PB_AR - 1, 0.5f, '=');
+        break;
+    }
+    case 6: {                                   /* curvas de nivel: se marca donde cambia la franja de altura */
+        static int8_t bd[PB_AR + 1][PB_AC + 1];
+        for (r = 0; r <= PB_AR; r++)
+            for (c = 0; c <= PB_AC; c++) {
+                float x = (float)c, y = (float)r * 1.33f;
+                float f = pb_fsin(x * 0.1f * q[0] / q[1] + t * 0.5f) + pb_fcos(y * 0.14f + t * 0.3f) +
+                          0.6f * pb_fsin((x + y) * 0.06f - t * 0.4f);
+                bd[r][c] = (int8_t)(f * 1.4f < 0.0f ? (int32_t)(f * 1.4f) - 1 : (int32_t)(f * 1.4f));
+            }
+        for (r = 0; r < PB_AR; r++)
+            for (c = 0; c < PB_AC; c++) {
+                int32_t b0 = bd[r][c], br = bd[r][c + 1], bo = bd[r + 1][c];
+                if (b0 != br && b0 != bo)
+                    pb_ap((float)c, (float)r, '+', 0.9f);
+                else if (b0 != bo)
+                    pb_ap((float)c, (float)r, '-', 0.75f);
+                else if (b0 != br)
+                    pb_ap((float)c, (float)r, '|', 0.75f);
+                else if ((c + r * 3) % 9 == 0)
+                    pb_ap((float)c, (float)r, '.', 0.15f + 0.1f * (float)(b0 + 4) / 8.0f);
+            }
+        break;
+    }
+    case 7: {                                   /* hipotrocoide de plóter que se va dibujando */
+        float R = 10.0f, r2 = 10.0f * q2[1] / q2[0], d = 7.0f, nn = 0.12f + pb_fmod1(t / 14.0f) * 14.0f / 6.0f, px = 0, py = 0;
+        int32_t kn = (int32_t)(700.0f * (nn > 1.0f ? 1.0f : nn));
+        for (k = 0; k < kn; k++) {
+            float s = (float)k / 700.0f * 6.2831853f * q2[0];
+            float x = (R - r2) * pb_fcos(s) + d * pb_fcos((R - r2) / r2 * s), y = (R - r2) * pb_fsin(s) - d * pb_fsin((R - r2) / r2 * s);
+            float cx = PB_AC / 2.0f + x * 1.5f, cy = PB_AR / 2.0f + y * 1.5f * PB_AW / PB_AH;
+            if (k)
+                pb_aline(px, py, cx, cy, 0.4f + 0.6f * (float)k / 700.0f, 0);
+            px = cx;
+            py = cy;
+        }
+        if (kn)
+            pb_ap(px, py, '@', 1.0f);
+        break;
+    }
+    case 8: {                                   /* rosa polar r = cos(k θ), k de la razón del acorde */
+        float kk = q[0] / q[1] * 2.0f, sp = t * 0.4f;
+        for (i = 0; i < 1000; i++) {
+            float th = (float)i / 1000.0f * 6.2831853f * q[1], rr = pb_fcos(kk * th + sp) * 14.0f;
+            pb_ap(PB_AC / 2.0f + rr * pb_fcos(th), PB_AR / 2.0f + rr * pb_fsin(th) * PB_AW / PB_AH, '*', 0.45f + 0.55f * pb_fabs(rr) / 14.0f);
+        }
+        pb_ap(PB_AC / 2.0f, PB_AR / 2.0f, '+', 1.0f);
+        break;
+    }
+    case 9:                                     /* campo estelar */
+        for (i = 0; i < 70; i++) {
+            float sx = pb_fsin((float)i * 12.9898f) * 2.0f, sy = pb_fcos((float)i * 78.233f) * 2.0f;
+            float s0 = pb_fmod1((float)i * 0.37f / 4.0f) * 4.0f, z = 4.0f - pb_fmod1((s0 + t * 1.3f) / 4.0f) * 4.0f;
+            if (z < 0.05f)
+                continue;
+            pb_ap(PB_AC / 2.0f + sx / z * 9.0f, PB_AR / 2.0f + sy / z * 9.0f * PB_AW / PB_AH, z < 1.0f ? '*' : z < 2.0f ? '+' : '.',
+                  1.2f - z / 4.0f);
+        }
+        break;
+    case 11: {                                  /* crestas: líneas de ruido apiladas; cada una tapa lo de abajo */
+        int32_t row, Y[PB_AC + 1];
+        for (row = 0; row < 9; row++) {
+            float base = 8.0f + (float)row * 2.6f;
+            for (c = 0; c <= PB_AC; c++) {
+                float x = ((float)c - PB_AC / 2.0f) / PB_AC, u = x * x * 9.0f, env = 1.0f - u / 8.0f, n;
+                env = env < 0.0f ? 0.0f : env * env;
+                env = env * env;
+                env = env * env;                 /* (1 - u/8)^8 ~ e^-u */
+                n = (pb_fsin((float)c * 0.33f + (float)row * 3.1f + t * 1.6f) + pb_fsin((float)c * 0.71f + (float)row * 1.7f - t * 1.1f) * 0.6f + 1.6f) / 3.2f;
+                Y[c] = pb_fround(base - env * n * 6.0f * (q[0] / q[1]));
+            }
+            for (c = 0; c < PB_AC; c++)
+                for (r = Y[c] + 1; r < PB_AR; r++)
+                    if (r >= 0)
+                        pb_art.ch[r][c] = 0;
+            for (c = 0; c < PB_AC; c++)
+                pb_aline((float)c, (float)Y[c], (float)(c + 1), (float)Y[c + 1], 0.45f + 0.55f * (float)row / 11.0f,
+                         Y[c + 1] == Y[c] ? '_' : 0);
+        }
+        break;
+    }
+    case 12: {                                  /* espiral áurea */
+        float sp = t * 0.25f;
+        for (i = 0; i < 700; i++) {
+            float th = (float)i / 700.0f * 3.1415927f * 7.0f + sp, rr = 0.25f * pb_fexp2(th / 1.5707963f * 0.6942419f);   /* φ^(θ/(π/2)) */
+            if (rr > 22.0f)
+                break;
+            pb_ap(PB_AC / 2.0f + rr * pb_fcos(th), PB_AR / 2.0f + rr * pb_fsin(th) * PB_AW / PB_AH, '*', 0.4f + 0.6f * (float)i / 700.0f);
+        }
+        pb_aline(0, PB_AR / 2.0f, PB_AC - 1, PB_AR / 2.0f, 0.2f, '-');
+        pb_aline(PB_AC / 2.0f, 0, PB_AC / 2.0f, PB_AR - 1, 0.2f, '|');
+        break;
+    }
+    case 13: {                                  /* moiré: dos familias de anillos que interfieren */
+        float ox = pb_fsin(t * 0.5f) * 6.0f;
+        for (r = 0; r < PB_AR; r++)
+            for (c = 0; c < PB_AC; c++) {
+                float y = (float)r * PB_AH / PB_AW - PB_AR * 0.66f, xa = (float)c - PB_AC / 2.0f - ox, xb = (float)c - PB_AC / 2.0f + ox;
+                float a = pb_fsqrt(xa * xa + y * y), b = pb_fsqrt(xb * xb + y * y);
+                float v = (pb_fsin(a * q[0] * 0.5f) + pb_fsin(b * q[1] * 0.5f)) * 0.25f + 0.5f;
+                if (v > 0.55f)
+                    pb_ap((float)c, (float)r, pb_lum(v), v);
+            }
+        break;
+    }
+    case 14: {                                  /* teselado hexagonal que rota sobre sí mismo */
+        float a = t * 0.3f, ca = pb_fcos(a), sa = pb_fsin(a);
+        for (r = 0; r < PB_AR; r++)
+            for (c = 0; c < PB_AC; c++) {
+                float x = (float)c - PB_AC / 2.0f, y = ((float)r - PB_AR / 2.0f) * PB_AH / PB_AW, u = x * ca - y * sa, v = x * sa + y * ca;
+                float h = pb_fabs(pb_fsin(u * 0.45f)) + pb_fabs(pb_fsin((u * 0.5f + v * 0.866f) * 0.45f)) +
+                          pb_fabs(pb_fsin((u * 0.5f - v * 0.866f) * 0.45f));
+                if (h < 0.85f)
+                    pb_ap((float)c, (float)r, '#', 1.0f - h * 0.6f);
+                else if (h < 1.25f)
+                    pb_ap((float)c, (float)r, '+', 0.45f);
+                else if (h < 1.5f)
+                    pb_ap((float)c, (float)r, '.', 0.25f);
+            }
+        break;
+    }
+    default: {                                  /* órbitas: un pequeño sistema con trazas */
+        float rad[4] = {4, 7, 11, 15}, w[4];
+        w[0] = 1.3f;
+        w[1] = 0.8f * q[1] / q[0];
+        w[2] = 0.5f;
+        w[3] = 0.33f * q2[1] / q2[0];
+        pb_ap(PB_AC / 2.0f, PB_AR / 2.0f, '@', 1.0f);
+        for (i = 0; i < 4; i++) {
+            for (k = 0; k < 120; k++) {
+                float th = (float)k / 120.0f * 6.2831853f;
+                pb_ap(PB_AC / 2.0f + rad[i] * pb_fcos(th), PB_AR / 2.0f + rad[i] * pb_fsin(th) * PB_AW / PB_AH * 0.8f, '.', 0.4f);
+            }
+            for (k = 0; k < 14; k++) {
+                float th = (t - (float)k * 0.05f) * w[i] * 1.6f + (float)i;
+                pb_ap(PB_AC / 2.0f + rad[i] * pb_fcos(th), PB_AR / 2.0f + rad[i] * pb_fsin(th) * PB_AW / PB_AH * 0.8f,
+                      k ? '*' : 'O', 1.0f - (float)k / 16.0f);
+            }
+        }
+        break;
+    }
+    }
+}
+
+/* las teclas (pibot_app.c pb_keys): artPress y artRelease del prototipo */
+static void pb_art_press(uint32_t black, uint32_t i)
+{
+    uint32_t sc = black ? 12u + i % 4u : i % 12u;
+    pb_art.n++;
+    if (!pb_art.live || (pb_art.scene != sc && !(black && pb_art.scene < 12u && pb_art.n > 1u))) {
+        pb_art.scene = (uint8_t)sc;
+        pb_art.t0 = fm1_ms;
+        pb_art.ink = (uint8_t)((black ? 3u : i / 4u) % 4u);
+        pb_art.seed = i * 7919u + 13u;
+        pb_art.nca = 0;
+    }
+    pb_art.live = 1;
+}
+static void pb_art_release(void)
+{
+    if (pb_art.n)
+        pb_art.n--;
+    if (!pb_art.n)
+        pb_art.live = 0;
+}
+static int pb_art_on(void)                       /* artOn: siempre, o en vivo (no en SEQ ni grabando) */
+{
+    return pb_art.live && pb_art.n && (pb.art == 2u || (pb.art == 1u && pu.scr != PB_SEQ && !pb.rec));
+}
+static void pb_art_frame(void)                   /* la lámina de este cuadro (una vez, antes de las franjas) */
+{
+    memset(pb_art.ch, 0, sizeof pb_art.ch);
+    pb_scene(pb_art.scene, (float)(fm1_ms - pb_art.t0) / 1000.0f);
+}
+static void pb_draw_art(void)
+{
+    uint16_t ink = PB_ART_INK[pb_art.ink][0], bg = PB_ART_INK[pb_art.ink][1];
+    uint32_t r, c, gy, gx;
+    char lab[40];
+    cv_rect(0, 0, 240, 240, bg);
+    for (r = 0; r < PB_AR; r++) {
+        if ((int32_t)(r * 8u + 8u) + cv_oy <= 0 || (int32_t)(r * 8u) + cv_oy >= PB_BAND)
+            continue;                            /* (fuera de esta franja) */
+        for (c = 0; c < PB_AC; c++) {
+            uint32_t g = pb_art.ch[r][c], b = pb_art.br[r][c];
+            uint16_t col;
+            if (!g)
+                continue;
+            b = b * 100u / 200u;
+            col = ux_mix(bg, ink, (int32_t)(b < 12u ? 12u : b > 100u ? 100u : b));
+            for (gy = 0; gy < 7u; gy++) {
+                uint32_t row = PB_GLY[g][gy];
+                for (gx = 0; gx < 5u; gx++)
+                    if (row & (0x10u >> gx))
+                        cv_rect((int32_t)(c * 6u + gx), (int32_t)(r * 8u + gy), 1, 1, col);
+            }
+        }
+    }
+    strcpy(lab, "FIG. ");
+    lab[5] = (char)('0' + (pb_art.scene + 1u) / 10u);
+    lab[6] = (char)('0' + (pb_art.scene + 1u) % 10u);
+    lab[7] = 0;
+    strcat(lab, " · ");
+    strcat(lab, PB_ART_NAMES[pb_art.scene]);
+    pb_text(236, 236, &AF_S, lab, ux_mix(bg, ink, 70), bg, 'r');
+    if (pb.lastname[0]) {                        /* el acorde (o la nota) que suena */
+        int32_t w = pb_w(&AF_M, pb.lastname) + 8;
+        cv_rect(2, 222, w, 17, bg);
+        pb_text(5, 236, &AF_M, pb.lastname, ink, bg, 'l');
+    }
+    cv_rect(219, 0, 21, 21, PB_BG);              /* la carita sigue arriba, sobre el arte */
+    pb_face(224, 5);
+}
+
 static void pb_page(void)
 {
+    if (pb_art_on()) {
+        pb_draw_art();
+        return;
+    }
     if (pu.scr == PB_SEQ)
         pb_draw_seq();
     else if (pu.scr == PB_GLO)
@@ -2433,7 +2954,13 @@ static uint32_t pb_signature(void)
         PB_MIX(pb_kit | (uint32_t)trk[pb_ed_trk()].eng_req << 4);
     }
     PB_MIX(pu.epage | pb_snd[0].fam << 1 | pb_snd[0].var << 5 | pb_snd[1].fam << 8 | pb_snd[1].var << 12);
-    PB_MIX(pb.mix | pb_frz.on << 2);
+    PB_MIX(pb.mix | pb_frz.on << 2 | pb.art << 3);
+    if (pb_art_on()) {                                    /* el arte se mueve: unos 12 cuadros por segundo */
+        PB_MIX(fm1_ms / 80u);
+        PB_MIX(pb_art.scene);
+        for (i = 0; pb.lastname[i]; i++)
+            PB_MIX(pb.lastname[i]);
+    }
     PB_MIX(pb.mel | pb.lock << 1 | (uint32_t)(uint8_t)pb.oct << 2 | (uint32_t)pb_shift_view() << 10);
     PB_MIX(pu.spage | pu.scur << 2 | pu.tsel << 8 | (uint32_t)pb_has_saved << 16);
     for (i = 0; pb_saved_nm[i]; i++)
@@ -2460,6 +2987,8 @@ static void pibot_draw(void)
         return;
     pu.sig = sig;
     pu.drawn = 1;
+    if (pb_art_on())
+        pb_art_frame();
     for (b = 0; b < 240u; b += PB_BAND) {
         cv_begin(240, PB_BAND, PB_BG);
         cv_oy = -(int32_t)b;
@@ -2689,7 +3218,8 @@ static void pb_glo_turn(uint32_t k, int32_t d, uint32_t g)
         else if (g == 1u && k == 2u) {
             int32_t o = pb.oct + d;
             pb.oct = (int8_t)(o < -2 ? -2 : o > 2 ? 2 : o);
-        }
+        } else if (g == 1u && k == 3u)            /* arte al tocar: nunca, en vivo, siempre */
+            pb.art = (uint8_t)((pb.art + 3u + (d > 0 ? 1u : 2u)) % 3u);
         return;
     }
     if (g == 0u && k == 4u) {                     /* la cuenta de entrada: sin, 1 o 2 compases */

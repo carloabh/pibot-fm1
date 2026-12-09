@@ -446,3 +446,17 @@ Tres reglas: si algo existe, se ve; el mismo gesto hace lo mismo en todas partes
   unos 9 s). Al soltarla vuelve todo como estaba; si se guarda congelada, se guarda lo de antes. FX > reverb lo
   muestra ("congelada · SEL + FX la suelta"). El pánico la suelta.
 - El panel de SEL mantenido suma "SEQ silencio" y "FX congela".
+
+## Port 15: arte al tocar
+- Como el prototipo (drawArt): mientras hay teclas apretadas, la pantalla es una lámina de caracteres en fósforo
+  (40 x 30). Cada blanca tiene su escena (perspectiva, hexaedro, toro, Lissajous, Mandelbrot, autómata, curvas de
+  nivel, hipotrocoide, rosa polar, campo estelar, icosaedro, crestas) y las negras las suyas (espiral áurea, moiré,
+  teselado, órbitas); el acorde que suena cambia sus proporciones. Abajo, el acorde (o la nota) y "FIG. nn · nombre";
+  la carita sigue arriba.
+- GLO P2, grupo 2, K3: arte al tocar nunca, en vivo (de fábrica: al tocar, salvo en SEQ o grabando), siempre. Se
+  guarda con la canción.
+- (técnico) Los caracteres son propios, de 5 x 7 (Skiff no tiene una letra tan chica); la lámina se calcula una vez
+  por cuadro, a unos 12 cuadros por segundo; seno con la tabla de Skiff (dsp.c sine_i), raíz y potencias propias.
+  Sin las líneas de barrido ni la viñeta del navegador (el lienzo no tiene transparencias).
+- (aparato) Las escenas pesadas van con menos puntos que en el navegador (toro, Mandelbrot de 40 pasos). Falta medir
+  en el FM-1 que dibujar no le quite tiempo al audio; si pesa, se baja el ritmo de cuadros.

@@ -63,6 +63,8 @@ static struct {
     /* el metrónomo y la cuenta de entrada (GLO): los hace πbot con el clic de Skiff (click.c click_req), con los tiempos
      * de la métrica (en 6/8, los dos pulsos) */
     uint8_t metro, countin;                  /* countin: 0, 1 o 2 compases */
+    uint8_t art;                             /* arte al tocar (GLO P2): 0 nunca, 1 en vivo, 2 siempre */
+    char lastname[24];                       /* el acorde (o la nota) que suena: el arte lo muestra */
     uint8_t mix;                             /* SEL + SEQ: 0 todo, 1 sin acordes, 2 sin batería (de vivo: no se guarda) */
     uint8_t cin_run, cin_left, cin_i, cin_toast;
     uint32_t cin_acc, tickn;
@@ -428,6 +430,7 @@ static void pb_voice(pb_held_t *h, int fresh)
     uint32_t n, i, j;
     pv_palette_chord(h->white, pb.mods, pb.inv, &c);
     n = (uint32_t)pv_voice(pb_key(), &c, &pb.vs, ns);
+    pv_chord_name(pb_key(), &c, pb.lastname);
     if (fresh) {
         h->arp = (uint8_t)pb_live_arp_ok();
         h->ord = ++pb.ord;
@@ -576,6 +579,13 @@ static void pb_mel_keys(uint32_t cur, uint32_t ch)
             if (pb.melnote[k])
                 pb_off(PB_MEL_TRK, pb.melnote[k]);
             pb.melnote[k] = (uint8_t)n;
+            {                                /* la nota, con su octava (C4 = 60) */
+                static const char *const NN[12] = {"C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"};
+                int32_t o = n / 12 - 1;
+                strcpy(pb.lastname, NN[n % 12]);
+                pb.lastname[strlen(pb.lastname) + 1] = 0;
+                pb.lastname[strlen(pb.lastname)] = (char)('0' + (o < 0 ? 0 : o > 9 ? 9 : o));
+            }
             pb_on(PB_MEL_TRK, (uint32_t)n, PB_VEL_MEL);
             pb.ons++;
             pb.last[0] = 1;
@@ -607,6 +617,8 @@ static void pb_set_mel(uint32_t on)
     pb.mel = (uint8_t)on;
 }
 
+static void pb_art_press(uint32_t black, uint32_t i);   /* (pibot_ui.c: el arte al tocar) */
+static void pb_art_release(void);
 static void pb_keys(void)
 {
     uint32_t cur = fm1_in.notes & ((1u << 27) - 1u), ch = cur ^ pb.prev, k;
@@ -616,6 +628,13 @@ static void pb_keys(void)
         pb.prev = cur;
         return;
     }
+    for (k = 0; k < 27u; k++)                /* el arte: cada tecla su escena */
+        if ((ch >> k) & 1u) {
+            if ((cur >> k) & 1u)
+                pb_art_press(pb.kind[k] == 'b', (uint32_t)pb.idx[k]);
+            else
+                pb_art_release();
+        }
     if (pb.mel) {
         pb_mel_keys(cur, ch);
         pb.prev = cur;
@@ -998,5 +1017,6 @@ static void pibot_boot(void)
     song.g[G_BPM] = pb.song.bpm;
     pb_gen.drums = 1;
     pb_as = PB_ARP0;
+    pb.art = 1;
     pa.rnd = 0x1234567u;
 }

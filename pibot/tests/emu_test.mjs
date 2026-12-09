@@ -447,6 +447,17 @@ keyDown(WHITE[0]); render(100);
 const pkOn = render(400);
 keyUp(WHITE[0]); render(800);
 check("… y los acordes vuelven", pkOn > 0.01, `pico ${pkOn.toFixed(3)}`);
+// ---- arte al tocar: cada tecla su escena, mientras se mantiene
+check("arte: en vivo de fábrica, apagado sin teclas", (ex.web_pb_art() >> 8) === 1 && (ex.web_pb_art() & 1) === 0);
+for (const [w, nm] of [[0, "43-arte-perspectiva"], [1, "44-arte-hexaedro"], [2, "45-arte-toro"], [4, "46-arte-mandelbrot"], [7, "47-arte-hipotrocoide"]]) {
+  keyDown(WHITE[w]); render(700);
+  check(`arte: la blanca ${w + 1} muestra la escena ${w + 1}`, (ex.web_pb_art() & 1) === 1 && ((ex.web_pb_art() >> 1) & 127) === w, `${ex.web_pb_art()}`);
+  png(nm);
+  keyUp(WHITE[w]); render(100);
+}
+keyDown(BLACK[0]); render(700); png("48-arte-espiral"); keyUp(BLACK[0]); render(100);
+check("arte: al soltar, vuelve la pantalla", (ex.web_pb_art() & 1) === 0);
+
 // ---- SEL + FX: congela la reverb
 const rs0 = ex.web_pb_mix() >> 16;
 ex.web_buttons(SELMASK | 1 << 0); render(60); ex.web_buttons(SELMASK); render(60); ex.web_buttons(0); render(60);
