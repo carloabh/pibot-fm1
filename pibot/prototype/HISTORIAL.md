@@ -1,0 +1,242 @@
+# πbot
+
+Firmware de acordes para el M-VAVE FM-1. Esta es la etapa 1: el núcleo armónico en C y un prototipo web que lo usa tal cual.
+
+## Qué hay
+
+```
+core/pivot_core.h, .c   Núcleo portable (C99, sin malloc, sin libc): acordes por grado,
+                        funciones T/S/D, voicing con conducción de voces, pivotes entre
+                        tonalidades, 6 destinos vecinos, bloqueo de escala, reproductor
+                        por tiempos con secciones, vueltas y puentes, canciones de fábrica.
+tests/test_core.c       177 pruebas en el computador (gcc).
+web/wasm_api.c          Capa delgada que expone el núcleo a JavaScript.
+web/index.src.html      Interfaz que imita el FM-1: pantalla 240×240, 27 pads, perillas, botones.
+build.sh                Compila a WebAssembly (clang + wasm-ld) y genera dist/pivot.html.
+dist/pivot.html         Prototipo en un solo archivo.
+```
+
+## Compilar y probar
+
+```sh
+gcc -std=c99 -Wall -o test_core tests/test_core.c core/pivot_core.c && ./test_core
+./build.sh        # necesita clang con objetivo wasm32 y wasm-ld
+```
+
+Para usar Web MIDI con el FM-1 real, abre `dist/pivot.html` directamente en Chrome o Edge en el computador. Dentro de la vista de claude.ai el navegador bloquea Web MIDI.
+
+## Modelo de datos
+
+Dos niveles, como en Verso (bloques y secciones):
+
+- **Banco de progresiones** (hasta 12): nombre, rol (Intro, Verso, Pre, Coro, Puente, Solo, Outro), duración base (½ a 16 tiempos) y hasta 16 acordes. Cada acorde es grado + alteración + calidad + extensiones + inversión + multiplicador de la base (×0.5 a ×4, como Playback Timings de Scaler 2). La progresión no tiene tonalidad fija.
+- **Estructura** (hasta 24 partes): cada parte apunta a una progresión y define su tonalidad, vueltas y transición (directa o pivote, con pivote automático o elegido). El mismo coro puede aparecer varias veces y en otra tonalidad; una variante se crea duplicando la progresión.
+- El reproductor avanza por semicorcheas. Las partes con progresión vacía se saltan.
+- Una canción ocupa 1472 bytes. "Copiar código" son esos bytes en base64, base para un futuro SysEx.
+
+Plantillas de estructura (Verso-Coro, Pop, Con precoro, AABA, Subida final, Build / drop, Rondó, Loop): reemplazan la estructura y reusan progresiones del banco por rol; crean vacías las que falten.
+
+Flujos: estructura primero (agregar partes por rol crea o reusa la progresión de ese rol) o progresiones primero (grabar en el banco y después ordenarlas).
+
+## Lógica del pivote
+
+1. Se listan las tríadas diatónicas que existen en las dos tonalidades.
+2. Puntaje según la función que cumplen en la tonalidad de destino: predominante (S) > sustituto de tónica > tónica o dominante. En caso de empate gana el que no es la tónica de partida.
+3. Puente: pivote → V7 de la nueva tonalidad (se omite si el pivote ya es dominante) → sección siguiente.
+
+## Próximos pasos (port al FM-1)
+
+1. Seguridad: respaldo completo de 1 MiB y FM-1.fwsc V15 guardado; plan de rescate (MvaveFM1Unbricker / fm1_rescue.py).
+2. Fork de fm1-base o Dinghy (ya soportan el chip UC25HQ80 y la pantalla nueva).
+3. Reemplazar web/wasm_api.c por la capa de la plataforma: matriz de teclas, encoders, ST7789, USB-MIDI y almacenamiento A/B con CRC.
+4. Validar en fm1-emu con `--flash-chip uc25hq80` antes del FM-1 real.
+
+## Canciones de referencia (fábrica)
+
+| Canción | Tonalidad y tempo | Duración simulada / grabación | Qué está verificado |
+|---|---|---|---|
+| Right Place (Radiohead) | centro C, 124 BPM, ciclos de 10 tiempos | 4:12 / 4:11 | tempo, acordes C Db Eb F, 10/4; reparto dentro del ciclo y forma estimados |
+| Daylight (Max Richter) | Bb menor, 61 BPM | 5:54 / 6:11 | tonalidad, tempo y progresión (Hooktheory); un compás por acorde estimado |
+| Beauty (Thomas Newman) | C dórico → Eb, 85 BPM | 3:18 / 3:19 | ostinato dórico y movimiento Eb–F; acordes del cambio de un análisis escolar; tempo por detección automática; forma estimada |
+| Eple (Röyksopp) | F menor, 107 BPM | 3:44 / 3:51 | tonalidad, tempo y progresiones de Hooktheory; duración por acorde y forma estimadas |
+
+Las transiciones de estas canciones son directas para que la duración se compare con la grabación.
+
+## Créditos y licencias de terceros
+
+- **Muestras de piano**: Versilian Community Sample Library (VCSL), de Versilian Studios LLC (Sam Gossner y colaboradores), CC0 1.0. Se usan el Steinway B (`Grand Piano, Steinway B/Sus`, capa vl3) y el vertical Knight (`Upright Piano, Knight/Sustains`, capa vl2), 8 zonas cada uno. https://github.com/sgossner/VCSL
+- **Método de muestras** (8 bits mu-law a 22,05 kHz, pre-énfasis antes de cuantizar, zonas con ataque + loop): tomado de h1, de Jake Handy, licencia MIT. https://github.com/jakehandy/h1 (`core/smp.h`, `tools/samples/build.py`).
+
+`tools/piano_build.py` corta las zonas: quita el silencio inicial, mide la afinación real y el t60 de cada nota, aplana la envolvente desde 0,25 s, busca el loop donde el cruce menos cancela y escribe `web/piano_smp.js`. Cada piano ocupa ~125–135 KB; para el FM-1 se elegiría uno solo.
+
+## Modulación (v4.14)
+
+La modulación es una propiedad de la parte y suena en su **última vuelta**, reemplazando sus últimos acordes; no alarga la canción y cada acorde dura lo que el que reemplaza (las duraciones se ajustan en SEQ). Tipos (`pv_part.trans`):
+
+- **directa**: cambia de tonalidad sin acordes intermedios.
+- **pivote**: acorde común a las dos tonalidades (auto o elegido) + V7 de la nueva (se puede apagar con `PV_PF_NOV7`). Ocupa el lugar de los dos últimos acordes.
+- **dominante**: sólo el V7 de la nueva, en lugar del último acorde.
+
+`pv_modulation()` devuelve esos acordes; el reproductor los arma al empezar la última vuelta (`arm_mod`). El puente agregado sólo queda para el pivote en vivo (teclas de destino).
+
+### Modulación v4.21: ii–V, lugar y recetas
+
+- Tipo nuevo **ii–V** (`PV_TR_IIV`): ii7 y V7 de la tonalidad nueva.
+- **Lugar** (`pv_part.flags` bits 2-3, `PV_PL_*`): antes (última vuelta de la parte), repartida (el pivote antes, el resto en la primera vuelta de la siguiente) o después (todo al comienzo de la siguiente). `pv_mod_before()` dice cuántos van antes; el reproductor guarda el resto (`pend`) y lo aplica al entrar (`post`).
+- **Estilos de modulación** (`pv_part.flags` bits 4-6, `PV_MS_*`, `pv_mod_spec()`): reglas que eligen tipo, V7 y lugar según el salto entre tonalidades. Pop: ½ o 1 tono arriba de golpe, si no V7 · clásico: pivote + V7 · jazz: ii–V repartido · dream pop: pedal si hay nota común, si no pivote sin V7 · shoegaze: pedal si hay nota común, si no de golpe · cine: mediantes de golpe, si no el V7 abre la parte nueva · personal: los valores guardados. No cambian tonalidades.
+
+- Tipo **pedal** (`PV_TR_PEDAL`): no cambia acordes; `pv_common_tone()` elige una nota común (tónica vieja, su 5ª, su 3ª…) que queda en el bajo en los últimos `PV_PEDAL_SPAN` acordes de la parte y los primeros de la siguiente.
+
+## Generador procedural (v4.28) · `core/pivot_gen.c`
+
+SAVE P3: K1 recorre las progresiones por número (para volver a una anterior), K2 elige el estilo (pop, rock, alternativo, shoegaze, dream pop, pedal, mediantes, neoclásico, jazz, neo soul, rap). Cada estilo tiene además un mecanismo: Markov por pesos y saltos (pop, rock —corpus Rolling Stone 200—, alternativo —plagal ≫ auténtica—, neoclásico, jazz, neo soul, rap); forma paralela (shoegaze: a veces una misma forma de mano se desplaza); vaivén A–B / A–B–A–C (dream pop); pedal de tónica con cambios de color arriba (pedal); transformaciones P, L, R y mediantes cromáticas (mediantes, el sonido de cine). Curación: por cada número se prueban hasta 8 candidatos derivados por hash y se queda el primero que pasa (acordes distintos, presupuesto de raros, sin repeticiones contiguas, el último distinto del primero, I–V–vi–IV exacto penalizado en pop). K3 Largo: `pv_gen_fit` estira o encoge el loop a 2, 4, 6 u 8 compases conservando las proporciones (resto mayor, mínimo un tiempo por acorde); «estilo» deja el largo original. OCT+ genera otra y la toca en loop marcando el acorde que suena, PLAY detiene o reanuda el loop (salir de la página lo detiene), OCT− la manda a SEQ como sección nueva (rol Verso) con sus duraciones. `pv_generate_auto(style, seed)` elige con la semilla un patrón de ritmo armónico del estilo (cuántos acordes y cuánto dura cada uno, p. ej. rap 2 acordes × 2 compases, Nirvana mezcla medio compás y uno) y luego los acordes. Número visible (#0000–9999): mismo número y estilo = misma progresión, PRNG xorshift32, reproducible en WASM y firmware. Cada estilo es una tabla: vocabulario relativo a la tónica con pesos y marca de "raro", preferencias de salto de la fundamental (12 pesos por semitono), patrones de duración. `pv_generate` (rol, largo, rareza, acordes fijos) sigue en el núcleo para uso interno. Pensadas para loop (rol interno `R_LOOP`): arrancan en I más a menudo (≈40–60 %), el último acorde casi nunca es el primero ni la tónica, así la vuelta se mueve. OCT+ salta números que sonarían igual. Son aproximaciones del lenguaje de cada estilo, no imitaciones.
+
+## Batería (v4.31) · `core/pivot_drum.c`
+
+Propiedad de cada parte, como la modulación: `pv_part.drum` (bits 0-4 estilo, 0 = sin batería; bit 5 sin relleno) y `pv_part.dseed` (variación 0–99). La canción pasa de 1497 a 1545 bytes; `loadBytes` migra (partes de 7 → 9 bytes). Una parte nueva hereda la batería de la anterior.
+
+Cada estilo (pop, rock, alternativo/motorik, shoegaze, dream pop, balada, cine, jazz, neo soul, rap, trap, electro) es una grilla de 16 semicorcheas por voz (bombo, caja, hi-hat, abierto, ride, clap/aro, tom grave, tom agudo, platillo) con un dígito de probabilidad por casilla: 9 siempre, 0 nunca, 1–8 opcional y más suave cuanto más bajo (ghost notes). La variación decide de forma determinista (hash de estilo, variación, voz, paso y compás par/impar) qué opcionales suenan: frase de dos compases. Relleno: la segunda mitad del último compás de la última vuelta usa la grilla de relleno del estilo (alineada al final de la vuelta, sirve para vueltas de largo impar). Al entrar a una parte, platillo. El reproductor lleva `lpos`/`llen` (posición y largo de la vuelta) y `pv_player_drum()` da los golpes de cada semicorchea. Swing por estilo (jazz de corcheas; neo soul y rap de semicorcheas).
+
+Sonido: síntesis en el navegador por kit (acústica, 808, lo-fi, cuarto, escobillas, electro, tambores); el estilo sugiere uno y EDIT P3 puede fijar otro para todas las partes, con tono, caída y volumen. Por MIDI sale en el canal 10 con el mapa GM (36 bombo, 38 caja, 42/46 hi-hat, 51 ride, 39 clap, 45/50 toms, 49 platillo): en el FM-1 la batería puede ir a un módulo externo.
+
+## SEL como SHIFT (v4.33)
+
+SEL ya no tiene página. Un toque cambia el teclado (progresión ↔ melodía) al soltar, sólo si mientras estuvo apretado no se usó como SHIFT. Mantenido: SEL + perilla = ajuste fino (pasos de 1) · SEL + PLAY = pánico (detiene todo, silencia y manda All Notes Off por MIDI) · SEL + OCT−/OCT+ = octava de la melodía · SEL + SAVE = guardar · SEL + FX reservado para congelar la reverb. En el navegador, la tecla Shift hace de SEL mantenido. La octava de melodía también está en GLO P2 (grupo 2 con SELECT).
+
+## ENV y LFO (v4.34)
+
+ENV P1 amplitud funciona en todas las familias: piano, campana y pluck ya no fijan A/D/S; su decay natural va en un nodo aparte (`nd`) que empieza al terminar el ataque, y la envolvente se multiplica con él. Ataque hasta 6 s (lineal si pasa de 50 ms), release hasta 10 s; los valores de fábrica se reescalaron para sonar igual. ENV P2 filtro: pasa bajos por voz (`vf`), cerrado en `f·2^(7·(1−cant))`, abre a 18 kHz en el ataque, baja al sustain (log), el release sigue al de amplitud. Por familia, como la de amplitud (`SND[d].fenv`).
+
+LFO: la señal se calcula en JS y se programa en dos ConstantSource (bipolar y unipolar) cada 25 ms, 200 ms adelante. Así la fase se alinea a la canción (desde PLAY), se reinicia con cada acorde o va libre, y existe la forma aleatoria (sample & hold, determinista por ciclo). Volumen, eco y espacio usan la unipolar: bajan desde el nivel puesto en vez de invertir la fase. Instrumento: acordes, melodía, batería (bus con paneo nuevo) o todos. 15 velocidades, de 16 compases a 1/16T. El dibujo muestra los ciclos reales de la ventana y un punto en la posición actual.
+
+## Revisión general (v4.36)
+
+- **Instrumento activo**: uno solo. El modo del teclado y el sonido que editan PRESETS, ALGORITHM, EDIT, FX y ENV van juntos (progresión ↔ acordes, melodía ↔ melodía). Lo cambian SEL (toque) y EDIT P1/P2.
+- **FX compartidos** (`makeFX`, `fxGlobal`): un delay (digital, cinta con vaivén y saturación en la realimentación, ping-pong), una reverb (sala, hall, placa, shimmer: transpositor de octava por dos líneas de retardo en contrafase que realimenta la cola) y una modulación (chorus, flanger, ensamble) para toda la mezcla; cada instrumento (acordes, melodía, batería) tiene envíos `sD/sR/sM`. Master (`makeMaster`): filtro DJ, saturación, brillo, compresión y limitador. SEL + FX congela la reverb (cuatro peines con realimentación 0,975 y filtro sin pico; la entrada se cierra). El filtro de cada instrumento pasó a EDIT (SELECT 2).
+- **OCT+ ejecuta o confirma, OCT− vuelve o cancela**, en todas las pantallas. Mover partes (HOME) y acordes (SEQ): SEL + K1. Sin acciones de mantener.
+- **Deshacer**: SEL + REC. Antes de cada acción se compara la canción; si cambió se guarda el estado anterior (40 pasos; girar la misma perilla seguido cuenta como uno).
+- **El sonido se guarda con la canción**: el código es `bytes~patch`, con el patch en JSON (sonidos, filtros, ENV, FX, LFO, ARP, batería). Los códigos viejos, sin patch, siguen cargando.
+- **Pantallas**: sin valores repetidos (GLO muestra qué perilla mueve cada cosa; ARP P2 explica la perilla que giras), rótulos de perillas que se achican hasta caber, coma decimal, «escala fija» y «bloquear» en vez de dos «bloqueo», bajo PLAY se lee qué va a tocar (canción, sección o loop).
+
+## Generador: jazz y neoclásico (v4.37)
+
+- **Jazz** (`gen_jazz`): se arma hacia atrás desde la tónica del compás 1 (a veces iii7). Cada acorde prepara al siguiente, y el último prepara la vuelta: a un acorde de llegada lo prepara su V7 (70 %) o el sustituto tritonal (30 %, cuenta como raro); a una dominante, su ii7 (70 %) o otra dominante (cadena); a un ii7, su V7 o el vi7. Novenas a veces. Ritmo: 1 acorde por compás, o ii–V de medio compás cada uno al final.
+- **Neoclásico** (`gen_schema`): esquemas galantes de Gjerdingen con su bajo (por eso las inversiones): Romanesca (por grados y por saltos), Prinner (con V4/3 o vii°6), Fonte, Monte, Meyer, Quiescenza (sobre pedal), cadencia convergente, Fenaroli, Do-Re-Mi, Lamento y Ponte. Loops de 4: un esquema; de 8: uno de apertura y uno de secuencia o cierre. Si el loop terminaría igual que empieza, el último pasa a V (semicadencia). Novena o 6/9 a veces en I, IV y vi.
+
+## Arte (v4.38)
+
+Mientras se mantiene una tecla (del teclado en pantalla, del computador o del Axiom), la pantalla entera se vuelve una escena ASCII en un lienzo de 40 × 30 caracteres, con fósforo verde, ámbar, cian o blanco, líneas de barrido y viñeta de tubo. Al soltar vuelve todo. Cada tecla blanca tiene su escena y las negras otras cuatro: perspectiva con sol rayado, hexaedro e icosaedro de alambre que giran (con ejes de CAD), toro con luminancia (a la donut.c), Lissajous en retícula de osciloscopio, Mandelbrot que se acerca, autómata celular que baja como papel continuo, curvas de nivel, hipotrocoide de plóter que se va dibujando, rosa polar, campo estelar, crestas (líneas de ruido con línea oculta), espiral áurea, moiré, teselado hexagonal que rota y órbitas. Las razones del acorde que suena (5:4 de una tercera mayor, 3:2 de una quinta…) ajustan las proporciones: la figura de Lissajous de un acorde mayor es 3:2, la del toro y la rosa cambian con la calidad.
+
+## Modo acorde en vivo (v4.40)
+
+- Negras con la blanca apretada (`revoice`, v4.41): apretar suma el modificador, soltar vuelve al acorde base, apretar otra la suma; sin re-ataque: sólo entran y salen las notas que cambian. Solas no suenan. En SEQ el acorde recién agregado se reescribe al apretar una negra (no al soltarla) con `w_rec_replace`, que conserva la duración.
+- ARP en vivo: con la canción detenida y un modo que pulsa, la blanca se arpegia al tempo con el mismo motor de la canción (`arpRun`); el bajo sostenido también. Al soltar, para.
+- Si la ventana pierde el foco, se sueltan todas las teclas (nada queda pegado).
+- Las escenas de arte muestran el acorde que suena abajo a la izquierda; una negra no cambia la escena de la blanca que ya está sonando.
+
+## Nombre y logo (v4.42)
+
+El firmware ahora se llama **πbot**. El logo es una π que es un robot (la barra es la cabeza, con antena y ojos; las patas son las de la π), en ASCII, igual que las escenas:
+
+```
+      .
+   ___|___
+ [=(o)=(o)=]
+    |   |
+    |   |
+   _|   |_
+```
+
+Al encender, la pantalla lo imprime línea a línea en fósforo verde, parpadea, y dice «> listo». Cualquier botón, perilla o tecla lo salta.
+
+- Negra «pedal» (v4.43): además de dejar el bajo en la tónica, sostiene. Con ella apretada, soltar la blanca no apaga el acorde (`sustained`); una blanca nueva reemplaza al que quedó sonando; soltar el pedal lo apaga. Con ARP en vivo, el arpegio sigue mientras el pedal esté abajo.
+
+## Errores encontrados con pruebas al azar (v4.44)
+
+Se probó con un recorrido aleatorio de 1.500 acciones por semilla (botones, perillas, SEL como SHIFT, teclas, cambio de modo), revisando la canción, las pantallas y el audio. Arreglado:
+
+- **La mezcla podía quedar muda para siempre** (NaN en un filtro). Causa: `cancelAndHoldAtTime` al cortar una rampa exponencial a la mitad. Ahora el valor de las envolventes en el instante del corte se calcula (`ampAt`, `filtAt`) y si una nota ya se estaba soltando, sigue desde donde iba. Barridos del filtro de al menos 15 ms. Además, un guardián revisa la salida cada 400 ms y, si aparece un valor inválido o una realimentación desbocada, rehace el audio y avisa.
+- **Delay de cinta desbocado**: la saturación estaba dentro de la realimentación con ganancia mayor que 1. Ahora usa un recorte suave de pendiente 1 (también en el lazo del shimmer).
+- **LFO al corte con el filtro abierto**: pasaba de Nyquist y desestabilizaba el filtro. Ahora sube como mucho hasta 18 kHz; las formas en escalón tienen bordes de 2 ms.
+- **Acordes y modificadores pegados** si se cambiaba el modo del teclado con una tecla apretada, o si la misma tecla llegaba dos veces sin soltarse. Ahora cada tecla suelta lo que ella encendió.
+- **SELECT** fallaba la primera vez en SEQ.
+- **OCT− en SAVE** volvía a «GLO P2» con un nombre de pantalla que no existía y dejaba la pantalla en negro.
+- **Pánico** no apagaba las colas de los efectos, el congelado, el pedal ni el ARP en vivo.
+
+## Mejoras de uso (v4.45)
+
+- **Autoguardado**: cada 2,5 s, si algo cambió, la canción y su sonido quedan en el navegador (`pibot-sesion`); al abrir se recupera. SEL + SAVE sigue guardando en su propio lugar.
+- **Deshacer también el sonido**: cada paso guarda los bytes de la canción y el patch.
+- **Arte al tocar** (GLO P2, SELECT): nunca · en vivo (no en SEQ ni grabando) · siempre.
+- **Sostén**: la negra que era «pedal» ahora sólo sostiene; SEL + sostén además deja el bajo en la tónica.
+- **Aceleración**: girar rápido el tempo o la variación de batería avanza de a 2 y luego de a 5.
+- **Axiom según el modo**: en melodía toca notas; en acorde sus teclas son las de la pantalla, en la misma disposición desde Fa (blancas = grados, negras = colores).
+
+## Firma en pantalla (v4.46)
+
+Arriba a la derecha de todas las pantallas está la carita de πbot: una π de 11 × 12 píxeles con antena, ojos en la barra y las patas de la π. Parpadea cada unos segundos y, mientras suena la canción, mira de un lado a otro al compás.
+
+## Batería más simple (v4.47)
+
+- **Energía por parte** (bits 6-7 de `pv_part.drum`: 0 media, 1 suave, 2 fuerte; `pv_drum_hits_e`): suave baja en 3 la probabilidad de los golpes opcionales, suena al 78 % y no pone platillo al entrar; fuerte la sube en 3 y suena al 112 %. HOME P3: K2 estilo · K3 energía · K4 relleno · SELECT 2: variación. OCT+ copia la batería de la parte a todas.
+- **Suena donde compones**: la audición de SEQ toca la batería de la primera parte que usa esa sección; el loop del generador trae un ritmo del estilo (K4 lo apaga).
+- **EDIT P3**: el kit va como texto (K1 o PRESETS lo cambian); las barras son tono, caída y volumen.
+
+## Silencio rápido (v4.48)
+
+SEL + SEQ pasa por: todo → sin acordes (batería y melodía) → sin batería (acordes y melodía) → todo. Es de vivo, no se guarda. Silencia también lo que sale por MIDI (canal de acordes, canal 10). La melodía siempre suena. Mientras algo está silenciado, el encabezado de todas las pantallas lo muestra (−ACORDES, −BATERÍA).
+
+## Ritmos curados y métrica (v4.49)
+
+- **Batería escrita a mano** (`core/pivot_drum.c`): cada estilo tiene, por métrica, cuatro ritmos fijos (A, B, C, D) y un relleno. Ya no hay grilla de probabilidades ni 100 variaciones: lo que suena es lo escrito. Las tres energías van marcadas en la misma grilla (`X x g` siempre · `M m h` media y fuerte · `F f q` sólo fuerte · `A a` suave y media · `N n` sólo media · `S s` sólo suave), así que suave puede cambiar caja por aro y fuerte el hi-hat por ride. Sólo la fuerza lleva una humanización pequeña y fija. 12 estilos en 4/4, 9 en 3/4 y 9 en 6/8 (rap, trap y electro son de 4/4): 120 ritmos, 360 con sus energías.
+- **HOME P3**: K2 estilo (sólo los que existen en la métrica) · K3 variación A–D · K4 energía · SELECT 2: relleno. `dseed` guarda 0..3; las canciones viejas (0..99) quedan en una de las cuatro.
+- **Métrica de la canción** (`pv_song.meter`, último byte: 1546 bytes; los códigos de 1545 se cargan en 4/4). GLO P1 · SELECT · K3: 4/4, 3/4 o 6/8. Un compás dura 16 o 12 semicorcheas. Las duraciones se siguen escribiendo como en 4/4 (base 16 = un compás) y `pv_layout` las lleva al compás real ajustando cada comienzo al tiempo: medio compás es un pulso en 6/8 y dos tiempos + uno en 3/4; si dos acordes caerían juntos, se ajusta a la corchea o a la semicorchea. En 4/4 no cambia nada. Siguen la métrica: reproductor, vuelta de la batería, relleno (segunda mitad del último compás), metrónomo y cuenta de entrada (en 6/8 marcan los dos pulsos), LFO en compases, textos de duración, marcas de SEQ y el loop del generador. El tempo es siempre de negra. Una parte con un estilo que no existe en la métrica calla (la lista lo dice y GLO avisa cuántas).
+- **Prueba de ritmos** (abajo de la página): todos los ritmos por métrica y energía, cuatro compases en loop con relleno, la grilla de lo que suena, ✗ para marcar los que fallan con una nota, y "Copiar lista de fallas".
+
+## Menos cosas que saber de memoria (v4.50)
+
+Tres reglas: si algo existe, se ve; el mismo gesto hace lo mismo en todas partes; nada cambia sin que se note. Los avisos son cortos y grises.
+
+- **SEL mantenido** muestra sus combinaciones (PLAY pánico, REC deshace, SAVE guarda, SEQ silencio, FX congela, OCT octava, sostén tónica) y abajo qué hacen las perillas (mover o fino). Al tocarlo y soltarlo sigue cambiando el teclado.
+- **Páginas con nombre**: al tocar un botón, el encabezado muestra un momento sus páginas con la actual en blanco. **Grupos de SELECT con nombre**: al girar SELECT o al llegar a la pantalla, cada tramo del slider dice su grupo.
+- **REC escribe acordes**: en SEQ lo prende y apaga; desde otra pantalla abre la sección de la parte elegida ya escribiendo. Con REC, la blanca reemplaza el acorde elegido (conserva su duración) y avanza; sobre “+” agrega. Sin REC, las blancas sólo suenan, en todas partes. Mover acordes y partes es siempre SEL + K1.
+- **Generador**: OCT+ pone la progresión en la canción como parte nueva, detrás de la parte elegida, y lo dice.
+- **EDIT**: el teclado vuelve a como estaba al volver a HOME, SEQ, SAVE o GLO (ENV, FX, LFO y ARP siguen con el instrumento de EDIT). El rótulo dice MELODÍA. "Teclado: acordes / melodía" en vez de progresión.
+- **GLO** muestra todos los valores; los del grupo activo en blanco con su perilla.
+- **Negra sola**: un aviso ("7 listo · toca una blanca") en vez del arte.
+- **Arreglos**: la fila marcada ya no queda en otra parte tras cargar o deshacer; la rueda y el trackpad acumulan el desplazamiento (una muesca = un paso, trackpad un paso cada 50 px); textos de REC al día; ENV P2 sin texto encimado; mensajes de SEQ más cortos.
+
+## Delay estable (v4.51)
+
+- El filtro de tono del delay estaba dentro de la realimentación con el Q por defecto (1 dB): en Chrome eso da un pico de ×1,25 cerca del corte. Con muchas repeticiones cada vuelta salía más fuerte: digital desde ~89, ping-pong (dos filtros por vuelta) desde ~71; la cinta quedaba sonando sola, contenida por su saturación. Ahora esos filtros (y el tono de la reverb, que alimenta el shimmer) usan Q −6 dB: sin pico, ganancia máxima 1. Medido con un golpe de ruido y repeticiones en 95: las seis combinaciones de tipo y tono decaen.
+
+## Envíos y guardián (v4.52)
+
+- **Los envíos no se aplicaban al girarlos.** En FX (SELECT 2: acordes · melodía · batería) la perilla cambiaba el número pero no el sonido: sólo `fxGlobal()` se llamaba, y los envíos viven en cada canal (`fxApply`, `drumSends`). Quedaban como estaban hasta que algo más (p. ej. el filtro de EDIT) los recalculaba. Ahora se aplican en el acto.
+- **El guardián ya no detiene la música.** Si rehace el audio (valor inválido o realimentación), vuelve a tocar desde la parte en que iba, sin cuenta de entrada. El corte que se oía era el delay ping-pong creciendo (arreglado en v4.51): con repeticiones en 95 la v4.50 se reiniciaba a los ~34 s; la v4.52 suena el minuto completo sin reinicio.
+
+## LFO de acordes y melodía (v4.53)
+
+- Medido con una señal limpia, destino por destino, en acordes y melodía: volumen, afinación (±50 cents), paneo, eco y espacio funcionaban, y cada LFO toca sólo su instrumento.
+- **Corte**: sólo podía subir el corte hasta 18 kHz; con el filtro abierto (lo normal) no tenía lugar y no hacía nada (±0,2 dB), y a corte 70 tampoco. Ahora mueve ±3 octavas y, si arriba no cabe, el centro baja para que el vaivén quepa entre 30 Hz y 18 kHz: con el filtro abierto, ±39 dB en un tono de 2,5 kHz. Igual en la batería. Se fue el aviso "su filtro está abierto".
+- **Fase por nota**: con fase "acorde" y la LFO sólo en la melodía, ahora empieza con cada nota de la melodía (y se llama "nota"); antes se reiniciaba con los acordes.
+
+## Post punk (v4.54)
+
+- Estilo 13 de batería, al final de la lista (las canciones guardadas no cambian), kit cuarto, recto, con platillo de entrada; sólo 4/4. A: hi-hat en semicorcheas que empuja, bombo en 1 y 3 (en fuerte, uno más) · B: bombo en negras con abierto al final en fuerte (disco punk) · C: tribal de toms graves con agudo en los "y"; la caja entra en media y fuerte · D: medio tiempo frío, caja en el 3, corcheas (ride en fuerte) · relleno: semicorcheas de caja y bajada de toms.
+
+## SEQ en la tonalidad de la parte (v4.55)
+
+- SEQ tocaba, escribía y reproducía en la tonalidad de la primera parte que usa la sección (`w_prog_ktonic`), mientras HOME usa la de la parte elegida. Si una sección se usa en partes con distinta tonalidad (en la demo, el Coro en G y en A), la misma tecla blanca sonaba distinto en HOME y en SEQ, y lo escrito en SEQ se oía en otra tonalidad al tocar la canción. Ahora SEQ (teclado, nombres de los acordes y PLAY de la sección) usa la tonalidad de la parte desde la que entraste, si usa esa sección; si no, la de la primera parte que la usa.
+
+## Pivote dice por qué no se puede cambiar (v4.56)
+
+- En HOME P2, si la parte siguiente está en la misma tonalidad (o es la última y la canción termina) no hay modulación y K2–K4 quedan vacías. Antes sólo decía "misma tonalidad"; ahora dice a qué parte va, que no modula y dónde cambiarlo (tono en P1 K3, o GLO P1 K3 para que la canción repita).
+
+## Melodía sin escala fija (v4.57)
+
+- La escala fija de la melodía (GLO P2 K2) viene apagada: el teclado de melodía toca exactamente la tecla apretada, cromático desde F3. Encendida, cada nota fuera de la escala de la parte que suena se corre a la más cercana (primero abajo). No se guarda con la canción.
+
+## Carita siempre visible (v4.58)
+
+- El ícono de πbot queda arriba a la derecha también mientras se muestra el arte, sobre un pequeño fondo oscuro para que se lea encima de los caracteres.
