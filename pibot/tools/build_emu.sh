@@ -38,10 +38,18 @@ EOF
         -mexec-model=reactor -Wl,--export-dynamic -Wl,--initial-memory=33554432 -Wl,-z,stack-size=1048576 \
         -o "$OUT/felucca.wasm"
 fi
-sed -e "s/@VERSION@/$VERSION/g" -e "s/@PREVIEW@/ (preview)/g" \
+# (Port 29) el pie de la página: el de πbot (pibot/web/footer.html: πbot, su versión pibot/VERSION y su autor, con los
+# créditos de Skiff, Felucca y X0X); sin los enlaces a las páginas de Skiff que este sitio no tiene (Install, Editor,
+# Learn)
+PIBOT_VERSION=$(tr -d ' \r\n' < pibot/VERSION)
+awk -v F=pibot/web/footer.html '/<footer>/ { while ((getline l < F) > 0) print l; skip = 1 } !skip { print } /<\/footer>/ { skip = 0 }' \
+    web/emu/index.html |
+sed -e "s/@VERSION@/$VERSION/g" -e "s/@PREVIEW@/ (preview)/g" -e "s/@PIBOT_VERSION@/$PIBOT_VERSION/g" \
     -e 's/const STORE = "skiff-emu-flash"/const STORE = "pibot-emu-flash"/' \
-    -e 's|<title>Try Skiff</title>|<title>πbot (Skiff)</title>|' web/emu/index.html > "$OUT/index.html"
+    -e 's|<title>Try Skiff</title>|<title>πbot (Skiff)</title>|' > "$OUT/index.html"
 grep -q '"pibot-emu-flash"' "$OUT/index.html" || { echo "pibot emu: no cambió la clave de guardado de la página"; exit 1; }
+grep -q "πbot $PIBOT_VERSION" "$OUT/index.html" || { echo "pibot emu: no cambió el pie de la página"; exit 1; }
+if grep -q -e 'webapp/' -e '\.\./learn/' "$OUT/index.html"; then echo "pibot emu: quedan enlaces a páginas de Skiff"; exit 1; fi
 cp web/emu/worklet.js "$OUT/"
 cp web/panel.js build/
 cp web/emu/fonts/DotGothic16-subset.woff web/emu/fonts/OFL.txt "$OUT/fonts/"

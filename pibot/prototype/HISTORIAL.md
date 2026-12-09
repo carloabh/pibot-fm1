@@ -709,3 +709,8 @@ Carlo: la mascota por toda la pantalla no funciona. Vuelve a la franja de arriba
    no sabía que tenía que pasar por detrás. Ahora sí. Prueba: en varias pantallas (HOME y sus páginas, EDIT, LFO,
    SEQ, GLO), con el teclado en acordes y en melodía, el encabezado con y sin la mascota: ella sólo cambia píxeles
    del fondo (con el error: 31 de 600 cuadros encima del texto).
+6. La página del simulador tiene su propio pie (pibot/web/footer.html, que pibot/tools/build_emu.sh pone en lugar
+   del de Skiff): πbot con su versión (pibot/VERSION: 0.29, sigue al número de Port) y su autor, Carlo Alarcon, y el
+   enlace a su código; los créditos de Skiff (illuminus5), Felucca (Leo Kuroshita, Hügelton Instruments) y X0X
+   (charlesvestal), GPL-3.0, y la fuente (OFL). Install, Editor y Learn se quitaron (son páginas de Skiff que este
+   sitio no publica). build_emu.sh falla si el pie no cambió o quedan esos enlaces; emu_test lo revisa también.

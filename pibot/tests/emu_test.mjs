@@ -1015,5 +1015,17 @@ render(4000);
   ex.web_pb_set_mel(0); tap(6);
 }
 
+// ---- (Port 29) la página: el pie es de πbot (su versión, su autor) y mantiene los créditos de Skiff, Felucca y X0X ----
+{
+  const page = wasmPath.replace(/felucca\.wasm$/, "index.html");
+  if (fs.existsSync(page)) {
+    const h = fs.readFileSync(page, "utf8"), foot = (h.match(/<footer>[\s\S]*<\/footer>/) || [""])[0];
+    const ver = fs.readFileSync(new URL("../VERSION", import.meta.url), "utf8").trim();
+    check("página: el pie dice πbot, su versión y su autor", foot.includes(`πbot ${ver}`) && foot.includes("Carlo Alarcon"), ver);
+    check("página: con los créditos de Skiff, Felucca y X0X, y la GPL", ["Skiff", "illuminus5", "Felucca", "Leo Kuroshita", "X0X", "GPL-3.0"].every((w) => foot.includes(w)));
+    check("página: sin enlaces a Install, Editor ni Learn (páginas de Skiff que no están aquí)", !/webapp\/|\.\.\/learn\//.test(h) && !/>(Install|Editor|Learn)</.test(foot));
+  } else check("página: build/pibot/index.html", false, "no está");
+}
+
 console.log(fails ? `pibot: ${fails} FALLAN` : "pibot: todo ok");
 process.exit(fails ? 1 : 0);
