@@ -327,3 +327,20 @@ Tres reglas: si algo existe, se ve; el mismo gesto hace lo mismo en todas partes
     loop; OCT+ la manda a la canción como parte nueva tras la parte elegida; OCT− vuelve. Salir del generador lo
     calla.
 - La letra suma º.
+
+## Port 6: SEL, melodía y SHIFT
+- SEL (un toque, al soltarlo sin haberlo usado) cambia el teclado entre acordes y melodía; el encabezado lo marca
+  ("MELODÍA" en verde; "REC" en rojo cuando graba). REC vuelve el teclado a acordes.
+- Melodía: cada tecla toca su nota, de Fa3 a Sol5, en la pista 2 de Skiff (ANALOG SYNTH PLUCK, lo más parecido al
+  Pluck del prototipo). **Decisión para Carlo:** en el FM-1 cada tecla toca su propia nota (la 7.ª tecla, Si3, toca
+  Si). El prototipo, con su WHITE_NOTE, hacía sonar Si♭ en esa blanca. Si se prefiere la del prototipo, es un cambio
+  de una línea (pb_mel_keys).
+- SEL mantenido es SHIFT: después de un instante aparece el panel "SEL +" con lo que hace cada combinación que
+  existe: SEL + PLAY pánico (todo en silencio), SEL + OCT± octava de la melodía, SEL + sostén deja el bajo en la
+  tónica (en acordes). SEL + K1 mueve (la parte o el acorde), como antes. Otros botones con SEL avisan "sin función".
+  El prototipo además tiene SEL + REC deshacer, SEL + SAVE guardar, SEL + SEQ silencio y SEL + FX congelar: llegan
+  con el deshacer, el guardado (hito 4), la mezcla y los efectos. "Fino" (SEL + perilla) no hace falta todavía: las
+  perillas ya van de a uno.
+- GLO interpretación suma K2 escala fija (la melodía, a la escala de la tonalidad) y, en el grupo 2, la octava de
+  la melodía.
+- (técnico) Con REC o MELODÍA en el encabezado, la tira de páginas no cabe: se muestra sólo la página actual.

@@ -696,6 +696,8 @@ EXPORT uint32_t web_pb_gen_n(void) { return pb_gen.n; }
 EXPORT uint32_t web_pb_gen_on(void) { return pb_gen.on; }
 EXPORT uint32_t web_pb_gen_seed(void) { return pb_gen.seed; }
 EXPORT const char *web_pb_song_name(void) { return pb.song.name; }
+EXPORT uint32_t web_pb_mel(void) { return pb.mel; }   /* (πbot) SEL */
+EXPORT int32_t web_pb_oct(void) { return pb.oct; }
 EXPORT const char *web_pb_toast(void) { return (int32_t)(pu.toast_until - fm1_ms) > 0 ? pu.toast : ""; }
 EXPORT void web_pb_test_drums(uint32_t style)   /* (la demo no trae batería: un estilo en todas las partes) */
 {

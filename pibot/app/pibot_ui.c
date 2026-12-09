@@ -53,6 +53,8 @@ static struct {
     uint8_t row;                             /* la fila elegida: una parte, o npart = la fila "+" (sólo en HOME P1) */
     uint8_t grps[PB_SAVE + 1];               /* el grupo de K2–K4 (SELECT) de cada página, de SEQ, GLO y SAVE */
     uint8_t spage, scur, tsel;               /* SAVE: la página, la canción y la plantilla elegidas */
+    uint8_t sel_down;                        /* SEL apretado: desde sel_t; al soltar sin usarlo, cambia el teclado */
+    uint32_t sel_t;
     uint8_t gpage;                           /* GLO: 0 canción, 1 interpretación */
     int8_t transp;                           /* GLO: cuánto se transpuso la canción (sólo para mostrarlo) */
     uint32_t flash_until;                    /* al cambiar de página, el encabezado muestra las páginas un momento */
@@ -254,7 +256,7 @@ static uint32_t pb_grp_count(void)
     if (pu.scr == PB_SAVE)
         return 1u;
     if (pu.scr == PB_GLO)                       /* canción: 2 grupos; interpretación: uno */
-        return pu.gpage ? 1u : 2u;
+        return 2u;
     if (pu.scr == PB_SEQ)                       /* la sección y cada acorde: 3 grupos; "+" y la nueva, uno */
         return pb.seqnew ? 1u : pb.csel < (int)pb.song.prog[pb.sprog].n ? 3u : 1u;
     if (pu.scr == PB_PIVOT)
@@ -338,9 +340,23 @@ static void pb_head(const char *name, const char *ctx, const char *right, uint16
         pb_text(x - 2 + w / 2, 14, &AF_S, pg, PB_INK, PB_SELBG, 'c');
         x += w + 4;
     }
+    if (pb.rec || pb.mel) {                              /* el teclado, cuando no es el normal: graba o toca melodía */
+        const char *tg = pb.rec ? "REC" : "MELODÍA";
+        uint16_t tc = pb.rec ? PB_RGB(0xE2, 0x4B, 0x4A) : PB_RGB(0x2E, 0x7D, 0x6B);
+        w = pb_w(&AF_S, tg) + 8;
+        cv_rect(x - 2, 4, w, 13, tc);
+        pb_text(x - 2 + w / 2, 14, &AF_S, tg, 0xFFFFu, tc, 'c');
+        x += w + 4;
+    }
     if ((int32_t)(pu.flash_until - fm1_ms) > 0 && (pu.scr < PB_NSCR || pu.scr == PB_SAVE)) {   /* las páginas del botón */
         uint32_t i, cur = pu.scr == PB_SAVE ? pu.spage : pu.scr;
         const char *const *nm = pu.scr == PB_SAVE ? PB_SAVE_NAME : PB_PAGE_NAME;
+        int32_t tw = 2 * pb_w(&AF_S, " · ");
+        for (i = 0; i < 3u; i++)
+            tw += pb_w(i == cur ? &AF_M : &AF_S, nm[i]);
+        if (x + tw > 218)                                /* no cabe (con REC o MELODÍA): sólo la actual */
+            pb_clip(x, 14, &AF_M, nm[cur], PB_INK, PB_BG, 218 - x);
+        else
         for (i = 0; i < 3u; i++) {
             x += pb_text(x, 14, i == cur ? &AF_M : &AF_S, nm[i], i == cur ? PB_INK : PB_RGB(0x5f, 0x5e, 0x5a), PB_BG, 'l');
             if (i + 1u < 3u)
@@ -1112,6 +1128,10 @@ static uint32_t pb_glo_rows(uint32_t page, pb_grow *R)
     } else {
         R[n] = (pb_grow){"Metrónomo", "", 1, 0};
         strcpy(R[n++].v, click_mode == CLICK_ON ? "sí" : "no");
+        R[n] = (pb_grow){"Escala fija", "", 2, 0};
+        strcpy(R[n++].v, pb.lock ? "sí" : "no");
+        R[n] = (pb_grow){"Octava melodía", "", 2, 1};
+        pb_snum(pb.oct, R[n++].v);
     }
     return n;
 }
@@ -1378,7 +1398,13 @@ static void pb_legend(uint32_t g, pb_slot *L)
         static char bp[8], tr[8];
         L[0].l = "";
         if (pu.gpage) {
-            L[0] = (pb_slot){"Metro", click_mode == CLICK_ON ? "sí" : "no", 0};
+            pb_snum(pb.oct, tr);
+            if (g == 1u)
+                L[1] = (pb_slot){"Octava", tr, 0};
+            else {
+                L[0] = (pb_slot){"Metro", click_mode == CLICK_ON ? "sí" : "no", 0};
+                L[1] = (pb_slot){"Esc. fija", pb.lock ? "sí" : "no", 0};
+            }
             return;
         }
         pb_num(pb.song.bpm, bp);
@@ -1506,11 +1532,38 @@ static void pb_grp_name(uint32_t g, char *b, uint32_t n)
         b[k++] = (char)(*s >= 'A' && *s <= 'Z' ? *s + 32 : *s);
     b[k] = 0;
 }
+static int pb_shift_view(void) { return pu.sel_down && fm1_ms - pu.sel_t > 260u; }
+/* SEL mantenido (shiftPanel del prototipo): qué hace SEL con cada botón; K1 "mover" donde mueve */
+static void pb_shift_panel(pb_slot *L)
+{
+    static const char *const C[][2] = {{"PLAY", "pánico"}, {"OCT", "octava mel."}, {"sostén", "tónica"}};
+    uint32_t i, nc = pb.mel ? 2u : 3u, nt = pb.song.npart;
+    uint32_t mover = (pu.scr < PB_NSCR && (pu.scr != PB_HOME || pu.row < nt)) ||
+                     (pu.scr == PB_SEQ && !pb.seqnew && pb.csel >= 0 && pb.csel < (int)pb.song.prog[pb.sprog].n);
+    cv_rect(0, 158, 240, 49, PB_BAR);
+    cv_rect(0, 158, 240, 1, PB_RGB(0x2E, 0x7D, 0x6B));
+    pb_text(8, 172, &AF_M, "SEL +", PB_ACC, PB_BAR, 'l');
+    pb_text(232, 172, &AF_S, pb.mel ? "soltar sin usar: teclado → acordes" : "soltar sin usar: teclado → melodía",
+            PB_GRAY, PB_BAR, 'r');
+    for (i = 0; i < nc; i++) {
+        int32_t x = 8 + (int32_t)i * 76;
+        x += pb_text(x, 192, &AF_M, C[i][0], PB_INK, PB_BAR, 'l') + 4;
+        pb_text(x, 192, &AF_S, C[i][1], PB_GRAY, PB_BAR, 'l');
+    }
+    for (i = 0; i < 4u; i++)
+        L[i] = (pb_slot){"", "", 0};
+    if (mover)
+        L[0] = (pb_slot){"mover", "", 0};
+}
 static void pb_footer(void)
 {
     pb_slot L[4];
     uint32_t i, gn = pb_grp_count(), gi = pb_grp(), fl = pb_hot(PB_HOT_SELECT);
     pb_legend(gi, L);
+    if (pb_shift_view()) {
+        pb_shift_panel(L);
+        gn = 1;
+    }
     if (gn > 1u) {
         int32_t x0 = 64, w = 172, gap = 4, sw = (w - gap * ((int32_t)gn - 1)) / (int32_t)gn;
         for (i = 0; i < gn; i++)
@@ -1576,7 +1629,7 @@ static void pb_footer(void)
 /* un aviso: una línea corta sobre el pie */
 static void pb_toast_draw(void)
 {
-    if ((int32_t)(pu.toast_until - fm1_ms) <= 0)
+    if ((int32_t)(pu.toast_until - fm1_ms) <= 0 || pb_shift_view())   /* (con SEL mantenido, el panel de SEL) */
         return;
     cv_rect(6, 186, 228, 20, PB_LINE);
     pb_clip(12, 200, &AF_S, pu.toast, PB_INK, PB_LINE, 216);
@@ -1640,6 +1693,7 @@ static uint32_t pb_signature(void)
     PB_MIX(pb.csel);
     PB_MIX(pu.addrole);
     PB_MIX(pb.pl.solo);
+    PB_MIX(pb.mel | pb.lock << 1 | (uint32_t)(uint8_t)pb.oct << 2 | (uint32_t)pb_shift_view() << 10);
     PB_MIX(pu.spage | pu.scur << 2 | pu.tsel << 8);
     PB_MIX(pb_gen.seed | pb_gen.style << 14 | pb_gen.bars << 20 | pb_gen.drums << 23 | pb_gen.on << 24);
     if (pb_gen.on)
@@ -1694,6 +1748,8 @@ static void pb_seq_open(uint32_t prog, int32_t csel, uint32_t rec)
     pb.csel = (int8_t)csel;
     pb.rec = (uint8_t)rec;
     pb.seq = 1;
+    if (rec && pb.mel)                            /* REC escribe acordes: el teclado vuelve a acordes */
+        pb_set_mel(0);
 }
 static void pb_seq_close(void)                    /* HOME: vuelve a la canción */
 {
@@ -1823,8 +1879,14 @@ static void pb_seq_oct(int d)
 static void pb_glo_turn(uint32_t k, int32_t d, uint32_t g)
 {
     if (pu.gpage == 1u) {
-        if (k == 1u)                              /* el metrónomo de Skiff (click.c) */
+        if (g == 0u && k == 1u)                   /* el metrónomo de Skiff (click.c) */
             click_mode = click_mode == CLICK_ON ? CLICK_OFF : CLICK_ON;
+        else if (g == 0u && k == 2u)              /* escala fija: la melodía, a la escala de la tonalidad */
+            pb.lock = !pb.lock;
+        else if (g == 1u && k == 2u) {
+            int32_t o = pb.oct + d;
+            pb.oct = (int8_t)(o < -2 ? -2 : o > 2 ? 2 : o);
+        }
         return;
     }
     if (k == 1u) {                                /* (πbot) el rango de Skiff: 40–240 */
@@ -1959,6 +2021,8 @@ static void pb_turn(uint32_t k, int32_t d)
     pv_part *pt = &pb.song.part[pu.row < nt ? pu.row : 0u];
     if (!d)
         return;
+    if (pb_sel_held())
+        pb.shift_used = 1;
     pu.hot = (uint8_t)k;
     pu.hot_until = fm1_ms + PB_HOT_MS;
     if (k == PB_HOT_SELECT) {                     /* SELECT: el grupo de K2–K4 */
@@ -2162,11 +2226,48 @@ static void pibot_input(void)
 {
     static const char *const NAME[NB] = {"FX", "SEL", "ENV", "LFO", "EDIT", "GLO", "HOME", "SAVE", "ARP", "SEQ", "PLAY",
                                          "REC", "OCT-", "OCT+"};
-    uint32_t pressed = fm1_input_edges(0), b;
+    uint32_t pressed = fm1_input_edges(0), b, held = (uint32_t)pb_sel_held();
     (void)fm1_input_note_edges();                 /* (las teclas las lee pibot_block) */
+    pb.shift = (uint8_t)held;
+    if (held && !pu.sel_down) {                   /* SEL: apretado; mantenido es SHIFT */
+        pu.sel_down = 1;
+        pu.sel_t = fm1_ms;
+        pb.shift_used = 0;
+    } else if (!held && pu.sel_down) {            /* soltado sin usarlo: el teclado cambia (acordes ↔ melodía) */
+        pu.sel_down = 0;
+        if (!pb.shift_used) {
+            if (!pb.mel && pb.rec)
+                pb.rec = 0;
+            pb_set_mel(!pb.mel);
+            pb_toast(pb.mel ? "teclado: melodía" : "teclado: acordes");
+        }
+    }
+    if (pb.ped_toast) {
+        pb.ped_toast = 0;
+        pb_toast("pedal + bajo en la tónica");
+    }
     for (b = 0; b < NB; b++) {
         if (!((pressed >> panel.btn[b]) & 1u))
             continue;
+        if (held && b != B_SCL) {                 /* SEL + botón: la función secundaria */
+            pb.shift_used = 1;
+            if (b == B_PLAY) {
+                pb_panic();
+                pb_toast("pánico: todo en silencio");
+            } else if (b == B_OCTUP || b == B_OCTDN) {
+                char t[32] = "octava de melodía ";
+                int32_t o = pb.oct + (b == B_OCTUP ? 1 : -1);
+                pb.oct = (int8_t)(o < -2 ? -2 : o > 2 ? 2 : o);
+                pb_snum(pb.oct, t + strlen(t));
+                pb_toast(t);
+            } else {
+                char t[32] = "SEL + ";
+                strcat(t, NAME[b]);
+                strcat(t, ": sin función");
+                pb_toast(t);
+            }
+            continue;
+        }
         if (b == B_PLAY && pu.scr == PB_SAVE && pu.spage == PB_GEN) {   /* en el generador: lo generado, en loop */
             if (pb_gen.on)
                 pb_gen_stop();
@@ -2236,6 +2337,8 @@ static void pibot_input(void)
                 pb.rec = !pb.rec;
                 if (pb.rec && pb.csel < 0)
                     pb.csel = 0;
+                if (pb.rec && pb.mel)
+                    pb_set_mel(0);
             } else
                 pb_seq_open(pb.song.part[pb.part].prog, 0, 1);
         }

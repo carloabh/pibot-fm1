@@ -354,5 +354,28 @@ tap(BB.OCTUP);
 check("OCT+: lo generado va a la canción como parte nueva", ex.web_pb_npart() === npg + 1 && ex.web_pb_scr() === 0, cstr(ex.web_pb_toast()));
 png("27-generada");
 
+// ---- SEL: un toque cambia el teclado (acordes ↔ melodía); mantenido es SHIFT
+tap(BB.SEL);
+check("SEL (toque): teclado de melodía", ex.web_pb_mel() === 1 && cstr(ex.web_pb_toast()) === "teclado: melodía", cstr(ex.web_pb_toast()));
+keyDown(6); render(60);
+check("melodía: cada tecla su nota (la 7.ª tecla, Si3 = 59)", last().length === 1 && last()[0] === 59, JSON.stringify(last()));
+keyUp(6); render(60);
+ex.web_buttons(SELMASK); render(400);
+png("28-sel-mantenido");
+ex.web_buttons(SELMASK | 1 << BB.OCTUP); render(60); ex.web_buttons(SELMASK); render(60);
+ex.web_buttons(0); render(60);
+check("SEL + OCT+: octava de la melodía, y soltar SEL no cambia el teclado", ex.web_pb_oct() === 1 && ex.web_pb_mel() === 1, `octava ${ex.web_pb_oct()}`);
+keyDown(0); render(60); keyUp(0); render(60);
+check("melodía una octava arriba (Fa4 = 65)", last()[0] === 65, JSON.stringify(last()));
+png("29-melodia");
+tap(BB.SEL);
+check("SEL otra vez: teclado de acordes", ex.web_pb_mel() === 0);
+ex.web_buttons(SELMASK); render(60);
+keyDown(BLACK[9]); render(60);
+check("SEL + sostén: pedal con el bajo en la tónica", cstr(ex.web_pb_toast()) === "pedal + bajo en la tónica", cstr(ex.web_pb_toast()));
+keyUp(BLACK[9]); render(60);
+ex.web_buttons(SELMASK | 1 << B.PLAY); render(60); ex.web_buttons(0); render(60);
+check("SEL + PLAY: pánico", cstr(ex.web_pb_toast()) === "pánico: todo en silencio" && ex.web_pb_mel() === 0, cstr(ex.web_pb_toast()));
+
 console.log(fails ? `pibot: ${fails} FALLAN` : "pibot: todo ok");
 process.exit(fails ? 1 : 0);

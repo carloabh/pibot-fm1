@@ -1,6 +1,7 @@
 /* πbot dentro de Skiff (PIBOT=1): las teclas tocan acordes de πbot y PLAY toca la canción de πbot.
  * Se incluye después de tests/hostsim.c (web/emu/felucca_web.c): usa las pistas, los motores y el reloj de Skiff.
  *   pista 1 (trk[0]): los acordes, con el bajo, como en el prototipo (todas las notas al instrumento de acordes)
+ *   pista 2 (trk[1]): la melodía (SEL: el teclado toca notas), ANALOG SYNTH PLUCK (el Pluck del prototipo)
  *   pista 4 (trk[3]): la batería de πbot (DRUM de Skiff, mapa GM)
  * Teclado (prototipo, index.src.html): 16 blancas = grados (pv_palette_chord), 11 negras = colores. Las negras
  * solas no suenan; con una blanca apretada cambian el acorde en vivo sin re-atacar (sólo entran y salen las notas que
@@ -10,7 +11,9 @@
 #include "pivot_core.h"
 
 #define PB_CHORD_TRK 0u
+#define PB_MEL_TRK 1u
 #define PB_DRUM_TRK 3u
+#define PB_VEL_MEL 100u                      /* prototipo: noteOn(n, 100) en la melodía */
 #define PB_VEL_LIVE 85u                      /* prototipo: noteOn(x, 85) al tocar, 90 al reproducir */
 #define PB_VEL_PLAY 90u
 
@@ -48,6 +51,10 @@ static struct {
     uint8_t dr[PV_NDV];
     /* SEQ (pibot_ui.c): la sección abierta; ahí PLAY la toca sola y, con REC, la blanca escribe */
     uint8_t nostart;                         /* πbot paró: no arrancar hasta que Skiff pare (pb_stop_now) */
+    /* el teclado: acordes o melodía (SEL); SEL mantenido (shift) lo pone pibot_ui.c */
+    uint8_t mel, lock, shift, shift_used, ped_tonic, ped_toast;
+    int8_t oct;                              /* octava de la melodía, -2..+2 */
+    uint8_t melnote[27];                     /* la nota que suena por tecla (0: ninguna) */
     uint8_t seq, seqnew, sprog, rec, full;   /* full: REC no pudo agregar (máximo 16 acordes) */
     int8_t csel;                             /* -1 la sección, 0..n-1 un acorde, n "+" */
     /* para las pruebas (pibot/tests/emu_test.mjs, web_pb_* en felucca_web.c) */
@@ -174,7 +181,7 @@ static void pb_recalc_mods(uint32_t cur)
     uint32_t k;
     pb.mods = 0;
     for (k = 0; k < 27u; k++)
-        if (((cur >> k) & 1u) && pb.kind[k] == 'b' && (uint32_t)pb.idx[k] != PB_PEDAL_KEY)
+        if (((cur >> k) & 1u) && pb.kind[k] == 'b' && ((uint32_t)pb.idx[k] != PB_PEDAL_KEY || pb.ped_tonic))
             pb.mods |= PB_BLACK_MOD[(uint32_t)pb.idx[k]];
 }
 
@@ -182,8 +189,15 @@ static void pb_key_down(uint32_t k, uint32_t cur)
 {
     uint32_t i = (uint32_t)pb.idx[k];
     if (pb.kind[k] == 'b') {
-        if (i == PB_PEDAL_KEY) {             /* el sostén sostiene (con SEL, además el bajo en la tónica: más adelante) */
+        if (i == PB_PEDAL_KEY) {             /* el sostén sostiene; con SEL, además deja el bajo en la tónica */
             pb.pedal = 1;
+            if (pb.shift) {
+                pb.shift_used = 1;
+                pb.ped_tonic = 1;
+                pb.ped_toast = 1;
+                pb_recalc_mods(cur);
+                pb_revoice(0);
+            }
             return;
         }
         if (PB_BLACK_MOD[i])
@@ -205,9 +219,13 @@ static void pb_key_up(uint32_t k, uint32_t cur)
 {
     uint32_t i = (uint32_t)pb.idx[k];
     if (pb.kind[k] == 'b') {
-        if (i == PB_PEDAL_KEY)
+        if (i == PB_PEDAL_KEY) {
             pb.pedal = 0;
-        else if (PB_BLACK_MOD[i])
+            if (pb.ped_tonic) {
+                pb.ped_tonic = 0;
+                pb_recalc_mods(cur);
+            }
+        } else if (PB_BLACK_MOD[i])
             pb_recalc_mods(cur);
         else
             pb.inv = 0;
@@ -226,12 +244,62 @@ static void pb_key_up(uint32_t k, uint32_t cur)
     pb_notes_off(&pb.held[k]);
 }
 
+/* melodía: cada tecla, su nota (F3 + semitonos, por la octava); con la escala fija, a la escala de la tonalidad */
+static void pb_mel_keys(uint32_t cur, uint32_t ch)
+{
+    uint32_t k;
+    for (k = 0; k < 27u; k++) {
+        if (!((ch >> k) & 1u))
+            continue;
+        if ((cur >> k) & 1u) {
+            int32_t n = 53 + (int32_t)k + 12 * pb.oct;
+            if (pb.lock)
+                n = pv_snap(pb_key(), (uint8_t)n);
+            if (pb.melnote[k])
+                trk_note_off(&trk[PB_MEL_TRK], pb.melnote[k]);
+            pb.melnote[k] = (uint8_t)n;
+            trk_note_on(&trk[PB_MEL_TRK], (uint32_t)n, PB_VEL_MEL);
+            pb.ons++;
+            pb.last[0] = 1;
+            pb.last[1] = (uint8_t)n;
+        } else if (pb.melnote[k]) {
+            trk_note_off(&trk[PB_MEL_TRK], pb.melnote[k]);
+            pb.melnote[k] = 0;
+        }
+    }
+}
+/* soltar todo lo que suena desde el teclado (al cambiar de modo, pánico) */
+static void pb_keys_off(void)
+{
+    uint32_t k;
+    for (k = 0; k < 27u; k++) {
+        pb.sus[k] = 0;
+        if (pb.held[k].on)
+            pb_notes_off(&pb.held[k]);
+        pb.held[k].rec = -1;
+        if (pb.melnote[k]) {
+            trk_note_off(&trk[PB_MEL_TRK], pb.melnote[k]);
+            pb.melnote[k] = 0;
+        }
+    }
+}
+static void pb_set_mel(uint32_t on)
+{
+    pb_keys_off();
+    pb.mel = (uint8_t)on;
+}
+
 static void pb_keys(void)
 {
     uint32_t cur = fm1_in.notes & ((1u << 27) - 1u), ch = cur ^ pb.prev, k;
     if (!ch)
         return;
     if (kb_boot_hold) {                      /* bajo la pantalla de inicio las teclas no suenan (seq.c) */
+        pb.prev = cur;
+        return;
+    }
+    if (pb.mel) {
+        pb_mel_keys(cur, ch);
         pb.prev = cur;
         return;
     }
@@ -520,6 +588,20 @@ static void pb_gen_block(uint32_t n)
     }
 }
 
+/* pánico (SEL + PLAY): todo en silencio, la canción, el generador, la audición y el teclado */
+static void pb_panic(void)
+{
+    uint32_t t, n;
+    pb_stop_now();
+    pb_gen_stop();
+    pb_aud.on = 0;
+    pb_keys_off();
+    pb.pedal = pb.ped_tonic = 0;
+    for (t = 0; t < 4u; t++)
+        for (n = 0; n < 128u; n++)
+            trk_note_off(&trk[t], n);
+}
+
 static void pibot_block(uint32_t n)
 {
     pb_transport(n);
@@ -550,6 +632,7 @@ static void pibot_boot(void)
     host_tracks_init();                      /* pistas vacías: el secuenciador de Skiff no toca nada propio */
     host_preset(&trk[PB_CHORD_TRK], ENGI_FM6, 0);   /* FM6 TINE EP (docs/PLAN.md: EP) */
     trk[PB_CHORD_TRK].p[P_VOICE] = V_POLY;
+    host_preset(&trk[PB_MEL_TRK], 0u, 8u);   /* ANALOG SYNTH PLUCK (eng_analog.c) */
     host_drums(&trk[PB_DRUM_TRK]);
     song.g[G_BPM] = pb.song.bpm;
     pb_gen.drums = 1;
