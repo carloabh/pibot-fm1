@@ -47,6 +47,7 @@
  * and the engines read t->p as before. An engine reads its parameters in note_on (events_block) unmodulated.
  * Nothing active (every slot with SRC, DST or AMT at 0): no work, and the sound is bit-identical. */
 enum { MS_OFF, MS_LFO, MS_ENV, MS_VEL, MS_KEY, MS_RAND, MS_MODW, MS_AT, MS_EXPR, MS_ENV2, MS_SH, MS_SLEW,
+       MS_PB1, MS_PB2,   /* (πbot) las LFO 1 y 2 de πbot (pibot/app/pibot_app.c pb_lfo_block), bipolares, por pista */
        MS_N };   /* (append only) */
 enum { MD_OFF, MD_PITCH, MD_CUT, MD_SHP, MD_AMP, MD_PAN, MD_DIST, MD_CHO, MD_DLY, MD_REV, MD_RATE, MD_VIB, MD_E1,
        MD_DEPTH = MD_E1 + 8, MD_VEL, MD_TIME, MD_N };   /* (append only: the stored values keep their meaning) */
@@ -102,6 +103,9 @@ static int32_t mod_key(uint32_t note) { return clamp(((int32_t)note - 60) * 512,
 /* (1.3) S&H: the value of the LFO's cycle (voice.c lfo_rand; 0 before its first one ends), bipolar */
 static int32_t mod_sh(const track_t *t) { return t->lfo_rnd ? (int32_t)(t->lfo_rnd >> 16) - 32768 : 0; }
 
+/* (πbot) el valor de las LFO de πbot en cada pista, Q15; lo escribe pibot_block una vez por bloque */
+static int16_t pb_msrc[NTRK][2];
+
 /* source s of the track: the per-track ones, the per-voice ones of the latest note-on */
 static int32_t mod_tsrc(const track_t *t, uint32_t s, int32_t lfo)
 {
@@ -122,6 +126,9 @@ static int32_t mod_tsrc(const track_t *t, uint32_t s, int32_t lfo)
         return t->m_rnd;
     case MS_ENV2:                                       /* ((Skiff phase 9) the latest note's ENV 2) */
         return t->m_env2;
+    case MS_PB1:                                        /* (πbot) */
+    case MS_PB2:
+        return pb_msrc[(uint32_t)(t - trk) % NTRK][s - MS_PB1];
     case MS_MODW:
         return t->mw * 258;
     case MS_AT:

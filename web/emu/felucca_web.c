@@ -722,6 +722,20 @@ EXPORT int32_t web_pb_edit(uint32_t f)   /* (πbot) EDIT: kit, filtro de los aco
     }
 }
 EXPORT int32_t web_pb_fenv(uint32_t t) { return pb_fenv_amt(t); }   /* (πbot) ENV: cuánto abre el filtro */
+EXPORT int32_t web_pb_lfo(uint32_t f)   /* (πbot) LFO 1: sus 6 ajustes, su fuente en acordes, fase, página */
+{
+    if (f < 6u)
+        return ((const uint8_t *)&pb_lfo[0])[f];
+    return f == 6u ? pb_msrc[0][0] : f == 7u ? (int32_t)(pb_lf.ph[0] >> 24) : pu.ppage;
+}
+EXPORT int32_t web_mslot(uint32_t t, uint32_t src)   /* (πbot) la matriz: DST * 256 + AMT del lugar con SRC src; -1 */
+{
+    uint32_t k;
+    for (k = 0; k < 4u; k++)
+        if (trk[t % NTRK].p[P_M1SRC + 3u * k] == (int16_t)src)
+            return trk[t % NTRK].p[P_M1DST + 3u * k] * 256 + (trk[t % NTRK].p[P_M1AMT + 3u * k] & 255);
+    return -1;
+}
 EXPORT uint32_t web_pb_arpn(void) { return pa.lastnote; }   /* (πbot) ARP: la última nota que encendió */
 EXPORT uint32_t web_pb_arp(uint32_t f) { const uint8_t *a = &pb_as.mode; return f < 5u ? a[f] : pu.apage; }   /* (πbot) */
 EXPORT int32_t web_tp(uint32_t t, uint32_t id) { return trk[t % NTRK].p[id % P_COUNT]; }   /* (πbot) FX ENV LFO */

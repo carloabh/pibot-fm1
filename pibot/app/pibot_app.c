@@ -293,12 +293,15 @@ static void pa_stop(void)
     pa.n = pa.live = 0;
 }
 /* un acorde nuevo (la canción, el generador, la tecla): suelta el anterior y lo toca como pide el modo */
+static void pb_lfo_retrig(uint32_t mel);
+static void pb_lfo_play(void);
 static void pa_chord(const uint8_t *ns, uint32_t n, uint32_t live)
 {
     int32_t dt, dv;
     uint8_t p[4 * PV_MAX_NOTES];
     uint32_t L, k;
     pa_release();
+    pb_lfo_retrig(0);                            /* (la LFO en fase "acorde") */
     if (n > PV_MAX_NOTES + 1u)
         n = PV_MAX_NOTES + 1u;
     memcpy(pa.cur, ns, n);
@@ -587,6 +590,7 @@ static void pb_mel_keys(uint32_t cur, uint32_t ch)
                 pb.lastname[strlen(pb.lastname)] = (char)('0' + (o < 0 ? 0 : o > 9 ? 9 : o));
             }
             pb_on(PB_MEL_TRK, (uint32_t)n, PB_VEL_MEL);
+            pb_lfo_retrig(1);
             pb.ons++;
             pb.last[0] = 1;
             pb.last[1] = (uint8_t)n;
@@ -750,6 +754,7 @@ static void pb_transport(uint32_t n)
         else
             pv_player_start(&pb.pl, &pb.song, pb.part);
         pb.playing = 1;
+        pb_lfo_play();
         pb.acc = s16;                        /* la primera semicorchea en este bloque */
     } else if (!song.playing && pb.playing) {
         pv_player_stop(&pb.pl);
@@ -981,6 +986,142 @@ static void pb_panic(void)
             trk_note_off(&trk[t], n);
 }
 
+/* ---------------------------------------------------------------- LFO --- */
+/* dos LFO, como el prototipo (LFOS): forma, velocidad en compases o figuras, profundidad (0 = apagada), destino,
+ * instrumento y fase. Skiff tiene una LFO por pista y ninguna sigue al compás de πbot ni vuelve a empezar con el
+ * acorde, así que la señal se calcula aquí, una vez por bloque, y entra a cada pista por su matriz de modulación:
+ * dos fuentes nuevas, PB1 y PB2 (mod.c, pb_msrc), en un lugar de la matriz que πbot pone y saca (pb_lfo_slots).
+ * Corte, afinación y paneo suben y bajan; volumen, eco y espacio bajan desde el nivel puesto (el "uni" del prototipo) */
+typedef struct { uint8_t shape, rate, depth, dest, tgt, sync; } pb_lfoset;
+enum { PB_LD_CUT, PB_LD_VOL, PB_LD_PIT, PB_LD_PAN, PB_LD_DLY, PB_LD_REV, PB_NLD };
+#define PB_NLRATE 15u
+static const pb_lfoset PB_LFO0[2] = {{0, 4, 0, 0, 0, 1}, {1, 8, 0, 1, 1, 1}};
+static pb_lfoset pb_lfo[2] = {{0, 4, 0, 0, 0, 1}, {1, 8, 0, 1, 1, 1}};
+/* el período en doceavos de negra; los de compases (0..4) por 16 semicorcheas: se escalan al compás de la métrica */
+static const uint16_t PB_LFO_T12[PB_NLRATE] = {768, 384, 192, 96, 48, 36, 24, 18, 12, 9, 8, 6, 4, 3, 2};
+/* por destino: el de la matriz y su AMT. Corte: AMT 36 = ±36 pasos de corte = ±3 octavas (CUTOFF_HZ, 12 por octava).
+ * Afinación: AMT 3 a fondo = ±9/16 de semitono; la fuente va por 8/9: ±50 cents. Paneo: AMT 32 = todo el rango.
+ * Volumen (AMP) y envíos con AMT −64: la fuente (0..1) baja desde el nivel puesto */
+static const uint8_t PB_LFO_MD[PB_NLD] = {2 /* MD_CUT */, 4 /* MD_AMP */, 1 /* MD_PITCH */, 5 /* MD_PAN */,
+                                          8 /* MD_DLY */, 9 /* MD_REV */};
+static const int8_t PB_LFO_AMT[PB_NLD] = {36, -64, 3, 32, -64, -64};
+static struct {
+    uint32_t ph[2], cyc[2];                      /* la fase (2^32 = un ciclo) y cuántos ciclos van */
+    int32_t v[2];                                /* el valor, Q15 bipolar */
+} pb_lf;
+
+static int pb_lfo_on(uint32_t i, uint32_t ti)    /* la LFO i mueve la pista ti */
+{
+    const pb_lfoset *L = &pb_lfo[i];
+    uint32_t d = ti == PB_CHORD_TRK ? 0u : ti == PB_MEL_TRK ? 1u : 2u;
+    if (!L->depth || !(L->tgt == 3u || L->tgt == d))
+        return 0;
+    return !(d == 2u && L->dest == PB_LD_PIT);  /* la batería no tiene afinación */
+}
+static uint32_t pb_lfo_t12(const pb_lfoset *L)   /* el período, en doceavos de negra */
+{
+    uint32_t r = L->rate % PB_NLRATE;
+    return r <= 4u ? PB_LFO_T12[r] * (uint32_t)pv_meter_bar(pb.song.meter) / 16u : PB_LFO_T12[r];
+}
+static int32_t pb_lfo_val(uint32_t i, uint32_t ph, uint32_t cyc)   /* la forma, Q15 (lfoVal del prototipo) */
+{
+    uint32_t h;
+    switch (pb_lfo[i].shape) {
+    case 0: return sine_i(ph);
+    case 1: {                                    /* triángulo: 0 sube a 1 en 1/4 */
+        uint32_t q = ph + 0x40000000u;
+        int32_t x = (int32_t)(q >> 16);          /* 0..65535 */
+        return x < 32768 ? x * 2 - 32767 : (65535 - x) * 2 - 32767;
+    }
+    case 2: return (int32_t)(ph >> 16) - 32768;
+    case 3: return ph < 0x80000000u ? 32767 : -32767;
+    default:                                     /* aleatoria: un valor por ciclo */
+        h = cyc * 2654435761u + i * 40503u + 7u;
+        h ^= h >> 15;
+        h *= 0x2c1b3c6du;
+        h ^= h >> 12;
+        return (int32_t)(h % 2001u) * 32767 / 1000 - 32767;
+    }
+}
+static void pb_lfo_reset(uint32_t i) { pb_lf.ph[i] = pb_lf.cyc[i] = 0; }
+static void pb_lfo_retrig(uint32_t mel)          /* fase "acorde": con cada acorde; la de la melodía sola, con cada nota */
+{
+    uint32_t i;
+    for (i = 0; i < 2u; i++)
+        if (pb_lfo[i].sync == 2u && pb_lfo[i].depth && (pb_lfo[i].tgt == 1u) == (mel != 0u))
+            pb_lfo_reset(i);
+}
+static void pb_lfo_play(void)                    /* fase "compás": desde PLAY */
+{
+    uint32_t i;
+    for (i = 0; i < 2u; i++)
+        if (pb_lfo[i].sync == 1u)
+            pb_lfo_reset(i);
+}
+static void pb_lfo_block(uint32_t n)
+{
+    static const uint8_t T[3] = {PB_CHORD_TRK, PB_MEL_TRK, PB_DRUM_TRK};
+    uint32_t i, j;
+    for (i = 0; i < 2u; i++) {
+        uint64_t per = (uint64_t)pb_lfo_t12(&pb_lfo[i]) * beat_samples() / 12u;
+        uint32_t inc = (uint32_t)(((uint64_t)n << 32) / (per ? per : 1u)), o = pb_lf.ph[i];
+        pb_lf.ph[i] += inc;
+        if (pb_lf.ph[i] < o)
+            pb_lf.cyc[i]++;
+        pb_lf.v[i] = pb_lfo_val(i, pb_lf.ph[i], pb_lf.cyc[i]);
+        for (j = 0; j < 3u; j++) {
+            const pb_lfoset *L = &pb_lfo[i];
+            int32_t v = pb_lf.v[i], k = L->depth, x;
+            if (!pb_lfo_on(i, T[j])) {
+                pb_msrc[T[j]][i] = 0;
+                continue;
+            }
+            switch (L->dest) {
+            case PB_LD_VOL:                      /* AMP: la fuente bipolar se lee 0..1; abajo k·(1 − v)/2 */
+                x = 2 * (k * (32767 - v) / 200) - 32768;
+                break;
+            case PB_LD_PIT:
+                x = v * k / 100 * 8 / 9;
+                break;
+            case PB_LD_DLY:
+            case PB_LD_REV:                      /* el envío baja como mucho hasta 0 */
+                x = trk[T[j]].p[L->dest == PB_LD_DLY ? P_DLY : P_REV] * (k * (32767 - v) / 200) / 127;
+                break;
+            default:
+                x = v * k / 100;
+            }
+            pb_msrc[T[j]][i] = (int16_t)clamp(x, -32768, 32767);
+        }
+    }
+}
+/* (fuera del audio) la matriz de cada pista: un lugar por LFO que la mueve, con su destino; si no la mueve, libre */
+static void pb_lfo_slots(void)
+{
+    static const uint8_t T[3] = {PB_CHORD_TRK, PB_MEL_TRK, PB_DRUM_TRK};
+    uint32_t i, j, k;
+    for (j = 0; j < 3u; j++) {
+        int16_t *p = trk[T[j]].p;
+        for (i = 0; i < 2u; i++) {
+            int16_t src = (int16_t)(MS_PB1 + i);
+            for (k = 0; k < 4u && p[P_M1SRC + 3u * k] != src; k++)
+                ;
+            if (!pb_lfo_on(i, T[j])) {
+                if (k < 4u)
+                    p[P_M1SRC + 3u * k] = p[P_M1DST + 3u * k] = p[P_M1AMT + 3u * k] = 0;
+                continue;
+            }
+            if (k == 4u)
+                for (k = 0; k < 4u && p[P_M1SRC + 3u * k]; k++)
+                    ;
+            if (k == 4u)
+                continue;                        /* la matriz llena: no entra (no pasa con los sonidos de πbot) */
+            p[P_M1SRC + 3u * k] = src;
+            p[P_M1DST + 3u * k] = PB_LFO_MD[pb_lfo[i].dest % PB_NLD];
+            p[P_M1AMT + 3u * k] = PB_LFO_AMT[pb_lfo[i].dest % PB_NLD];
+        }
+    }
+}
+
 static void pibot_block(uint32_t n)
 {
     pb_transport(n);
@@ -988,6 +1129,7 @@ static void pibot_block(uint32_t n)
     pb_gen_block(n);
     pb_keys();
     pa_block(n);
+    pb_lfo_block(n);
 }
 
 /* al encender, después de la sesión guardada de Skiff: la canción de fábrica 0 (como el prototipo), EP en la pista 1,

@@ -94,12 +94,12 @@ static const pb_ppage PB_PP_ENV[2] = {           /* (πbot) ENV se dibuja aparte
     {"amplitud", 1, {{{"Ataque", PB_W_INS, P_ATK}, {"Decay", PB_W_INS, P_DEC}, {"Sust.", PB_W_INS, P_SUS}, {"Rel.", PB_W_INS, P_REL}}}},
     {"filtro", 1, {{{"", 0, 0}, {"Ataque", PB_W_INS, P_EG2_ATK}, {"Decay", PB_W_INS, P_EG2_DEC}, {"Sust.", PB_W_INS, P_EG2_SUS}}}},
 };
-static const pb_ppage PB_PP_LFO[1] = {
-    {"LFO", 2, {{{"Veloc.", PB_W_INS, P_LRATE}, {"Forma", PB_W_INS, P_LWAVE}, {"Altura", PB_W_INS, P_LD_PIT}, {"Filtro", PB_W_INS, P_LD_FLT}},
-                {{"Entrada", PB_W_INS, P_LFADE}, {"Volumen", PB_W_INS, P_LD_AMP}, {"Timbre", PB_W_INS, P_LD_SHP}, {"Fase", PB_W_INS, P_LPHASE}}}},
+static const pb_ppage PB_PP_LFO[2] = {           /* (πbot) las LFO de πbot: se dibujan aparte (pb_draw_lfo) */
+    {"LFO 1", 2, {{{"", 0, 0}}}},
+    {"LFO 2", 2, {{{"", 0, 0}}}},
 };
 static const pb_ppage *const PB_PF[PB_NPF] = {PB_PP_FX, PB_PP_ENV, PB_PP_LFO};
-static const uint8_t PB_PF_N[PB_NPF] = {3, 2, 1};
+static const uint8_t PB_PF_N[PB_NPF] = {3, 2, 2};
 static const char *const PB_PF_HEAD[PB_NPF] = {"FX", "ENV", "LFO"};
 
 static const pb_ppage *pb_pp(void) { return &PB_PF[pu.pfam][pu.ppage % PB_PF_N[pu.pfam]]; }
@@ -1580,11 +1580,16 @@ static void pb_freeze(uint32_t on)
 }
 
 static void pb_draw_env(void);
+static void pb_draw_lfo(void);
 static void pb_draw_par(void)
 {
     const pb_ppage *G = pb_pp();
     if (pu.pfam == PB_ENV) {
         pb_draw_env();
+        return;
+    }
+    if (pu.pfam == PB_LFO) {
+        pb_draw_lfo();
         return;
     }
     uint32_t g, k, gi = pb_grp();
@@ -1625,6 +1630,7 @@ static void pb_draw_par(void)
     }
 }
 static void pb_env_legend(pb_slot *L);
+static void pb_lfo_legend(uint32_t g, pb_slot *L);
 static void pb_par_legend(uint32_t g, pb_slot *L)
 {
     static char v[4][16];
@@ -1632,6 +1638,10 @@ static void pb_par_legend(uint32_t g, pb_slot *L)
     uint32_t k;
     if (pu.pfam == PB_ENV) {
         pb_env_legend(L);
+        return;
+    }
+    if (pu.pfam == PB_LFO) {
+        pb_lfo_legend(g, L);
         return;
     }
     L[0].l = "";
@@ -2066,6 +2076,127 @@ static void pb_env_turn(uint32_t k, int32_t d)
     }
     pb_env_save(pb.mel);
 }
+
+/* ------------------------------------------------------------------ LFO --- */
+/* las dos LFO de πbot (drawLfo del prototipo): P1 LFO 1 · P2 LFO 2. K1 forma · K2 velocidad · K3 profundidad
+ * (0 = apagada) · K4 destino; SELECT 2: K2 instrumento · K3 fase. Arriba, su forma en una ventana de compases y un
+ * punto blanco donde va */
+static const char *const PB_LSHAPE[5] = {"seno", "triáng.", "sierra", "cuadr.", "aleat."};
+static const char *const PB_LRATE[PB_NLRATE] = {"16 comp", "8 comp", "4 comp", "2 comp", "1 comp", "1/2.", "1/2",
+                                                "1/4.", "1/4", "1/8.", "1/4T", "1/8", "1/8T", "1/16", "1/16T"};
+static const char *const PB_LDEST[PB_NLD] = {"corte", "volumen", "afinación", "paneo", "eco", "espacio"};
+static const char *const PB_LTGT[4] = {"acordes", "melodía", "batería", "todos"};
+static const char *const PB_LSYNC[3] = {"libre", "compás", "acorde"};
+static const char *pb_lsync_name(const pb_lfoset *L) { return L->sync == 2u && L->tgt == 1u ? "nota" : PB_LSYNC[L->sync % 3u]; }
+
+static void pb_draw_lfo(void)
+{
+    uint32_t i = pu.ppage & 1u, T = pb_lfo_t12(&pb_lfo[i]), bar = (uint32_t)pv_meter_bar(pb.song.meter) * 3u, win, nb, b2;
+    const pb_lfoset *L = &pb_lfo[i];
+    int32_t x0 = 8, y0 = 28, w = 224, h = 100, k, uni = L->dest == PB_LD_VOL || L->dest == PB_LD_DLY || L->dest == PB_LD_REV;
+    float cyc, base = 0.0f, amp, xnow = 0.0f;
+    int32_t py = 0;
+    char b[48];
+    uint16_t c;
+    strcpy(b, i ? "LFO 2 → " : "LFO 1 → ");
+    strcat(b, PB_LTGT[L->tgt % 4u]);
+    pb_head("LFO", b, 0, PB_GRAY);
+    win = T > 96u ? T : 96u;                     /* 2 negras… : 2 compases, o un ciclo entero si es más largo */
+    if (win / T > 32u)
+        win = 48u;
+    cyc = (float)win / (float)T;
+    nb = bar ? win / bar : 0u;
+    cv_rect(x0, y0, w, h, PB_RGB(0x18, 0x18, 0x1a));
+    if (nb && nb <= 16u)
+        for (b2 = 0; b2 <= nb; b2++)
+            cv_rect(x0 + (int32_t)(b2 * (uint32_t)(w - 1) / nb), y0, 1, h, PB_LINE);
+    cv_rect(x0, y0 + h / 2, w, 1, PB_LINE);
+    if (L->depth) {
+        xnow = (float)pb_lf.cyc[i] + (float)pb_lf.ph[i] / 4294967296.0f;
+        base = (float)(int32_t)(xnow / cyc) * cyc;
+    }
+    amp = (float)(h / 2 - 8) * (L->depth ? (float)L->depth / 100.0f : 0.15f);
+    c = L->depth ? (pb_hot(1) || pb_hot(2) || pb_hot(3) ? PB_INK : PB_ACC) : PB_RGB(0x5f, 0x5e, 0x5a);
+    for (k = 0; k <= w - 2; k++) {
+        float x = base + (float)k / (float)w * cyc;
+        uint32_t cc = (uint32_t)x, ph = (uint32_t)((x - (float)cc) * 4294967295.0f);
+        int32_t y = y0 + h / 2 - (int32_t)((float)pb_lfo_val(i, ph, cc) / 32767.0f * amp);
+        if (k)
+            pb_line2(x0 + k - 1, py, x0 + k, y, c);
+        py = y;
+    }
+    if (L->depth) {                              /* dónde va */
+        int32_t px = x0 + (int32_t)((xnow - base) / cyc * (float)w), yy = y0 + h / 2 - (int32_t)((float)pb_lf.v[i] / 32767.0f * amp);
+        cv_rect(px - 2, yy - 3, 5, 7, 0xFFFFu);
+        cv_rect(px - 3, yy - 2, 7, 5, 0xFFFFu);
+    }
+    if (nb) {
+        pb_num(nb, b);
+        strcat(b, nb == 1u ? " compás" : " compases");
+        pb_text(232, y0 + h + 11, &AF_S, b, PB_GRAY, PB_BG, 'r');
+    }
+    pb_text(8, y0 + h + 11, &AF_S, uni ? "baja desde el nivel puesto" : "sube y baja", PB_GRAY, PB_BG, 'l');
+    if (L->depth) {
+        strcpy(b, PB_LSHAPE[L->shape % 5u]);
+        strcat(b, " a ");
+        strcat(b, PB_LRATE[L->rate % PB_NLRATE]);
+        strcat(b, " → ");
+        strcat(b, PB_LDEST[L->dest % PB_NLD]);
+    } else
+        strcpy(b, "apagada (sube K3 Prof.)");
+    pb_text(8, 158, &AF_M, b, PB_INK, PB_BG, 'l');
+    if (L->depth && L->tgt == 2u && L->dest == PB_LD_PIT)
+        pb_text(8, 176, &AF_S, "la batería no tiene afinación", PB_ORNG, PB_BG, 'l');
+    else {
+        strcpy(b, "fase: ");
+        strcat(b, pb_lsync_name(L));
+        strcat(b, L->sync == 1u ? " (alineada a la canción)" : L->sync == 2u ? (L->tgt == 1u ? " (con cada nota)" : " (con cada acorde)") : "");
+        pb_text(8, 176, &AF_S, b, PB_GRAY, PB_BG, 'l');
+    }
+    pb_text(8, 192, &AF_S, "SELECT: instrumento y fase", PB_GRAY, PB_BG, 'l');
+}
+static void pb_lfo_legend(uint32_t g, pb_slot *L)
+{
+    static char dp[8];
+    const pb_lfoset *F = &pb_lfo[pu.ppage & 1u];
+    if (g) {
+        L[0] = (pb_slot){"", "", 0};
+        L[1] = (pb_slot){"Instrum.", PB_LTGT[F->tgt % 4u], 0};
+        L[2] = (pb_slot){"Fase", pb_lsync_name(F), 0};
+        L[3] = (pb_slot){"", "", 0};
+        return;
+    }
+    if (F->depth)
+        pb_num(F->depth, dp);
+    else
+        strcpy(dp, "off");
+    L[0] = (pb_slot){"Forma", PB_LSHAPE[F->shape % 5u], 0};
+    L[1] = (pb_slot){"Veloc.", PB_LRATE[F->rate % PB_NLRATE], 0};
+    L[2] = (pb_slot){"Prof.", dp, 0};
+    L[3] = (pb_slot){"Dest.", PB_LDEST[F->dest % PB_NLD], 0};
+}
+static uint8_t pb_wrapu(uint32_t v, int32_t d, uint32_t n) { return (uint8_t)((((int32_t)v + d) % (int32_t)n + (int32_t)n) % (int32_t)n); }
+static void pb_lfo_turn(uint32_t k, int32_t d, uint32_t g)
+{
+    pb_lfoset *F = &pb_lfo[pu.ppage & 1u];
+    int32_t s = d > 0 ? 1 : -1;
+    if (g) {
+        if (k == 2u)
+            F->tgt = pb_wrapu(F->tgt, s, 4u);
+        else if (k == 3u)
+            F->sync = pb_wrapu(F->sync, s, 3u);
+        return;
+    }
+    if (k == 1u)
+        F->shape = pb_wrapu(F->shape, s, 5u);
+    else if (k == 2u)
+        F->rate = (uint8_t)clamp((int32_t)F->rate + s, 0, (int32_t)PB_NLRATE - 1);
+    else if (k == 3u)
+        F->depth = (uint8_t)clamp((int32_t)F->depth + d * (pb_sel_held() ? 1 : 5), 0, 100);
+    else if (k == 4u)
+        F->dest = pb_wrapu(F->dest, s, PB_NLD);
+}
+
 
 static void pb_filt_start(uint32_t ti)       /* el filtro se enciende al tocarlo: abierto, sin resonancia, pasa bajos */
 {
@@ -3101,6 +3232,8 @@ static uint32_t pb_signature(void)
     PB_MIX(pu.pfam | pu.ppage << 2 | pu.apage << 4);
     for (i = 0; i < sizeof pb_as; i++)
         PB_MIX(((const uint8_t *)&pb_as)[i]);
+    for (i = 0; i < sizeof pb_lfo; i++)
+        PB_MIX(((const uint8_t *)pb_lfo)[i]);
     if (pu.scr == PB_ARP && (pb.playing || pb_gen.on))
         PB_MIX(pb.chords);
     if (pu.scr == PB_PAR) {                               /* los valores de la página */
@@ -3113,6 +3246,8 @@ static uint32_t pb_signature(void)
                     PB_MIX((uint16_t)*pb_ps_ref(&G->s[g2][k2], &dd));
         if (pu.pfam == PB_ENV)
             PB_MIX((uint16_t)pb_fenv_amt(pb_env_trk()));
+        if (pu.pfam == PB_LFO && pb_lfo[pu.ppage & 1u].depth)   /* el punto se mueve */
+            PB_MIX((uint16_t)(pb_lf.ph[pu.ppage & 1u] >> 25) ^ (uint16_t)pb_lf.cyc[pu.ppage & 1u]);
     }
     if (pu.scr == PB_EDIT) {
         const int16_t *tp = trk[pb_ed_trk()].p;
@@ -3583,6 +3718,10 @@ static void pb_turn(uint32_t k, int32_t d)
         pb_env_turn(k, d);
         return;
     }
+    if (pu.scr == PB_PAR && pu.pfam == PB_LFO) {
+        pb_lfo_turn(k, d, g);
+        return;
+    }
     if (pu.scr == PB_PAR) {                       /* (las de 0–127 de a 4; con SEL, de a 1) */
         const param_desc_t *dd;
         const pb_ppage *G = pb_pp();
@@ -3779,6 +3918,7 @@ static void pibot_input(void)
                                          "REC", "OCT-", "OCT+"};
     uint32_t pressed = fm1_input_edges(0), b, held = (uint32_t)pb_sel_held();
     (void)fm1_input_note_edges();                 /* (las teclas las lee pibot_block) */
+    pb_lfo_slots();                               /* las LFO de πbot en la matriz de cada pista */
     pb.shift = (uint8_t)held;
     pb_undo_frame();
     pu_u.ftag = 0;

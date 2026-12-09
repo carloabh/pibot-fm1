@@ -471,3 +471,22 @@ Tres reglas: si algo existe, se ve; el mismo gesto hace lo mismo en todas partes
   filtro; en FM6 sube el nivel de modulación (su brillo). El release de ENV 2 sigue al de amplitud.
 - Cada familia guarda la suya: lo que se gire en ENV queda para esa familia; al cambiar de familia y volver, vuelve.
   Si nunca se tocó, la familia trae la del sonido. (Por ahora esa memoria es de la sesión: no se guarda con la canción.)
+
+## Port 17: las dos LFO del prototipo
+- LFO ya no muestra la LFO de Skiff de cada pista: como el prototipo (LFOS, drawLfo), dos LFO. P1 LFO 1 · P2 LFO 2:
+  K1 forma (seno, triángulo, sierra, cuadrada, aleatoria) · K2 velocidad (16 compases a 1/16T; los compases siguen
+  la métrica) · K3 profundidad (0 = apagada) · K4 destino (corte, volumen, afinación, paneo, eco, espacio) · SELECT 2:
+  K2 instrumento (acordes, melodía, batería, todos) · K3 fase (libre; compás, desde PLAY; acorde, con cada acorde, o
+  "nota" si es solo de la melodía). Arriba la forma, con el punto blanco donde va; avisa si la batería no tiene
+  afinación. De fábrica, apagadas (LFO 1 seno 1 compás → corte de acordes; LFO 2 triángulo 2 comp → volumen de la
+  melodía). Se guardan con la canción (registro versión 3; las canciones de antes se leen con las LFO apagadas).
+- (técnico) Skiff tiene una LFO por pista y no sigue el compás de πbot ni se reinicia con el acorde, así que la señal
+  se calcula en πbot una vez por bloque y entra por la matriz de modulación de cada pista: dos fuentes nuevas, PB1 y
+  PB2, agregadas al final de la lista de Skiff (mod.c, params.c, marcadas "(πbot)"). πbot pone y saca su lugar en la
+  matriz. Corte ±3 octavas a fondo; afinación ±50 cents; volumen, eco y espacio bajan desde el nivel puesto.
+- Diferencias con el prototipo: el corte es el filtro del motor (en FM6, el nivel de modulación), no el filtro de FX;
+  si el filtro ya está abierto, la mitad de arriba no se oye (el prototipo bajaba el centro). La afinación va de a
+  1/16 de semitono (la matriz de Skiff no tiene más fino). La LFO propia de cada sonido de Skiff sigue sonando como
+  venga en el sonido.
+- (aparato) Por verificar en el FM-1: que corte y volumen muevan la batería (el motor DRUM pasa por la matriz, pero
+  no lo medí).
