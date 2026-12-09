@@ -16,6 +16,13 @@
 #define PB_VEL_MEL 100u                      /* prototipo: noteOn(n, 100) en la melodía */
 #define PB_VEL_LIVE 85u                      /* prototipo: noteOn(x, 85) al tocar, 90 al reproducir */
 #define PB_VEL_PLAY 90u
+#define PB_GRACE (FS * 12u / 1000u)            /* (Port 21) 12 ms: la blanca espera a sus negras */
+#define PB_RGRACE (FS * 50u / 1000u)           /* 50 ms: soltar una negra cambia el acorde */
+/* el volumen de cada pista (LEVEL de Skiff: 112 = 0 dB, pasos de 0,5 dB), medido en el simulador (Port 21): la melodía,
+ * una nota, a la par del acorde que la acompaña; la batería un poco debajo */
+#define PB_LV_CHORD 100
+#define PB_LV_MEL 114
+#define PB_LV_DRUM 102
 
 /* las 27 teclas del FM-1 (F3..G5) por semitono desde F3: las negras como BLACK_NOTE del prototipo; las blancas, el
  * resto, en orden (el WHITE_NOTE del prototipo es la escala de la melodía, no la posición de la tecla) */
@@ -43,8 +50,13 @@ static struct {
     int8_t kind[27], idx[27];                /* por tecla: 'w' o 'b' y su índice */
     uint32_t prev;                           /* las teclas del bloque anterior */
     uint16_t mods;
-    int8_t inv;
+    int8_t inv;                              /* de las negras 4 y 5 apretadas: 1, 2, las dos 3 (pb_recalc_mods) */
     uint8_t pedal;
+    /* (Port 21) el teclado en la práctica: la blanca suena PB_GRACE después (las negras que llegan en ese rato entran
+     * en el acorde); una negra soltada cambia el acorde PB_RGRACE después (si la blanca se suelta antes, el acorde
+     * termina como estaba, sin notas fantasma) */
+    uint8_t gpend, gk;                       /* una blanca esperando su gracia, cuál */
+    uint32_t grace, rgrace;                  /* muestras que faltan */
     pb_held_t held[27];                      /* por tecla blanca apretada (o sostenida) */
     uint8_t sus[27];                         /* teclas blancas soltadas con el sostén apretado: siguen sonando */
     uint8_t playing;
@@ -90,6 +102,16 @@ static pv_key pb_key(void)                   /* ctxKey del prototipo: sonando, l
     return pb.song.part[pb.part].key;
 }
 
+/* (Port 21) el acorde de la blanca con los modificadores de ahora; las dos inversiones en una tríada: la segunda */
+static void pb_chord(uint8_t white, pv_chord *c)
+{
+    int nt;
+    pv_palette_chord(white, pb.mods, pb.inv, c);
+    nt = pv_chord_ntones(c);
+    if (c->inv >= nt)
+        c->inv = (int8_t)(nt - 1);
+}
+
 /* REC en SEQ (w_rec_append / w_rec_replace del prototipo): sobre un acorde lo reemplaza conservando su duración y pasa
  * al siguiente; sobre "+" agrega al final */
 static void pb_rec_write(pb_held_t *h)
@@ -105,12 +127,12 @@ static void pb_rec_write(pb_held_t *h)
             pb.full = 1;
             return;
         }
-        pv_palette_chord(h->white, pb.mods, pb.inv, &P->ch[P->n]);
+        pb_chord(h->white, &P->ch[P->n]);
         h->rec = (int8_t)P->n++;
         pb.csel = (int8_t)P->n;
     } else {
         uint8_t mul = P->ch[pb.csel].mul;
-        pv_palette_chord(h->white, pb.mods, pb.inv, &P->ch[pb.csel]);
+        pb_chord(h->white, &P->ch[pb.csel]);
         P->ch[pb.csel].mul = mul;
         h->rec = pb.csel++;
     }
@@ -124,7 +146,7 @@ static void pb_rec_rewrite(const pb_held_t *h)
     if (h->rec < 0 || h->rec >= P->n || !pb.rec || !pb.seq)
         return;
     mul = P->ch[h->rec].mul;
-    pv_palette_chord(h->white, pb.mods, pb.inv, &P->ch[h->rec]);
+    pb_chord(h->white, &P->ch[h->rec]);
     P->ch[h->rec].mul = mul;
 }
 
@@ -425,14 +447,48 @@ static void pb_notes_off(pb_held_t *h)
     h->on = 0;
 }
 
+/* (Port 21) las voces: Skiff suena 16 a la vez con dos núcleos (8 con uno, el navegador), y cada motor tiene su tope
+ * (FM6 6, VOICE 4, PHYS y GRAIN 3). Un acorde de πbot llega a 8 notas (bajo + 7). Si no caben, Skiff le quita una al
+ * azar (la más vieja); aquí se eligen antes: los acordes dejan lugar a la melodía y la batería (3 voces) */
+static uint32_t pb_vcap(void)
+{
+    uint32_t c = trk_nvoice(&trk[PB_CHORD_TRK]), b = VOICE_BUDGET - 3u;
+    return c < b ? c : b;
+}
+/* deja el acorde en cap notas, quitando lo que menos se oye que falta: primero la nota que dobla al bajo, después la
+ * quinta justa, la fundamental arriba, la novena; si aún sobra, las de arriba. El bajo, la tercera, la séptima y los
+ * colores pedidos quedan. root: la fundamental (0..11) */
+static uint32_t pb_fit(uint8_t *ns, uint32_t n, uint32_t root, uint32_t cap)
+{
+    static const int8_t DROP[4] = {-1, 7, 0, 2};
+    uint32_t pass, i, j;
+    for (pass = 0; n > cap && pass < 4u; pass++)
+        for (i = n; i-- > 1u && n > cap;) {
+            uint32_t iv = (ns[i] + 12u - root % 12u) % 12u;
+            if (pass ? iv == (uint32_t)DROP[pass] : ns[i] % 12u == ns[0] % 12u) {
+                for (j = i; j + 1u < n; j++)
+                    ns[j] = ns[j + 1u];
+                n--;
+            }
+        }
+    return n > cap ? cap : n;
+}
+static uint32_t pb_fit_chord(pv_key key, const pv_chord *c, uint8_t *ns, uint32_t n)
+{
+    pv_resolved r;
+    pv_resolve(key, c, &r);
+    return pb_fit(ns, n, r.root_pc, pb_vcap());
+}
+
 /* el acorde de la blanca con los modificadores de ahora; sólo entran y salen las notas que cambian */
 static void pb_voice(pb_held_t *h, int fresh)
 {
     pv_chord c;
     uint8_t ns[PV_MAX_NOTES + 1];
     uint32_t n, i, j;
-    pv_palette_chord(h->white, pb.mods, pb.inv, &c);
+    pb_chord(h->white, &c);
     n = (uint32_t)pv_voice(pb_key(), &c, &pb.vs, ns);
+    n = pb_fit_chord(pb_key(), &c, ns, n);
     pv_chord_name(pb_key(), &c, pb.lastname);
     if (fresh) {
         h->arp = (uint8_t)pb_live_arp_ok();
@@ -502,17 +558,42 @@ static void pb_release_sustained(void)
 
 static void pb_recalc_mods(uint32_t cur)
 {
-    uint32_t k;
+    uint32_t k, inv = 0;
     pb.mods = 0;
     for (k = 0; k < 27u; k++)
-        if (((cur >> k) & 1u) && pb.kind[k] == 'b' && ((uint32_t)pb.idx[k] != PB_PEDAL_KEY || pb.ped_tonic))
-            pb.mods |= PB_BLACK_MOD[(uint32_t)pb.idx[k]];
+        if (((cur >> k) & 1u) && pb.kind[k] == 'b') {
+            uint32_t i = (uint32_t)pb.idx[k];
+            if (i == 3u || i == 4u)              /* (Port 21) inv1, inv2; las dos: la tercera (con séptima) */
+                inv |= i - 2u;
+            else if (i != PB_PEDAL_KEY || pb.ped_tonic)
+                pb.mods |= PB_BLACK_MOD[i];
+        }
+    pb.inv = (int8_t)inv;
+}
+
+/* (Port 21) un acorde a la vez, como en un teclado de acordes: suena la última blanca apretada; al soltarla vuelve la
+ * que sigue apretada (la más reciente). Con el FM-1 (matriz con diodos, sin fantasmas) dos blancas juntas son dos
+ * teclas de verdad: el legato de una a otra cambia el acorde sin hueco y sin dos acordes encimados */
+static void pb_fire(void)                    /* la blanca que esperaba su gracia suena */
+{
+    uint32_t j, k = pb.gk;
+    if (!pb.gpend)
+        return;
+    pb.gpend = 0;
+    pb.rgrace = 0;
+    pb_release_sustained();                  /* una blanca nueva reemplaza lo sostenido */
+    for (j = 0; j < 27u; j++)                /* y al acorde que sonaba: sigue apretada, callada */
+        if (pb.held[j].on)
+            pb_notes_off(&pb.held[j]);
+    pb_voice(&pb.held[k], 1);
+    pb_rec_write(&pb.held[k]);
 }
 
 static void pb_key_down(uint32_t k, uint32_t cur)
 {
     uint32_t i = (uint32_t)pb.idx[k];
     if (pb.kind[k] == 'b') {
+        pb.rgrace = 0;                       /* lo que esperaba al soltar otra negra entra ahora, con ésta */
         if (i == PB_PEDAL_KEY) {             /* el sostén sostiene; con SEL, además deja el bajo en la tónica */
             pb.pedal = 1;
             if (pb.shift) {
@@ -524,24 +605,23 @@ static void pb_key_down(uint32_t k, uint32_t cur)
             }
             return;
         }
-        if (PB_BLACK_MOD[i])
-            pb_recalc_mods(cur);
-        else
-            pb.inv = (int8_t)(i - 2u);       /* negras 4 y 5: inv1, inv2 */
-        pb_revoice(0);                       /* con una blanca apretada, el modificador la cambia en el acto */
+        pb_recalc_mods(cur);
+        pb_revoice(0);                       /* con una blanca sonando, el modificador la cambia en el acto */
         return;
     }
-    pb_release_sustained();                  /* una blanca nueva reemplaza lo sostenido */
+    if (pb.gpend && pb.gk != k)              /* dos blancas en la misma gracia: suena la primera y la reemplaza ésta */
+        pb_fire();
     if (pb.held[k].on)
         pb_notes_off(&pb.held[k]);
     pb.held[k].white = (uint8_t)i;
-    pb_voice(&pb.held[k], 1);
-    pb_rec_write(&pb.held[k]);
+    pb.gk = (uint8_t)k;
+    pb.gpend = 1;
+    pb.grace = PB_GRACE;
 }
 
 static void pb_key_up(uint32_t k, uint32_t cur)
 {
-    uint32_t i = (uint32_t)pb.idx[k];
+    uint32_t i = (uint32_t)pb.idx[k], j, best = 27u;
     if (pb.kind[k] == 'b') {
         if (i == PB_PEDAL_KEY) {
             pb.pedal = 0;
@@ -549,23 +629,50 @@ static void pb_key_up(uint32_t k, uint32_t cur)
                 pb.ped_tonic = 0;
                 pb_recalc_mods(cur);
             }
-        } else if (PB_BLACK_MOD[i])
-            pb_recalc_mods(cur);
-        else
-            pb.inv = 0;
-        pb_revoice(1);
-        if (i == PB_PEDAL_KEY)
+            pb_revoice(1);
             pb_release_sustained();
+            return;
+        }
+        pb_recalc_mods(cur);
+        pb.rgrace = PB_RGRACE;               /* el cambio, en un momento: si la blanca se suelta antes, no hay cambio */
         return;
     }
+    if (pb.gpend && pb.gk == k)              /* un toque más corto que la gracia: suena igual */
+        pb_fire();
     pb.held[k].rec = -1;
-    if (!pb.held[k].on)
+    if (!pb.held[k].on)                      /* una blanca callada (otra más nueva manda): nada que soltar */
         return;
     if (pb.pedal) {                          /* sostén apretado: sigue sonando */
         pb.sus[k] = 1;
         return;
     }
     pb_notes_off(&pb.held[k]);
+    pb.rgrace = 0;
+    for (j = 0; j < 27u; j++)                /* vuelve la blanca más reciente de las que siguen apretadas */
+        if (j != k && ((cur >> j) & 1u) && pb.kind[j] == 'w' && !pb.held[j].on && !pb.sus[j] &&
+            (best == 27u || pb.held[j].ord > pb.held[best].ord))
+            best = j;
+    if (best < 27u)
+        pb_voice(&pb.held[best], 1);
+}
+
+/* (Port 21) los tiempos de gracia, por bloque de audio */
+static void pb_keys_time(uint32_t n)
+{
+    if (pb.gpend) {
+        if (pb.grace > n)
+            pb.grace -= n;
+        else
+            pb_fire();
+    }
+    if (pb.rgrace) {
+        if (pb.rgrace > n)
+            pb.rgrace -= n;
+        else {
+            pb.rgrace = 0;
+            pb_revoice(1);
+        }
+    }
 }
 
 /* melodía: cada tecla, su nota (F3 + semitonos, por la octava); con la escala fija, a la escala de la tonalidad */
@@ -604,6 +711,8 @@ static void pb_mel_keys(uint32_t cur, uint32_t ch)
 static void pb_keys_off(void)
 {
     uint32_t k;
+    pb.gpend = 0;
+    pb.rgrace = 0;
     for (k = 0; k < 27u; k++) {
         pb.sus[k] = 0;
         if (pb.held[k].on)
@@ -699,7 +808,7 @@ static void pb_tick(void)
     }
     if (ev & PV_EV_CHORD) {                  /* acorde nuevo: suelta el anterior, el ARP toca el nuevo */
         memcpy(pb.up, pb.pl.notes, pb.pl.nnotes);
-        pb.nup = pb.pl.nnotes;
+        pb.nup = (uint8_t)pb_fit_chord(pb.pl.cur_key, &pb.pl.cur, pb.up, pb.pl.nnotes);   /* (Port 21) */
         pa_chord(pb.up, pb.nup, 0);
         pb.last[0] = pb.nup;
         memcpy(pb.last + 1, pb.up, pb.nup);
@@ -1316,6 +1425,7 @@ static void pibot_block(uint32_t n)
     pb_aud_block(n);
     pb_gen_block(n);
     pb_keys();
+    pb_keys_time(n);
     pa_block(n);
     pb_lfo_block(n);
 }
@@ -1323,6 +1433,8 @@ static void pibot_block(uint32_t n)
 /* al encender, después de la sesión guardada de Skiff: la canción de fábrica 0 (como el prototipo), EP en la pista 1,
  * batería en la 4, el tempo de la canción */
 static uint32_t pb_boot_t0;
+static void pb_snd_apply(uint32_t dest);   /* (pibot_ui.c) */
+static void pb_snd_sends(uint32_t dest);
 static void pibot_boot(void)
 {
     uint32_t i, k;
@@ -1341,10 +1453,12 @@ static void pibot_boot(void)
     }
     pv_factory_load(0, &pb.song);
     host_tracks_init();                      /* pistas vacías: el secuenciador de Skiff no toca nada propio */
-    host_preset(&trk[PB_CHORD_TRK], ENGI_FM6, 0);   /* FM6 TINE EP (docs/PLAN.md: EP) */
-    trk[PB_CHORD_TRK].p[P_VOICE] = V_POLY;
-    host_preset(&trk[PB_MEL_TRK], 0u, 8u);   /* ANALOG SYNTH PLUCK (eng_analog.c) */
+    pb_snd_apply(0);                         /* (Port 21) los sonidos de fábrica (pibot_ui.c pb_snd: Piano y Viento), */
+    pb_snd_apply(1);                         /* con su volumen */
+    pb_snd_sends(0);
+    pb_snd_sends(1);
     host_drums(&trk[PB_DRUM_TRK]);
+    trk[PB_DRUM_TRK].p[P_LEVEL] = PB_LV_DRUM;
     song.g[G_BPM] = pb.song.bpm;
     pb_gen.drums = 1;
     pb_as = PB_ARP0;

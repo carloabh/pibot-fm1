@@ -10,7 +10,9 @@
 /* ------------------------------------------------------------ sizes --- */
 #define NVOICE 16                /* voices per part ((2.5) 16: a chord's tails and the next chord, 8 before); the budget
                                   * shared by all parts: VOICES_1CORE, VOICES_2CORE */
+#ifndef VOICES_1CORE             /* (πbot) its simulator: the FM-1's 16 (pibot/tools/build_emu.sh) */
 #define VOICES_1CORE 8u          /* (2.5) the shared budget with one core (NVOICE's 8 before) */
+#endif
 #define UNI_NV 8u                /* (2.5) UNISON's voices at most (mono_play: its spread and level as before) */
 #define NTRK 6                   /* tracks (the formats and the protocol count these): every track is a part;
                                   * (Skiff phase 6) T5 and T6 light (NHEAVY) */

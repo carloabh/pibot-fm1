@@ -753,6 +753,37 @@ EXPORT int32_t web_pb_fxt(uint32_t i)   /* (πbot) los tipos de FX; 4: cinta | s
     return song.g[i == 5u ? G_DMODE : i == 6u ? G_RTYPE : G_CMODE];
 }
 EXPORT uint32_t web_pb_boot(void) { return (uint32_t)pb_boot_live(); }   /* (πbot) la pantalla de arranque */
+EXPORT uint32_t web_pb_voices(uint32_t f)   /* (πbot) voces: 0 sonando (todas), 1 dadas por perdidas, 2 reiniciadas,
+                                             * 3 el presupuesto, 4..7 las que suenan en la pista f-4 */
+{
+    uint32_t i, n = 0;
+    if (f == 0u) return voices_busy();
+    if (f == 1u) return voice_kills;
+    if (f == 2u) return voice_steals;
+    if (f == 3u) return VOICE_BUDGET;
+    for (i = 0; i < NVOICE; i++)
+        n += trk[(f - 4u) % NTRK].v[i].active && trk[(f - 4u) % NTRK].v[i].stage != 4u;
+    return n;
+}
+EXPORT uint32_t web_pb_factory(uint32_t i)   /* (πbot) las pruebas: carga la canción de fábrica i (como SAVE) */
+{
+    if ((int)i >= pv_factory_count())
+        return 0;
+    pb_stop_now();
+    pv_factory_load((int)i, &pb.song);
+    song.g[G_BPM] = pb.song.bpm;
+    pb.part = 0;
+    return 1;
+}
+EXPORT void web_pb_snd_set(uint32_t dest, uint32_t fam, uint32_t var)   /* (πbot) las pruebas: el sonido */
+{
+    pb_snd[dest & 1u].fam = (uint8_t)(fam % PB_NFAM);
+    pb_snd[dest & 1u].var = (uint8_t)(var % PB_FAMS[fam % PB_NFAM].n);
+    pb_snd_apply(dest & 1u);
+}
+EXPORT uint32_t web_pb_nfam(uint32_t f) { return f < PB_NFAM ? PB_FAMS[f].n : (uint32_t)PB_NFAM; }
+EXPORT void web_pb_set_mel(uint32_t on) { pb_set_mel(on); }
+EXPORT void web_pb_cut(uint32_t m) { perf_cut = (uint8_t)m; }   /* (πbot) las pruebas: las pistas mudas (bits) */
 EXPORT uint32_t web_pb_arpn(void) { return pa.lastnote; }   /* (πbot) ARP: la última nota que encendió */
 EXPORT uint32_t web_pb_arp(uint32_t f) { const uint8_t *a = &pb_as.mode; return f < 5u ? a[f] : pu.apage; }   /* (πbot) */
 EXPORT int32_t web_tp(uint32_t t, uint32_t id) { return trk[t % NTRK].p[id % P_COUNT]; }   /* (πbot) FX ENV LFO */

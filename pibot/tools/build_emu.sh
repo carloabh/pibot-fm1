@@ -13,7 +13,8 @@ OUT=build/pibot
 mkdir -p "$OUT/fonts"
 # la fuente de Skiff con las letras de πbot (á é í ó ú ñ ¿ ¡ × ∞), antes que la de build/gen
 [ build/pibot-gen/ui_fonts.h -nt pibot/tools/gen_font.py ] || "${PYTHON:-python3}" pibot/tools/gen_font.py build/pibot-gen/ui_fonts.h
-set -- -O2 -ffp-contract=off -std=gnu99 -w -DPIBOT=1 "-DFELUCCA_VERSION=\"$VERSION\"" \
+# el navegador corre un núcleo; el FM-1, dos (16 voces, CPU2_DEFAULT): el simulador cuenta las voces del FM-1
+set -- -O2 -ffp-contract=off -std=gnu99 -w -DPIBOT=1 -DVOICES_1CORE=16u "-DFELUCCA_VERSION=\"$VERSION\"" \
     -Ibuild/pibot-gen -Ibuild/gen -Ifirmware/src -Ipibot/core \
     web/emu/felucca_web.c pibot/core/pivot_core.c pibot/core/pivot_gen.c pibot/core/pivot_drum.c
 if command -v emcc >/dev/null 2>&1 && [ -z "$PIBOT_ZIG" ]; then

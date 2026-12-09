@@ -1453,22 +1453,31 @@ static void pb_draw_gen(void)
 }
 
 /* el sonido (hito 3, docs/PLAN.md "Sonidos"): cada familia de πbot apunta a presets de Skiff (motor, preset); la
- * variante elige entre ellos. Primera propuesta, a escuchar: Skiff no tiene muestras de piano en 1 MiB */
-#define PB_ANALOG 0u                         /* engines.c ENGINES[0] */
-typedef struct { uint8_t eng, pre; } pb_pre;
-typedef struct { const char *name; uint8_t n; pb_pre v[4]; } pb_fam;
+ * variante elige entre ellos. (Port 21) Para acordes, sólo motores sin tope corto de voces (SAMPLE, ANALOG, WHEEL,
+ * PHASE; FM6 con su tope de 6, que pb_fit respeta); VOICE (4) sólo en Solista, que es para la melodía. lv: el volumen
+ * de ese preset, en pasos de LEVEL (0,5 dB) sobre el de su pista, medido para que todos suenen parejo (PB_LV_*) */
+#define PB_ANALOG 0u                         /* engines.c ENGINES[] */
+#define PB_PHASE 2u
+#define PB_LOFI 3u
+#define PB_SAMPLE 4u
+#define PB_VOX 5u
+#define PB_WHEEL 7u
+typedef struct { uint8_t eng, pre; int8_t lv; } pb_pre;
+typedef struct { const char *name; uint8_t n; pb_pre v[5]; } pb_fam;
 static const pb_fam PB_FAMS[] = {
-    {"Piano", 3, {{ENGI_FM6, 9}, {ENGI_FM6, 0}, {PB_ANALOG, 5}}},                          /* GLASS KEYS, TINE EP, SINE KEY */
-    {"EP", 3, {{ENGI_FM6, 0}, {ENGI_FM6, 9}, {ENGI_FM6, 10}}},                             /* TINE EP, GLASS KEYS, ISOTOPE */
-    {"Pad", 4, {{PB_ANALOG, 1}, {PB_ANALOG, 17}, {ENGI_FM6, 4}, {PB_ANALOG, 14}}},          /* SOFT PAD, SUNSET PAD, PAD, DARK STRINGS */
-    {"Órgano", 1, {{ENGI_FM6, 6}}},                                                         /* FM ORGAN */
-    {"Cuerdas", 3, {{PB_ANALOG, 11}, {PB_ANALOG, 3}, {PB_ANALOG, 14}}},                     /* STRINGS, PWM STR, DARK STRINGS */
-    {"Pluck", 3, {{PB_ANALOG, 8}, {ENGI_FM6, 7}, {ENGI_FM6, 5}}},                           /* SYNTH PLUCK, NYLON PICK, FM MARIMBA */
-    {"Campana", 2, {{ENGI_FM6, 1}, {ENGI_FM6, 8}}},                                         /* GLASS BELL, GRAVE BELL */
-    {"Drone", 2, {{PB_ANALOG, 10}, {ENGI_FM6, 11}}},                                        /* WIND SWEEP, DARK MATTER */
+    {"Piano", 4, {{PB_SAMPLE, 0, 0}, {PB_SAMPLE, 5, -3}, {ENGI_FM6, 9, 1}, {PB_PHASE, 8, 0}}},                  /* PIANO, LOFI PIANO, GLASS KEYS, SOFT KEYS */
+    {"EP", 3, {{ENGI_FM6, 0, 0}, {PB_ANALOG, 5, 0}, {ENGI_FM6, 10, 10}}},                                   /* TINE EP, SINE KEY, ISOTOPE */
+    {"Pad", 3, {{PB_ANALOG, 1, 1}, {PB_ANALOG, 17, -2}, {ENGI_FM6, 4, 9}}},                                 /* SOFT PAD, SUNSET PAD, PAD */
+    {"Órgano", 4, {{PB_WHEEL, 1, 5}, {PB_WHEEL, 2, 2}, {PB_WHEEL, 0, 2}, {ENGI_FM6, 6, 15}}},                /* JAZZ PERC, GOSPEL, FULL ORGAN, FM ORGAN */
+    {"Cuerdas", 4, {{PB_ANALOG, 11, -3}, {PB_ANALOG, 3, -2}, {PB_PHASE, 2, -5}, {PB_ANALOG, 14, 1}}},         /* STRINGS, PWM STR, PD STRINGS, DARK STRINGS */
+    {"Pluck", 4, {{PB_ANALOG, 8, 7}, {ENGI_FM6, 7, 13}, {ENGI_FM6, 5, 11}, {PB_SAMPLE, 9, 2}}},              /* SYNTH PLUCK, NYLON PICK, FM MARIMBA, KOTO */
+    {"Campana", 4, {{ENGI_FM6, 1, 10}, {PB_SAMPLE, 6, 2}, {PB_PHASE, 4, 8}, {ENGI_FM6, 8, 9}}},             /* GLASS BELL, MUSIC BOX, PD BELL, GRAVE BELL */
+    {"Drone", 2, {{PB_ANALOG, 10, -2}, {ENGI_FM6, 11, 14}}},                                                 /* WIND SWEEP, DARK MATTER */
+    {"Viento", 5, {{PB_SAMPLE, 2, 1}, {PB_SAMPLE, 3, 0}, {PB_WHEEL, 3, 8}, {PB_WHEEL, 7, 1}, {PB_ANALOG, 9, 2}}},   /* FLUTE, SAX, SOFT FLUTE, CLARINET, SYNTH BRASS */
+    {"Solista", 4, {{PB_ANALOG, 16, -3}, {PB_ANALOG, 0, -1}, {PB_LOFI, 0, 1}, {PB_VOX, 1, -9}}},              /* NEON LEAD, SAW LEAD, PULSE LD, VOX LEAD */
 };
 #define PB_NFAM (sizeof PB_FAMS / sizeof PB_FAMS[0])
-static struct { uint8_t fam, var; } pb_snd[2] = {{1, 0}, {5, 0}};   /* acordes: EP; melodía: Pluck (el prototipo) */
+static struct { uint8_t fam, var; } pb_snd[2] = {{0, 0}, {8, 0}};   /* (Port 21) acordes: Piano; melodía: Viento */
 
 static const pb_pre *pb_snd_pre(uint32_t dest) { return &PB_FAMS[pb_snd[dest].fam].v[pb_snd[dest].var]; }
 static const char *pb_snd_preset_name(uint32_t dest)
@@ -1496,6 +1505,21 @@ static void pb_snd_apply(uint32_t dest)
     for (i = 0; i < (filt ? 8u : 3u); i++)       /* los envíos siempre; el filtro y su drive, si estaba puesto */
         t->p[KP[i]] = keep[i];
     pb_env_load(dest);                           /* la envolvente que esta familia ya tenía */
+    {                                            /* (Port 21) el volumen: el de la pista más el del preset */
+        int32_t lv = (dest ? PB_LV_MEL : PB_LV_CHORD) + P->lv;
+        t->p[P_LEVEL] = (int16_t)(lv < 1 ? 1 : lv > 127 ? 127 : lv);
+    }
+}
+/* (Port 21) al encender: los envíos (chorus, delay, reverb) que trae el preset; después, cambiar de sonido los conserva */
+static void pb_snd_sends(uint32_t dest)
+{
+    static int16_t p[P_COUNT];
+    const pb_pre *P = pb_snd_pre(dest);
+    track_t *t = &trk[dest ? PB_MEL_TRK : PB_CHORD_TRK];
+    preset_fill(p, ENGINES[P->eng], P->pre);
+    t->p[P_CHOR] = p[P_CHOR];
+    t->p[P_DLY] = p[P_DLY];
+    t->p[P_REV] = p[P_REV];
 }
 static void pb_snd_step(uint32_t dest, int fam, int d)
 {
@@ -1989,7 +2013,7 @@ static void pb_tp_turn(uint32_t ti, uint32_t id, int32_t d)     /* los rangos la
 #define PB_MD_CUT 2                              /* N_MDST: CUT */
 static const uint8_t PB_ENV_ID[2][4] = {{P_ATK, P_DEC, P_SUS, P_REL}, {0, P_EG2_ATK, P_EG2_DEC, P_EG2_SUS}};
 static const char *const PB_ENV_L[2][4] = {{"Ataque", "Decay", "Sust.", "Rel."}, {"Cantidad", "Ataque", "Decay", "Sust."}};
-static struct { uint8_t ok; int16_t v[9]; } pb_envmem[2][8];     /* por instrumento y familia */
+static struct { uint8_t ok; int16_t v[9]; } pb_envmem[2][PB_NFAM];   /* por instrumento y familia */
 static const uint8_t PB_ENVMEM_ID[8] = {P_ATK, P_DEC, P_SUS, P_REL, P_EG2_ATK, P_EG2_DEC, P_EG2_SUS, P_EG2_REL};
 
 static uint32_t pb_env_trk(void) { return pb.mel ? PB_MEL_TRK : PB_CHORD_TRK; }
@@ -2025,7 +2049,7 @@ static void pb_fenv_set(uint32_t ti, int32_t a)
 }
 static void pb_env_save(uint32_t dest)           /* al girar: la de esta familia */
 {
-    uint32_t ti = dest ? PB_MEL_TRK : PB_CHORD_TRK, f = pb_snd[dest].fam % 8u, i;
+    uint32_t ti = dest ? PB_MEL_TRK : PB_CHORD_TRK, f = pb_snd[dest].fam % PB_NFAM, i;
     for (i = 0; i < 8u; i++)
         pb_envmem[dest][f].v[i] = trk[ti].p[PB_ENVMEM_ID[i]];
     pb_envmem[dest][f].v[8] = (int16_t)pb_fenv_amt(ti);
@@ -2033,7 +2057,7 @@ static void pb_env_save(uint32_t dest)           /* al girar: la de esta familia
 }
 static void pb_env_load(uint32_t dest)           /* al llegar a la familia: la suya, si ya la tenía */
 {
-    uint32_t ti = dest ? PB_MEL_TRK : PB_CHORD_TRK, f = pb_snd[dest].fam % 8u, i;
+    uint32_t ti = dest ? PB_MEL_TRK : PB_CHORD_TRK, f = pb_snd[dest].fam % PB_NFAM, i;
     if (!pb_envmem[dest][f].ok)
         return;
     for (i = 0; i < 8u; i++)

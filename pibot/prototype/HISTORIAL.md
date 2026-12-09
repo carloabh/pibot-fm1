@@ -541,3 +541,27 @@ Tres reglas: si algo existe, se ve; el mismo gesto hace lo mismo en todas partes
   lienzo no tiene transparencias): un borde verde oscuro hace de brillo y el fondo va a rayas.
 - (aparato) En el FM-1, antes de esta pantalla todavía aparece el logo de Skiff (main.c draw_splash, ~0,4 s); en el
   hito 5 se decide si se reemplaza.
+
+## Port 21: el teclado en la práctica, las voces, los sonidos y el volumen
+- Documento nuevo `pibot/docs/COMO_FUNCIONA.md`: el enfoque (la canción en armonía, la modulación como objeto de
+  primera clase), cómo se arma una canción, y los límites aceptados como decisiones de diseño (sin bajo ni
+  contramelodía escritos, melodía en vivo, generador por reglas, batería escrita), con cómo se resolverían.
+- Teclado, según lo que el FM-1 permite (matriz con diodos, sin velocidad, rebote de 1–9 ms):
+  - un acorde a la vez: manda la última blanca; al soltarla vuelve la que sigue apretada (antes, dos blancas
+    sonaban dos acordes encimados);
+  - la blanca espera 12 ms a sus negras: lo apretado "junto" se ataca una vez;
+  - soltar una negra cambia el acorde 50 ms después: al soltar todo ya no aparecen notas fantasma;
+  - las inversiones salen de las teclas apretadas; inv1 + inv2 = tercera inversión (en tríada, segunda). Antes,
+    soltar una borraba la otra.
+- Voces: el acorde se ajusta a lo que cabe (tope del motor, y 16 − 3 voces para melodía y batería) quitando en
+  orden la nota que dobla al bajo, la quinta, la fundamental de arriba, la novena; antes Skiff quitaba una al azar.
+  También en la canción. El simulador cuenta 16 voces como el FM-1 con dos núcleos (antes 8).
+  Medido: canciones de fábrica con batería, máximo 9 de 16, ninguna perdida.
+- Sonidos: piano de muestras de Skiff para los acordes y flauta para la melodía de fábrica; Órgano con el motor
+  WHEEL; familias nuevas Viento y Solista; fuera de los acordes los motores de 3 voces. Arreglado: la memoria de
+  envolvente por familia tenía lugar para 8 familias.
+- Volumen: cada preset trae su ajuste medido (había hasta 12 dB de diferencia); pistas: acordes −6 dB, melodía
+  +1 dB, batería −5 dB. Al encender, los envíos a reverb y delay son los del preset (el piano quedaba seco).
+- (técnico) `firmware/src/core.h`: `VOICES_1CORE` se puede definir desde afuera (πbot); `build_emu.sh` lo pone en 16.
+  Exportes de prueba nuevos: voces, cargar canción de fábrica, elegir sonido, silenciar pistas.
+- (aparato) Falta medir la CPU con piano de muestras u órgano WHEEL y 13 voces de acorde más melodía y batería.

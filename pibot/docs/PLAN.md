@@ -38,18 +38,19 @@ secuenciador y su interfaz por los de πbot.
 6. **Publicación.** Repositorio público GPL-3.0 con créditos a Skiff y Felucca, GitHub Actions que compila el
    paquete, envío a The Firmware Hub (exige prueba en un FM-1 real).
 
-## Sonidos: de πbot a Skiff (primera propuesta, a escuchar)
+## Sonidos: de πbot a Skiff (Port 21; detalle en `COMO_FUNCIONA.md`)
 | πbot | Skiff |
 |---|---|
-| Piano | SAMPLE PIANO si cabe; si no, FM6 TINE EP o GLASS KEYS (las muestras de piano del prototipo no caben en 1 MiB de flash) |
-| EP | FM6 TINE EP |
+| Piano | SAMPLE PIANO (de fábrica), LOFI PIANO, FM6 GLASS KEYS, PHASE SOFT KEYS |
+| EP | FM6 TINE EP, ANALOG SINE KEY, FM6 ISOTOPE |
 | Pad | ANALOG SOFT PAD / SUNSET PAD, FM6 PAD |
-| Órgano | FM6 FM ORGAN |
-| Cuerdas | ANALOG STRINGS / PWM STR |
-| Pluck | ANALOG SYNTH PLUCK, FM6 NYLON PICK |
-| Campana | FM6 GLASS BELL / GRAVE BELL |
-| Drone | ANALOG WIND SWEEP o GRAIN |
-| Bajo | ANALOG SUB BASS / SQR BASS, FM6 FM BASS |
+| Órgano | WHEEL JAZZ PERC / GOSPEL / FULL ORGAN, FM6 FM ORGAN |
+| Cuerdas | ANALOG STRINGS / PWM STR / DARK STRINGS, PHASE PD STRINGS |
+| Pluck | ANALOG SYNTH PLUCK, FM6 NYLON PICK / FM MARIMBA, SAMPLE KOTO |
+| Campana | FM6 GLASS BELL / GRAVE BELL, SAMPLE MUSIC BOX, PHASE PD BELL |
+| Drone | ANALOG WIND SWEEP, FM6 DARK MATTER |
+| Viento | SAMPLE FLUTE (melodía de fábrica) / SAX, WHEEL SOFT FLUTE / CLARINET, ANALOG SYNTH BRASS |
+| Solista | ANALOG NEON LEAD / SAW LEAD, LOFI PULSE LD, VOICE VOX LEAD |
 | Batería | DRUM (kits de Skiff); los 13 estilos curados de πbot mandan las notas GM |
 
 ## Decisiones abiertas
