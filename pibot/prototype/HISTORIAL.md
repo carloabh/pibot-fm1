@@ -694,3 +694,9 @@ Carlo: la mascota por toda la pantalla no funciona. Vuelve a la franja de arriba
    "F. corte", "F. reson.", "Drive", con "filtro extra, después del sonido". Con SELECT, los grupos se llaman
    "sonido" y "filtro extra". Prueba: en ningún sonido (acordes y melodía, todas las variantes) la principal y el
    filtro extra repiten un rótulo. (Queda: ENV P2 "filtro" mueve el corte del motor, el "Brillo".)
+3. VOICE (VOX PAD, VOX LEAD): K2 "Vocal" muestra la vocal (A, E, I, O, U, o entre dos: "A-E") en vez de un número.
+   "Vocal 2" era VOWL2 de Skiff, la vocal hacia la que va cada nota durante TALK; con TALK en 0 (VOX PAD, VOX LEAD)
+   no hacía nada. Ahora se llama "Va hacia" y también muestra la vocal; al girarla por primera vez enciende TALK
+   (~0,5 s): cada nota empieza en Vocal y se desliza hacia ella. Mientras TALK esté en 0, "Va hacia" sigue a Vocal,
+   así lo que se ve es lo que suena. Vocal y Va hacia, de a 1/8 de vocal (con SEL, fino). Pruebas: el recorrido
+   A … U, y que girar Va hacia enciende TALK.

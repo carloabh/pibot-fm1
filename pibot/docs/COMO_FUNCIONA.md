@@ -161,5 +161,6 @@ cuadrada una octava abajo, un filtro con algo de resonancia y una envolvente de 
 ## VOX PAD (Port 27)
 Pad, variante 4: un coro sintetizado con el motor de voz de Skiff. Entra despacio (~0,3 s), se apaga largo (~2 s),
 tiene un vibrato suave que llega tarde, y cada nota queda un poco desafinada para que suene a coro. EDIT K2 "Vocal"
-pasa de A a E, I, O, U; una LFO con destino "vocal" la mueve sola. Toca hasta 4 voces (el acorde se ajusta a 4; el
+pasa de A a E, I, O, U (y muestra cuál); K4 "Va hacia" hace que cada nota se deslice hacia otra vocal en ~½ s; una
+LFO con destino "vocal" la mueve sola. Toca hasta 4 voces (el acorde se ajusta a 4; el
 bajo va aparte).

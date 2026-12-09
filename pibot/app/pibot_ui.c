@@ -1720,7 +1720,7 @@ static void pb_vpad_set(track_t *t)
 {
     static const uint8_t ID[] = {P_E0, P_E1, P_E2, P_E3, P_E4, P_E5, P_E6, P_E7, P_ATK, P_DEC, P_SUS, P_REL,
                                  P_LRATE, P_LFADE, P_LD_PIT};
-    static const int16_t V[] = {0, 64, 0, 0, 40, 28, 64, 0, 79, 90, 118, 105,
+    static const int16_t V[] = {0, 0, 0, 0, 40, 28, 64, 0, 79, 90, 118, 105,
                                 88, 90, 6};
     uint32_t i, k;
     for (i = 0; i < sizeof ID; i++)
@@ -1764,6 +1764,8 @@ static void pb_snd_apply(uint32_t dest)
         pb_lead_set(t);
     if (P->x == PB_X_VPAD)
         pb_vpad_set(t);
+    if (P->eng == PB_VOX && !t->p[P_E2])         /* (Port 29) sin TALK, VOWL2 no suena: "Va hacia" muestra la misma */
+        t->p[P_E1] = t->p[P_E0];
     if (!dest)
         t->p[P_VOICE] = V_POLY;
     for (i = 0; i < (filt ? 8u : 3u); i++)       /* los envíos siempre; el filtro y su drive, si estaba puesto */
@@ -2311,7 +2313,7 @@ static const char *const PB_MAC_L[PB_NMAC][4] = {
     {"Brillo", "Resonan.", "Grosor", "Ruido"}, {"Brillo", "Golpe", "Ratio", "Grosor"},
     {"Brillo", "Lo-fi", "Saturac.", "Volumen"}, {"Brillo", "Golpe", "Grave", "Leslie"},
     {"Brillo", "Golpe", "Grosor", "Grave"}, {"Brillo", "Lo-fi", "Vibrato", "Barrido"},
-    {"Brillo", "Vocal", "Aire", "Vocal 2"}, {"Brillo", "Caída", "Golpe", "Posición"},
+    {"Brillo", "Vocal", "Aire", "Va hacia"}, {"Brillo", "Caída", "Golpe", "Posición"},
     {"Glide", "Modo", "Brillo", "Resonan."}};                    /* (Port 29) el corte del motor: "Brillo", como en todos */
 /* (Port 29) el filtro de la página de SELECT es otro (el INSERT FILTR de Skiff, después del sonido): sus rótulos lo
  * dicen, para no confundirlos con el corte y la resonancia del motor ("Brillo", "Resonan.") */
@@ -2342,9 +2344,37 @@ static uint32_t pb_mac_eng(uint32_t ti)
 }
 static int pb_filt_on(uint32_t ti) { return trk[ti].p[P_ITYPE] == IT_FILTER; }
 static uint32_t pb_ftype(uint32_t ti) { int32_t s = trk[ti].p[P_IC]; return s < 32 ? 0u : s < 96 ? 1u : 2u; }
+/* (Port 29) VOICE: la vocal de VOWEL / VOWL2 (0..127 = A E I O U, como eng_formant.c vowel_at): la letra, o las dos
+ * entre las que está ("A-E") */
+static int pb_is_vowel(uint32_t ti, uint32_t id) { return pb_mac_eng(ti) == 6u && (id == P_E0 || id == P_E1); }
+static void pb_vowel_text(int32_t v, char *b)
+{
+    static const char VW[5] = {'A', 'E', 'I', 'O', 'U'};
+    int32_t x = v * 4 * 100 / 127, i = x / 100, fr = x % 100;   /* centésimas de vocal */
+    if (i >= 4) {
+        i = 4;
+        fr = 0;
+    }
+    if (fr > 80) {
+        i++;
+        fr = 0;
+    }
+    b[0] = VW[i];
+    b[1] = 0;
+    if (fr >= 20) {
+        b[1] = '-';
+        b[2] = VW[i + 1];
+        b[3] = 0;
+    }
+}
+#define PB_TALK_DEF 85                           /* TALK de "Va hacia" al empezar a usarlo: ~0,5 s */
 static void pb_tp_text(uint32_t ti, uint32_t id, char *b)       /* como lo escribe Skiff */
 {
     const char *u;
+    if (pb_is_vowel(ti, id)) {
+        pb_vowel_text(trk[ti].p[id], b);
+        return;
+    }
     if (id == P_GLIDE && pb_is_lead(ti)) {                     /* (Port 26) en ms; 0: sin glide */
         if (!trk[ti].p[P_GLIDE]) {
             strcpy(b, "no");
@@ -2381,6 +2411,16 @@ static void pb_tp_turn(uint32_t ti, uint32_t id, int32_t d)     /* los rangos la
     }
     if (id == P_VOICE && pb_is_lead(ti)) {                     /* legato (izquierda) · siempre (derecha) */
         trk[ti].p[P_VOICE] = (int16_t)(d > 0 ? V_MONO : V_LEGATO);
+        return;
+    }
+    if (pb_is_vowel(ti, id)) {                                 /* VOICE: de a 1/8 de vocal (de a 1 con SEL) */
+        int16_t *p = trk[ti].p;
+        int32_t v = p[id] + d * (pb_sel_held() ? 1 : 4);
+        p[id] = (int16_t)(v < 0 ? 0 : v > 127 ? 127 : v);
+        if (id == P_E1 && !p[P_E2])                            /* "Va hacia" se usa: la nota se desliza (TALK) */
+            p[P_E2] = PB_TALK_DEF;
+        if (id == P_E0 && !p[P_E2])                            /* sin TALK, "Va hacia" es la misma vocal */
+            p[P_E1] = p[P_E0];
         return;
     }
     if (ds->fmt != F_ENUM && ds->max - ds->min >= 100 && !pb_sel_held())

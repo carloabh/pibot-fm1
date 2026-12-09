@@ -962,5 +962,22 @@ render(4000);
   ex.web_pb_snd_set(0, 0, 0); ex.web_pb_snd_set(1, 8, 0); ex.web_pb_set_mel(0); tap(PB.HOME);
 }
 
+// ---- (Port 29) VOX PAD: Vocal muestra la vocal; "Va hacia" (VOWL2, con TALK) ----
+{
+  const PB = { EDIT: 4, HOME: 6 }, foot = (k) => cstr(ex.web_pb_foot(k)), id = (k) => ex.web_pb_pid(k);
+  keys = 0; ex.web_keys(0); ex.web_pb_set_mel(0); render(200);
+  ex.web_pb_snd_set(0, 2, 3); render(50);
+  tap(PB.HOME); while (ex.web_pb_scr() !== 6 || ex.web_pb_mv(6) !== 0) tap(PB.EDIT);
+  check("VOX PAD: K2 Vocal = A, K4 Va hacia = A (sin moverse)", foot(1) === "Vocal=A" && foot(3) === "Va hacia=A", `${foot(1)} ${foot(3)}`);
+  const seen = [];
+  for (let i = 0; i < 32; i++) { turn(EN.K2, 1); const v = foot(1).split("=")[1]; if (seen[seen.length - 1] !== v) seen.push(v); }
+  check("VOX PAD: girando Vocal pasa por A, A-E, E … O-U, U", seen.join(" ") === "A A-E E E-I I I-O O O-U U", seen.join(" "));
+  check("… y sin TALK, Va hacia la sigue", foot(3) === "Va hacia=U" && ex.web_pb_tp(0, id(0) + 2) === 0, foot(3));
+  turn(EN.K2, -32); turn(EN.K4, 16);
+  check("VOX PAD: girar Va hacia enciende TALK (la nota va de A a I)", foot(1) === "Vocal=A" && foot(3) === "Va hacia=I" && ex.web_pb_tp(0, id(0) + 2) > 0, `${foot(1)} ${foot(3)} talk ${ex.web_pb_tp(0, id(0) + 2)}`);
+  png("vox-pad-vocal");
+  ex.web_pb_snd_set(0, 0, 0); tap(PB.HOME);
+}
+
 console.log(fails ? `pibot: ${fails} FALLAN` : "pibot: todo ok");
 process.exit(fails ? 1 : 0);
