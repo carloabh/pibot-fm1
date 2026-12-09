@@ -392,15 +392,21 @@ Tres reglas: si algo existe, se ve; el mismo gesto hace lo mismo en todas partes
 - Estos ajustes se guardan con la canción (guardada y autoguardado).
 - (aparato) Falta oír en el FM-1 que los envíos y el LFO suenen como en el simulador.
 
-## Port 11: ARP
-- ARP abre una pantalla con el arpegiador de Skiff (seq.c), del instrumento activo (acordes o melodía; SEL cambia):
-  modo (OFF = el acorde entero, UP, DN, UPDN, RND, CHORD…), paso (1/16, 1/8…), octavas y largo; grupo 2: swing,
-  probabilidad, retiene (HOLD) y orden. Vale para lo que tocas, para la canción y para el generador: sus notas entran
-  en la lista del arpegiador en vez de sonar juntas.
-- Cambio respecto del prototipo (a decidir con Carlo): el prototipo tenía su propio ARP (bloque, rasgueo, arriba,
-  abajo, arriba-abajo, azar, con acento, bajo, humano). Aquí se usa el de Skiff, que ya está probado en el aparato;
-  los nombres de los modos salen en inglés, como en Skiff. El rasgueo no está todavía (Skiff tiene STRUM, pero sólo
-  para las notas que nacen dentro del bloque de audio; hay que ver cómo llevar ahí las de πbot).
-- El bajo del voicing entra en el arpegio como una nota más.
+## Port 11: ARP (el del prototipo)
+- Primero se probó el arpegiador de Skiff; Carlo eligió el del prototipo, que es el que queda. Mismos modos,
+  parámetros y valores de fábrica que index.src.html:
+  - P1 patrón: K1 modo (bloque, rasgueo, arriba, abajo, ar-ab, azar) · K2 rate (1/4 … 1/32, con tresillos); en
+    bloque y rasgueo "repite" (acorde = una vez, sostenido) · K3 rango (1–4 octavas) · K4 gate.
+  - P2 detalle según el modo: acento, bajo (no, sí, −8va), swing, humano · rasgueo: velocidad y dirección · azar:
+    densidad. Girar una perilla muestra qué hace.
+  - Arriba, un compás del patrón sobre el acorde que suena (o una tríada), con el bajo, la fuerza y el swing.
+  - ARP pasa de patrón a detalle; HOME vuelve.
+- Vale para la canción, el generador y, con la canción detenida y un modo que pulsa, la blanca que mantienes
+  (la última apretada manda; con negras cambia el acorde sin cortar el paso). Rasgueo sin repetir, al tocar: las
+  cuerdas cada 35 ms, como el prototipo.
+- Sólo los acordes, como en el prototipo: la melodía no se arpegia.
+- (técnico) pibot_app.c: un motor propio con una cola de notas con su tiempo (encender, apagar tras el gate), al
+  bloque de audio. Cada nota sabe quién la encendió, para que un apagado viejo no corte la misma nota tocada de nuevo.
+  El azar y "humano" usan un generador de números propio.
+- Se guarda con la canción (el registro pasa a la versión 2; lo guardado con la 1 se lee con el ARP de fábrica).
 - ARP ya no dice "sin uso todavía": todos los botones tienen su función.
-- Se guarda con la canción (los parámetros de las pistas ya iban en el registro).

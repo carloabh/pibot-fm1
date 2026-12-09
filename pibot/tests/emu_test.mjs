@@ -443,20 +443,34 @@ const lr0 = ex.web_tp(0, PLRATE);
 turn(EN.K1, 1);
 check("LFO K1: la velocidad del LFO", ex.web_tp(0, PLRATE) !== lr0);
 png("35-lfo");
-const ARPB = 8, PAMODE = ex.web_pid(4);
+const ARPB = 8;
 tap(ARPB);
-check("ARP: su pantalla", ex.web_pb_scr() === 7 && ex.web_tp(0, PAMODE) === 0);
-turn(EN.K1, 1);
-check("ARP K1: modo UP (el ARP de Skiff en los acordes)", ex.web_tp(0, PAMODE) === 1);
-keyDown(WHITE[0]);
-const arpSeen = new Set();
-for (let i = 0; i < 12; i++) { render(90); if (ex.web_pb_arpn()) arpSeen.add(ex.web_pb_arpn()); }
-check("ARP: la blanca mantenida se arpegia (notas una a una)", arpSeen.size >= 3, [...arpSeen].join(" "));
+check("ARP: patrón, en bloque (el acorde entero)", ex.web_pb_scr() === 8 && ex.web_pb_arp(0) === 0 && ex.web_pb_arp(5) === 0);
 png("36-arp");
-keyUp(WHITE[0]); render(300);
-check("ARP: al soltar, calla", ex.web_pb_arpn() === 0);
-turn(EN.K1, -1);
-check("ARP K1 atrás: OFF, el acorde entero", ex.web_tp(0, PAMODE) === 0);
+turn(EN.K1, 2);
+check("ARP K1: arriba", ex.web_pb_arp(0) === 2);
+keyDown(WHITE[0]);
+const arpSeen = [];
+for (let i = 0; i < 16; i++) { render(60); const a = ex.web_pb_arpn(); if (a && a !== arpSeen[arpSeen.length - 1]) arpSeen.push(a); }
+const asc = arpSeen.slice(0, 3).every((n, i, v) => !i || n > v[i - 1]);
+check("ARP arriba: la blanca mantenida sube nota por nota", arpSeen.length >= 3 && asc, arpSeen.join(" "));
+keyUp(WHITE[0]); render(200);
+const an0 = ex.web_pb_arpn(); render(400);
+check("ARP: al soltar, no enciende más", ex.web_pb_arpn() === an0);
+tap(ARPB);
+check("ARP otra vez: detalle", ex.web_pb_arp(5) === 1);
+turn(EN.K2, 1);
+png("37-arp-detalle");
+turn(EN.K2, -1);
+tap(10); render(200);
+const songArp = new Set();
+for (let i = 0; i < 20; i++) { render(50); songArp.add(ex.web_pb_arpn()); }
+png("38-arp-cancion");
+tap(10); render(300);
+check("ARP arriba con la canción: el acorde de la canción se arpegia", songArp.size >= 3, [...songArp].join(" "));
+tap(ARPB);
+turn(EN.K1, -2);
+check("ARP K1 atrás: bloque otra vez", ex.web_pb_arp(0) === 0);
 tap(HOMEB);
 
 // ---- deshacer (SEL + REC)

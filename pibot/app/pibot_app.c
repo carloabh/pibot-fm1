@@ -31,6 +31,8 @@ typedef struct {
     uint8_t on, white;                       /* la blanca que lo tocó */
     int8_t rec;                              /* REC: el acorde que escribió en la sección (pb.sprog), o -1 */
     uint8_t n, notes[PV_MAX_NOTES + 1];
+    uint8_t arp;                             /* sus notas las toca el ARP (no suenan juntas) */
+    uint32_t ord;                            /* cuándo se apretó: la última manda en el ARP */
 } pb_held_t;
 
 static struct {
@@ -57,6 +59,7 @@ static struct {
     uint8_t melnote[27];                     /* la nota que suena por tecla (0: ninguna) */
     uint8_t seq, seqnew, sprog, rec, full;   /* full: REC no pudo agregar (máximo 16 acordes) */
     int8_t csel;                             /* -1 la sección, 0..n-1 un acorde, n "+" */
+    uint32_t ord;                            /* las blancas apretadas, en orden */
     /* para las pruebas (pibot/tests/emu_test.mjs, web_pb_* en felucca_web.c) */
     uint8_t last[1 + PV_MAX_NOTES + 1];      /* el último acorde tocado o cambiado: [n, notas...] */
     uint32_t ons, chords, hits;              /* notas encendidas en la pista 1, acordes de la canción, golpes */
@@ -117,28 +120,294 @@ static void pb_rec_rewrite(const pb_held_t *h)
     P->ch[h->rec].mul = mul;
 }
 
-/* (ARP) una nota de los acordes o de la melodía: con el ARP del instrumento encendido (P_AMODE) entra en su lista de
- * notas, como una tecla de Skiff (seq.c arp_add; in_key 0: la nota tal cual); si no, suena. Al soltar sale de la lista y
- * se apaga (input_off hace lo mismo: la nota pudo empezar con el ARP apagado) */
+/* ------------------------------------------------------------------ ARP --- */
+/* el arpegiador del prototipo (arpRun, hit, strum, arpNote): cómo suena el acorde, de la canción, del generador y, con
+ * la canción detenida y un modo que pulsa, de la blanca que mantienes. Modos: 0 bloque, 1 rasgueo, 2 arriba, 3 abajo,
+ * 4 arriba-abajo, 5 azar. Bloque y rasgueo tocan el acorde una vez y lo sostienen, o lo repiten (rep: cada cuánto);
+ * los demás pulsan al paso (rate). Detalle por modo (x[modo][0..3]): acento o velocidad del rasgueo o densidad, bajo o
+ * dirección, swing, humano. El grupo de arriba (pool) son las notas del acorde menos el bajo, en rango octavas; el bajo
+ * suena aparte, sostenido (no, sí, una octava abajo) */
+typedef struct { uint8_t mode, rate, rep, range, gate, x[6][4]; } pb_arpset;
+static const pb_arpset PB_ARP0 = {0, 3, 0, 1, 60, {{0, 1, 0, 0}, {35, 0, 0, 10}, {1, 1, 0, 0}, {1, 1, 0, 0}, {1, 1, 0, 0},
+                                                   {70, 1, 0, 15}}};
+static pb_arpset pb_as;
+static const uint8_t PB_ARP_DIV[6] = {1, 2, 3, 4, 6, 8};   /* 1/4 1/8 1/8T 1/16 1/16T 1/32: la negra en tantos */
+#define PB_AQ 64u
+#define PB_AQ_HOLD 1u                        /* sostenida hasta el próximo acorde */
+#define PB_AQ_KEY 2u                         /* de una tecla (rasgueo al tocar): la apaga la tecla */
+static struct {
+    uint8_t cur[PV_MAX_NOTES + 1], n;        /* el acorde que se arpegia: cur[0] el bajo */
+    uint8_t live;                            /* lo puso el teclado (no la canción ni el generador) */
+    uint8_t bass;                            /* el bajo sostenido que suena (0: ninguno) */
+    uint8_t hold[32], nhold;                 /* lo sostenido hasta el próximo acorde */
+    uint16_t holdid[32];
+    uint8_t lastnote;                        /* (pruebas) la última nota que encendió */
+    uint16_t id, own[128];                   /* cada encendido, su número; la nota es del último que la encendió */
+    uint32_t i, rnd;
+    int32_t until;                           /* muestras hasta el próximo paso, desde el comienzo del bloque */
+    struct { uint8_t note, vel, fl; uint16_t id; int32_t due; } q[PB_AQ];   /* vel 0: apagar */
+    uint32_t nq;
+} pa;
+
+static int pb_arp_pulsed(void) { return pb_as.mode >= 2u || pb_as.rep > 0u; }
+static uint32_t pb_arp_step(void)
+{
+    uint32_t r = pb_as.mode >= 2u ? pb_as.rate : pb_as.rep ? pb_as.rep - 1u : 0u;
+    return beat_samples() / PB_ARP_DIV[r % 6u];
+}
+static uint32_t pa_rand(void) { return ((pa.rnd = pa.rnd * 1103515245u + 12345u) >> 8) & 0xFFFFu; }
+static int32_t pa_acc(uint32_t i)            /* accVel: la fuerza del paso i, en % */
+{
+    uint32_t a = pb_as.x[pb_as.mode][0];
+    if (pb_as.mode == 1u || pb_as.mode == 5u || !a)
+        return 85;
+    return (a == 1u ? i == 0u : i % a == 0u) ? 100 : 68;
+}
+static void pa_human(int32_t *dt, int32_t *dv)   /* humano: ±15 ms y ±25 % de fuerza, por cuánto */
+{
+    int32_t h = pb_as.x[pb_as.mode][3];
+    *dt = ((int32_t)pa_rand() - 32768) * h / 100 * (int32_t)(FS * 15u / 1000u) / 32768;
+    *dv = ((int32_t)pa_rand() - 32768) * h / 100 * 25 / 32768;
+}
+static void pa_q(uint32_t note, uint32_t vel, uint32_t fl, uint16_t id, int32_t due)
+{
+    if (pa.nq >= PB_AQ || note > 127u)
+        return;
+    pa.q[pa.nq].note = (uint8_t)note;
+    pa.q[pa.nq].vel = (uint8_t)vel;
+    pa.q[pa.nq].fl = (uint8_t)fl;
+    pa.q[pa.nq].id = id;
+    pa.q[pa.nq++].due = due < 0 ? 0 : due;
+}
+/* una nota del ARP a t muestras, vel en %, dur muestras (0: sostenida, fl) */
+static void pa_hit(uint32_t note, int32_t t, uint32_t dur, int32_t vel, uint32_t fl)
+{
+    uint16_t id = ++pa.id;
+    uint32_t v = (uint32_t)(vel < 25 ? 25 : vel > 100 ? 100 : vel) * 110u / 100u;
+    if (pa.nq + (dur ? 2u : 1u) > PB_AQ || note > 127u)
+        return;
+    pa_q(note, v, fl, id, t);
+    if (dur)
+        pa_q(note, 0, 0, id, t + (int32_t)dur);
+}
+static uint32_t pa_pool(uint8_t *p)          /* las de arriba, en rango octavas */
+{
+    uint32_t o, j, n = 0;
+    for (o = 0; o < pb_as.range; o++)
+        for (j = 1; j < pa.n; j++)
+            if (pa.cur[j] + 12u * o < 128u)
+                p[n++] = (uint8_t)(pa.cur[j] + 12u * o);
+    return n;
+}
+static void pa_strum(int32_t t, uint32_t i, uint32_t dur, int32_t vel, uint32_t fl)
+{
+    uint8_t ns[4 * PV_MAX_NOTES + 2];
+    uint32_t L, k, j, d = pb_as.x[1][1], down = d == 0u || (d == 2u && i % 2u == 0u);
+    int32_t gap = (int32_t)(pb_as.x[1][0] * (FS / 1000u));
+    if (!pa.n)
+        return;
+    ns[0] = pa.cur[0];
+    L = 1u + pa_pool(ns + 1);
+    for (k = 1; k < L; k++)                  /* de grave a agudo */
+        for (j = k; j > 0u && ns[j - 1u] > ns[j]; j--) {
+            uint8_t x = ns[j];
+            ns[j] = ns[j - 1u];
+            ns[j - 1u] = x;
+        }
+    for (k = 0; k < L; k++)
+        pa_hit(down ? ns[k] : ns[L - 1u - k], t + (int32_t)k * gap, dur, vel * (100 - 3 * (int32_t)k) / 100, fl);
+}
+static void pa_step(int32_t t0)              /* un paso del arpegio (arpRun) a t0 muestras del bloque */
+{
+    uint8_t p[4 * PV_MAX_NOTES];
+    uint32_t m = pb_as.mode, i = pa.i++, step = pb_arp_step(), L = pa_pool(p), k, n;
+    uint32_t dur = step * pb_as.gate / 100u;
+    int32_t dt, dv, t, vel;
+    if (dur < FS / 50u)
+        dur = FS / 50u;
+    pa_human(&dt, &dv);
+    t = t0 + (i % 2u ? (int32_t)(pb_as.x[m][2] * step / 300u) : 0) + dt;   /* swing 100 %: de tresillo */
+    vel = pa_acc(i) + dv;
+    if (m == 0u)
+        for (k = 0; k < L; k++)
+            pa_hit(p[k], t, dur, vel, 0);
+    else if (m == 1u)
+        pa_strum(t, i, dur, vel, 0);
+    else if (L && (m != 5u || pa_rand() % 100u < pb_as.x[5][0])) {
+        if (m == 2u)
+            n = p[i % L];
+        else if (m == 3u)
+            n = p[L - 1u - i % L];
+        else if (m == 4u) {
+            uint32_t per = L > 1u ? 2u * L - 2u : 1u, q = i % per;
+            n = p[q < L ? q : per - q];
+        } else
+            n = p[pa_rand() % L];
+        pa_hit(n, t, dur, vel, 0);
+    }
+}
+static void pa_bass(void)                    /* el bajo sostenido, el que pide el modo (no en rasgueo) */
+{
+    uint32_t b = 0, x = pb_as.x[pb_as.mode][1];
+    if (pb_as.mode != 1u && pa.n && x)
+        b = pa.cur[0] - (x == 2u && pa.cur[0] >= 12u ? 12u : 0u);
+    if (b == pa.bass)
+        return;
+    if (pa.bass && pa.own[pa.bass] == 0xFFFFu)
+        trk_note_off(&trk[PB_CHORD_TRK], pa.bass);
+    pa.bass = (uint8_t)b;
+    if (b) {
+        pa.own[b] = 0xFFFFu;                 /* (el bajo: ningún apagado programado lo corta) */
+        trk_note_on(&trk[PB_CHORD_TRK], b, 99u);
+    }
+}
+/* suelta lo que el ARP sostiene y lo que iba a encender (lo ya encendido con su largo termina solo) */
+static void pa_release(void)
+{
+    uint32_t i, k = 0;
+    for (i = 0; i < pa.nq; i++)
+        if (!pa.q[i].vel || (pa.q[i].fl & PB_AQ_KEY))
+            pa.q[k++] = pa.q[i];
+    pa.nq = k;
+    for (i = 0; i < pa.nhold; i++)
+        if (pa.own[pa.hold[i]] == pa.holdid[i])
+            trk_note_off(&trk[PB_CHORD_TRK], pa.hold[i]);
+    pa.nhold = 0;
+    if (pa.bass && pa.own[pa.bass] == 0xFFFFu) {
+        trk_note_off(&trk[PB_CHORD_TRK], pa.bass);
+        pa.own[pa.bass] = 0;
+    }
+    pa.bass = 0;
+}
+static void pa_stop(void)
+{
+    pa_release();
+    pa.n = pa.live = 0;
+}
+/* un acorde nuevo (la canción, el generador, la tecla): suelta el anterior y lo toca como pide el modo */
+static void pa_chord(const uint8_t *ns, uint32_t n, uint32_t live)
+{
+    int32_t dt, dv;
+    uint8_t p[4 * PV_MAX_NOTES];
+    uint32_t L, k;
+    pa_release();
+    if (n > PV_MAX_NOTES + 1u)
+        n = PV_MAX_NOTES + 1u;
+    memcpy(pa.cur, ns, n);
+    pa.n = (uint8_t)n;
+    pa.live = (uint8_t)live;
+    pa.i = 0;
+    pa.until = 0;
+    pa_bass();
+    if (pb_arp_pulsed() || !n)
+        return;
+    pa_human(&dt, &dv);                      /* bloque o rasgueo sin repetir: una vez, sostenido */
+    dt = dt < 0 ? 0 : dt;
+    if (pb_as.mode == 0u) {
+        L = pa_pool(p);
+        for (k = 0; k < L; k++)
+            pa_hit(p[k], dt, 0, pa_acc(0) + dv < 30 ? 30 : pa_acc(0) + dv, PB_AQ_HOLD);
+    } else
+        pa_strum(dt, 0, 0, pa_acc(0) + dv < 30 ? 30 : pa_acc(0) + dv, PB_AQ_HOLD);
+}
+/* la tecla cambió el acorde mientras arpegia: las notas nuevas, el paso sigue; el bajo, si cambió */
+static void pa_live_set(const uint8_t *ns, uint32_t n)
+{
+    if (!pa.live || !pa.n) {
+        pa_chord(ns, n, 1);
+        return;
+    }
+    memcpy(pa.cur, ns, n);
+    pa.n = (uint8_t)n;
+    pa_bass();
+}
+/* rasgueo sin repetir, al tocar: las notas de la tecla, de grave a aguda cada 35 ms (las apaga la tecla) */
+static void pa_key_strum(const uint8_t *ns, uint32_t n)
+{
+    uint32_t j;
+    for (j = 0; j < n; j++) {
+        uint16_t id = ++pa.id;
+        pa_q(ns[j], PB_VEL_LIVE, PB_AQ_KEY, id, (int32_t)(j * (FS * 35u / 1000u)));
+    }
+}
+static void pa_cancel(uint32_t note)         /* una tecla soltó su nota: lo que de ella faltaba encender, no */
+{
+    uint32_t i, k = 0;
+    for (i = 0; i < pa.nq; i++)
+        if (!((pa.q[i].fl & PB_AQ_KEY) && pa.q[i].note == note))
+            pa.q[k++] = pa.q[i];
+    pa.nq = k;
+}
+static void pa_block(uint32_t n)
+{
+    uint32_t i, k = 0;
+    if (pa.n && pb_arp_pulsed()) {
+        uint32_t st = pb_arp_step();
+        while (pa.until < (int32_t)n) {
+            pa_step(pa.until < 0 ? 0 : pa.until);
+            pa.until += (int32_t)st;
+        }
+        pa.until -= (int32_t)n;
+    } else
+        pa.until = 0;
+    for (i = 0; i < pa.nq; i++) {
+        if (pa.q[i].due >= (int32_t)n) {
+            pa.q[i].due -= (int32_t)n;
+            pa.q[k++] = pa.q[i];
+            continue;
+        }
+        if (pa.q[i].vel) {
+            uint32_t x = pa.q[i].note;
+            pa.own[x] = pa.q[i].id;
+            trk_note_on(&trk[PB_CHORD_TRK], x, pa.q[i].vel);
+            pa.lastnote = (uint8_t)x;
+            pb.ons++;
+            if ((pa.q[i].fl & PB_AQ_HOLD) && pa.nhold < sizeof pa.hold) {
+                pa.holdid[pa.nhold] = pa.q[i].id;
+                pa.hold[pa.nhold++] = (uint8_t)x;
+            }
+        } else if (pa.own[pa.q[i].note] == pa.q[i].id)
+            trk_note_off(&trk[PB_CHORD_TRK], pa.q[i].note);
+    }
+    pa.nq = k;
+}
+
+/* una nota de los acordes o de la melodía que enciende la tecla: suya hasta que la suelte */
 static void pb_on(uint32_t ti, uint32_t n, uint32_t vel)
 {
-    track_t *t = &trk[ti];
-    if (t->p[P_AMODE]) {
-        in_key = 0;
-        arp_add(t, n);
-    } else
-        trk_note_on(t, n, vel);
+    if (ti == PB_CHORD_TRK && n < 128u)
+        pa.own[n] = ++pa.id;
+    trk_note_on(&trk[ti], n, vel);
 }
 static void pb_off(uint32_t ti, uint32_t n)
 {
-    track_t *t = &trk[ti];
-    arp_remove(t, n);
-    trk_note_off(t, n);
+    if (ti == PB_CHORD_TRK)
+        pa_cancel(n);
+    trk_note_off(&trk[ti], n);
+}
+static int pb_live_arp_ok(void);
+/* la tecla blanca que arpegia: la última apretada de las que siguen (liveArpSet); ninguna, calla */
+static void pa_live_refresh(void)
+{
+    uint32_t k, best = 27u;
+    for (k = 0; k < 27u; k++)
+        if (pb.held[k].on && pb.held[k].arp && (best == 27u || pb.held[k].ord > pb.held[best].ord))
+            best = k;
+    if (best < 27u) {
+        if (pa.live || !pa.n)
+            pa_live_set(pb.held[best].notes, pb.held[best].n);
+    } else if (pa.live)
+        pa_stop();
 }
 
 static void pb_notes_off(pb_held_t *h)
 {
     uint32_t i;
+    if (h->arp) {
+        h->n = h->on = h->arp = 0;
+        pa_live_refresh();
+        return;
+    }
     for (i = 0; i < h->n; i++)
         pb_off(PB_CHORD_TRK, h->notes[i]);
     h->n = 0;
@@ -153,6 +422,30 @@ static void pb_voice(pb_held_t *h, int fresh)
     uint32_t n, i, j;
     pv_palette_chord(h->white, pb.mods, pb.inv, &c);
     n = (uint32_t)pv_voice(pb_key(), &c, &pb.vs, ns);
+    if (fresh) {
+        h->arp = (uint8_t)pb_live_arp_ok();
+        h->ord = ++pb.ord;
+    }
+    if (h->arp) {                            /* el ARP pulsa con la canción detenida: él toca la blanca */
+        memcpy(h->notes, ns, n);
+        h->n = (uint8_t)n;
+        h->on = 1;
+        pb.last[0] = (uint8_t)n;
+        memcpy(pb.last + 1, ns, n);
+        pa_live_refresh();
+        return;
+    }
+    if (fresh && pb_as.mode == 1u) {         /* rasgueo: una cuerda tras otra */
+        for (j = 0; j < n; j++)
+            pb_off(PB_CHORD_TRK, ns[j]);
+        pa_key_strum(ns, n);
+        memcpy(h->notes, ns, n);
+        h->n = (uint8_t)n;
+        h->on = 1;
+        pb.last[0] = (uint8_t)n;
+        memcpy(pb.last + 1, ns, n);
+        return;
+    }
     for (i = 0; !fresh && i < h->n; i++) {
         for (j = 0; j < n && ns[j] != h->notes[i]; j++)
             ;
@@ -335,8 +628,8 @@ static void pb_keys(void)
 static void pb_song_off(void)
 {
     uint32_t i;
-    for (i = 0; i < pb.nup; i++)
-        pb_off(PB_CHORD_TRK, pb.up[i]);
+    if (!pa.live)
+        pa_stop();
     pb.nup = 0;
     for (i = 0; i < PV_NDV; i++)
         if (pb.dr[i]) {
@@ -356,12 +649,10 @@ static void pb_tick(void)
         transport_req = 2;
         return;
     }
-    if (ev & PV_EV_CHORD) {                  /* acorde nuevo: suelta el anterior, toca el nuevo (playNotes) */
-        for (i = 0; i < pb.nup; i++)
-            pb_off(PB_CHORD_TRK, pb.up[i]);
-        for (i = 0; i < pb.pl.nnotes; i++)
-            pb_on(PB_CHORD_TRK, pb.up[i] = pb.pl.notes[i], PB_VEL_PLAY);
+    if (ev & PV_EV_CHORD) {                  /* acorde nuevo: suelta el anterior, el ARP toca el nuevo */
+        memcpy(pb.up, pb.pl.notes, pb.pl.nnotes);
         pb.nup = pb.pl.nnotes;
+        pa_chord(pb.up, pb.nup, 0);
         pb.last[0] = pb.nup;
         memcpy(pb.last + 1, pb.up, pb.nup);
         pb.chords++;
@@ -494,6 +785,7 @@ static struct {
     uint8_t up[PV_MAX_NOTES + 1], nup;
 } pb_gen;
 
+static int pb_live_arp_ok(void) { return pb_arp_pulsed() && !pb.playing && !pb_gen.on; }
 static void pb_gen_layout(void) { pv_layout(pb.song.meter, 16, pb_gen.ch, pb_gen.n, pb_gen.st); }
 static uint32_t pb_gen_ds(void)
 {
@@ -503,8 +795,8 @@ static uint32_t pb_gen_ds(void)
 static void pb_gen_notes_off(void)
 {
     uint32_t i;
-    for (i = 0; i < pb_gen.nup; i++)
-        pb_off(PB_CHORD_TRK, pb_gen.up[i]);
+    if (!pa.live)
+        pa_stop();
     pb_gen.nup = 0;
     for (i = 0; i < PV_NDV; i++)
         if (pb.dr[i]) {
@@ -584,11 +876,8 @@ static void pb_gen_block(uint32_t n)
         }
         if (pb_gen.pos == 0u) {              /* acorde nuevo: suelta el anterior, toca el nuevo */
             pv_key K = pb.song.part[pb.part].key;
-            for (v = 0; v < pb_gen.nup; v++)
-                pb_off(PB_CHORD_TRK, pb_gen.up[v]);
             pb_gen.nup = (uint8_t)pv_voice(K, &pb_gen.ch[pb_gen.i], &pb_gen.vs, pb_gen.up);
-            for (v = 0; v < pb_gen.nup; v++)
-                pb_on(PB_CHORD_TRK, pb_gen.up[v], PB_VEL_PLAY);
+            pa_chord(pb_gen.up, pb_gen.nup, 0);
             pb.chords++;
         }
         if (pb_gen.drums && L) {
@@ -616,11 +905,10 @@ static void pb_panic(void)
     pb_aud.on = 0;
     pb_keys_off();
     pb.pedal = pb.ped_tonic = 0;
-    for (t = 0; t < 4u; t++) {
-        trk[t].nheld = trk[t].arp_phys = 0;      /* (el ARP: nada mantenido, su nota se apaga abajo) */
+    pa.nq = pa.n = pa.live = pa.nhold = pa.bass = 0;   /* el ARP: nada pendiente */
+    for (t = 0; t < 4u; t++)
         for (n = 0; n < 128u; n++)
             trk_note_off(&trk[t], n);
-    }
 }
 
 static void pibot_block(uint32_t n)
@@ -629,6 +917,7 @@ static void pibot_block(uint32_t n)
     pb_aud_block(n);
     pb_gen_block(n);
     pb_keys();
+    pa_block(n);
 }
 
 /* al encender, después de la sesión guardada de Skiff: la canción de fábrica 0 (como el prototipo), EP en la pista 1,
@@ -657,4 +946,6 @@ static void pibot_boot(void)
     host_drums(&trk[PB_DRUM_TRK]);
     song.g[G_BPM] = pb.song.bpm;
     pb_gen.drums = 1;
+    pb_as = PB_ARP0;
+    pa.rnd = 0x1234567u;
 }

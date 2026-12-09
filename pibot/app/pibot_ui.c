@@ -35,7 +35,7 @@ static const char *const PB_NOTE[12] = {"C", "Db", "D", "Eb", "E", "F", "F#", "G
 static const char *const PB_MSHORT[PV_NMODES] = {"mayor", "menor", "dórico", "frigio", "lidio", "mixol."};
 
 /* las páginas de HOME (FAMILY.home del prototipo): canción, pivote, batería; HOME pasa a la siguiente, en loop */
-enum { PB_HOME, PB_PIVOT, PB_DRUM, PB_NSCR, PB_SEQ = PB_NSCR, PB_GLO, PB_SAVE, PB_EDIT, PB_PAR };   /* fuera del loop de HOME */
+enum { PB_HOME, PB_PIVOT, PB_DRUM, PB_NSCR, PB_SEQ = PB_NSCR, PB_GLO, PB_SAVE, PB_EDIT, PB_PAR, PB_ARP };   /* fuera del loop de HOME */
 enum { PB_SONGS, PB_TPL, PB_GEN };                    /* las páginas de SAVE */
 static const char *const PB_SAVE_NAME[3] = {"canciones", "plantillas", "generador"};
 static const char *const PB_PAGE_NAME[PB_NSCR] = {"canción", "pivote", "batería"};
@@ -51,10 +51,11 @@ static const char *const PB_KITS[PV_NKIT] = {"acústica", "808", "lo-fi", "cuart
 static struct {
     uint8_t scr;                             /* la página (PB_HOME..) */
     uint8_t row;                             /* la fila elegida: una parte, o npart = la fila "+" (sólo en HOME P1) */
-    uint8_t grps[PB_PAR + 1];                /* el grupo de K2–K4 (SELECT) de cada página y pantalla */
+    uint8_t grps[PB_ARP + 1];                /* el grupo de K2–K4 (SELECT) de cada página y pantalla */
     uint8_t pfam, ppage;                     /* FX · ENV · LFO (PB_PAR): cuál y su página */
-    uint8_t pgrp[4][3];                      /* el grupo de SELECT de cada una de sus páginas */
+    uint8_t pgrp[3][3];                      /* el grupo de SELECT de cada una de sus páginas */
     uint8_t epage;                           /* EDIT: 0 acordes, 1 melodía */
+    uint8_t apage;                           /* ARP: 0 patrón, 1 detalle */
     uint8_t spage, scur, tsel;               /* SAVE: la página, la canción y la plantilla elegidas */
     uint8_t sel_down;                        /* SEL apretado: desde sel_t; al soltar sin usarlo, cambia el teclado */
     uint32_t sel_t;
@@ -78,8 +79,8 @@ static struct {
 enum { PB_W_G, PB_W_INS, PB_W_CH, PB_W_MEL, PB_W_DR };   /* de quién: global, instrumento activo, acordes, melodía, batería */
 typedef struct { const char *l; uint8_t who, id; } pb_ps;     /* rótulo (≤ 8), de quién, el parámetro */
 typedef struct { const char *name; uint8_t ng; pb_ps s[2][4]; } pb_ppage;
-enum { PB_FX, PB_ENV, PB_LFO, PB_ARP, PB_NPF };
-static const char *const PB_PF_BTN[PB_NPF] = {"FX", "ENV", "LFO", "ARP"};
+enum { PB_FX, PB_ENV, PB_LFO, PB_NPF };
+static const char *const PB_PF_BTN[PB_NPF] = {"FX", "ENV", "LFO"};
 static const pb_ppage PB_PP_FX[3] = {
     {"delay", 2, {{{"Tiempo", PB_W_G, G_DTIME}, {"Repet.", PB_W_G, G_DFDBK}, {"Color", PB_W_G, G_DCOLOR}, {"Mezcla", PB_W_G, G_DMIX}},
                   {{"", 0, 0}, {"Acordes", PB_W_CH, P_DLY}, {"Melodía", PB_W_MEL, P_DLY}, {"Batería", PB_W_DR, P_DLY}}}},
@@ -95,13 +96,9 @@ static const pb_ppage PB_PP_LFO[1] = {
     {"LFO", 2, {{{"Veloc.", PB_W_INS, P_LRATE}, {"Forma", PB_W_INS, P_LWAVE}, {"Altura", PB_W_INS, P_LD_PIT}, {"Filtro", PB_W_INS, P_LD_FLT}},
                 {{"Entrada", PB_W_INS, P_LFADE}, {"Volumen", PB_W_INS, P_LD_AMP}, {"Timbre", PB_W_INS, P_LD_SHP}, {"Fase", PB_W_INS, P_LPHASE}}}},
 };
-static const pb_ppage PB_PP_ARP[1] = {          /* el arpegiador de Skiff (seq.c): MODE OFF = el acorde entero */
-    {"arpegio", 2, {{{"Modo", PB_W_INS, P_AMODE}, {"Paso", PB_W_INS, P_ARATE}, {"Octavas", PB_W_INS, P_AOCT}, {"Largo", PB_W_INS, P_AGATE}},
-                    {{"Swing", PB_W_INS, P_ASWING}, {"Prob.", PB_W_INS, P_APROB}, {"Retiene", PB_W_INS, P_AHOLD}, {"Orden", PB_W_INS, P_AORDER}}}},
-};
-static const pb_ppage *const PB_PF[PB_NPF] = {PB_PP_FX, PB_PP_ENV, PB_PP_LFO, PB_PP_ARP};
-static const uint8_t PB_PF_N[PB_NPF] = {3, 1, 1, 1};
-static const char *const PB_PF_HEAD[PB_NPF] = {"FX", "ENV", "LFO", "ARP"};
+static const pb_ppage *const PB_PF[PB_NPF] = {PB_PP_FX, PB_PP_ENV, PB_PP_LFO};
+static const uint8_t PB_PF_N[PB_NPF] = {3, 1, 1};
+static const char *const PB_PF_HEAD[PB_NPF] = {"FX", "ENV", "LFO"};
 
 static const pb_ppage *pb_pp(void) { return &PB_PF[pu.pfam][pu.ppage % PB_PF_N[pu.pfam]]; }
 
@@ -290,7 +287,7 @@ static int pb_mod_active(uint32_t i)        /* hay modulación hacia la parte si
 static uint32_t pb_grp_count(void)
 {
     uint32_t sp = pb.part;
-    if (pu.scr == PB_SAVE || pu.scr == PB_EDIT)
+    if (pu.scr == PB_SAVE || pu.scr == PB_EDIT || pu.scr == PB_ARP)
         return 1u;
     if (pu.scr == PB_PAR)
         return pb_pp()->ng;
@@ -372,8 +369,8 @@ static void pb_head(const char *name, const char *ctx, const char *right, uint16
     int32_t w;
     if (pu.scr != PB_SEQ) {                              /* la página, sólo donde hay más de una */
         pg[1] = (char)('1' + (pu.scr == PB_GLO ? pu.gpage : pu.scr == PB_SAVE ? pu.spage : pu.scr == PB_EDIT ? pu.epage
-                              : pu.scr == PB_PAR ? pu.ppage : pu.scr));
-        if (pu.scr == PB_GLO || pu.scr == PB_EDIT)
+                              : pu.scr == PB_PAR ? pu.ppage : pu.scr == PB_ARP ? pu.apage : pu.scr));
+        if (pu.scr == PB_GLO || pu.scr == PB_EDIT || pu.scr == PB_ARP)
             pg[3] = '2';
         if (pu.scr == PB_PAR)
             pg[3] = (char)('0' + PB_PF_N[pu.pfam]);
@@ -1617,6 +1614,222 @@ static void pb_par_turn(uint32_t k, int32_t d, uint32_t g)
     *v = (int16_t)param_turn(ds, *v, d);
 }
 
+/* ------------------------------------------------------------------ ARP --- */
+/* el ARP del prototipo (drawArp, drawArpX): P1 patrón (K1 modo, K2 rate o "repite" en bloque y rasgueo, K3 rango,
+ * K4 gate), P2 detalle del modo (ARP_SPEC); arriba, un compás del patrón sobre el acorde que suena o una tríada */
+static const char *const PB_ARP_MODES[6] = {"bloque", "rasgueo", "arriba", "abajo", "ar-ab", "azar"};
+static const char *const PB_ARP_LONG[6] = {"bloque", "rasgueo", "arriba", "abajo", "arriba-abajo", "azar"};
+static const char *const PB_ARP_RATES[6] = {"1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32"};
+static const char *const PB_ARP_DESC[6] = {"todas juntas, como bloque", "una cuerda tras otra, como guitarra",
+                                           "de abajo hacia arriba", "de arriba hacia abajo", "sube y baja",
+                                           "notas al azar del acorde"};
+typedef struct { const char *l; uint8_t min, max, step, fmt; } pb_ax;
+enum { PB_AXF_PCT, PB_AXF_ACC, PB_AXF_BASS, PB_AXF_MS, PB_AXF_DIR, PB_AXF_HUM };
+#define PB_AX_ACC {"Acento", 0, 4, 1, PB_AXF_ACC}
+#define PB_AX_BASS {"Bajo", 0, 2, 1, PB_AXF_BASS}
+#define PB_AX_SWG {"Swing", 0, 100, 10, PB_AXF_PCT}
+#define PB_AX_HUM {"Humano", 0, 100, 10, PB_AXF_HUM}
+static const pb_ax PB_AX[6][4] = {
+    {PB_AX_ACC, PB_AX_BASS, PB_AX_SWG, PB_AX_HUM},
+    {{"Veloc.", 5, 150, 5, PB_AXF_MS}, {"Direcc.", 0, 2, 1, PB_AXF_DIR}, PB_AX_SWG, PB_AX_HUM},
+    {PB_AX_ACC, PB_AX_BASS, PB_AX_SWG, PB_AX_HUM},
+    {PB_AX_ACC, PB_AX_BASS, PB_AX_SWG, PB_AX_HUM},
+    {PB_AX_ACC, PB_AX_BASS, PB_AX_SWG, PB_AX_HUM},
+    {{"Densid.", 10, 100, 10, PB_AXF_PCT}, PB_AX_BASS, PB_AX_SWG, PB_AX_HUM},
+};
+static const char *const PB_ARP_HELP[6][3] = {
+    {"Acento: qué golpes suenan más fuerte", "Bajo: la nota grave, sostenida", "Swing: retrasa los golpes pares"},
+    {"Velocidad: tiempo entre cuerdas", "Dirección: abajo, arriba o alterna", "Swing: retrasa los golpes pares"},
+    {"Acento: qué notas suenan más fuerte", "Bajo: la nota grave, sostenida", "Swing: retrasa las notas pares"},
+    {"Acento: qué notas suenan más fuerte", "Bajo: la nota grave, sostenida", "Swing: retrasa las notas pares"},
+    {"Acento: qué notas suenan más fuerte", "Bajo: la nota grave, sostenida", "Swing: retrasa las notas pares"},
+    {"Densidad: cuántas notas suenan", "Bajo: la nota grave, sostenida", "Swing: retrasa las notas pares"},
+};
+static void pb_ax_text(uint32_t m, uint32_t k, char *b)
+{
+    static const char *const PB_ACCN[5] = {"no", "1º", "cada 2", "cada 3", "cada 4"};
+    static const char *const PB_BASSN[3] = {"no", "sí", "−8va"};
+    static const char *const PB_DIRN[3] = {"abajo", "arriba", "alterna"};
+    uint32_t v = pb_as.x[m][k], f = PB_AX[m][k].fmt;
+    if (f == PB_AXF_ACC)
+        strcpy(b, PB_ACCN[v % 5u]);
+    else if (f == PB_AXF_BASS)
+        strcpy(b, PB_BASSN[v % 3u]);
+    else if (f == PB_AXF_DIR)
+        strcpy(b, PB_DIRN[v % 3u]);
+    else if (f == PB_AXF_HUM && !v)
+        strcpy(b, "no");
+    else {
+        pb_num(v, b);
+        strcat(b, f == PB_AXF_MS ? "ms" : "%");
+    }
+}
+static void pb_arp_fix(pb_arpset *A)        /* dentro de los rangos (lo leído de la flash) */
+{
+    uint32_t m, k;
+    A->mode = (uint8_t)(A->mode % 6u);
+    A->rate = (uint8_t)(A->rate % 6u);
+    A->rep = (uint8_t)(A->rep > 6u ? 0u : A->rep);
+    A->range = (uint8_t)clamp(A->range, 1, 4);
+    A->gate = (uint8_t)clamp(A->gate, 10, 100);
+    for (m = 0; m < 6u; m++)
+        for (k = 0; k < 4u; k++)
+            A->x[m][k] = (uint8_t)clamp(A->x[m][k], PB_AX[m][k].min, PB_AX[m][k].max);
+}
+
+/* un compás del patrón (arpPreview): el acorde que suena, o una tríada; el bajo en violeta, la fuerza en el color */
+static void pb_arp_bar(int32_t lo, int32_t span, int32_t y0, int32_t h, uint32_t n, int32_t x, int32_t wd, int32_t vel,
+                       uint16_t c)
+{
+    int32_t y = y0 + h - 6 - ((int32_t)n - lo) * (h - 12) / span;
+    cv_rect(x, y - 2, wd < 2 ? 2 : wd, 5, ux_mix(PB_RGB(0x18, 0x18, 0x1a), c, 35 + 65 * vel / 100));
+}
+static void pb_arp_preview(int32_t y0, int32_t h)
+{
+    static const uint8_t TRI[4] = {48, 60, 64, 67};
+    uint32_t live = (pb.playing || pb_gen.on) && pa.n > 1u, m = pb_as.mode, pulsed = (uint32_t)pb_arp_pulsed();
+    const uint8_t *base = live ? pa.cur : TRI;
+    uint32_t nb = live ? pa.n : 4u, L = 0, o, j, i, k, steps, div, seed = 7;
+    uint8_t pool[4 * PV_MAX_NOTES], ns[4 * PV_MAX_NOTES + 1];
+    int32_t bassN = -1, lo = 127, hi = 0, span, x0 = 8, w = 224, beats = pv_meter_bar(pb.song.meter) / 4, sw256, gate;
+    for (o = 0; o < pb_as.range; o++)
+        for (j = 1; j < nb; j++)
+            if (base[j] + 12u * o < 128u)
+                pool[L++] = (uint8_t)(base[j] + 12u * o);
+    if (m != 1u && pb_as.x[m][1])
+        bassN = (int32_t)base[0] - (pb_as.x[m][1] == 2u ? 12 : 0);
+    for (i = 0; i < L; i++) {
+        lo = pool[i] < lo ? pool[i] : lo;
+        hi = pool[i] > hi ? pool[i] : hi;
+    }
+    if (bassN >= 0)
+        lo = bassN < lo ? bassN : lo;
+    if (m == 1u)
+        lo = base[0] < lo ? base[0] : lo;
+    span = hi - lo > 1 ? hi - lo : 1;
+    if (beats < 1)
+        beats = 1;
+    cv_rect(x0, y0, w, h, PB_RGB(0x18, 0x18, 0x1a));
+    for (i = 0; i <= (uint32_t)beats * 4u; i++)
+        cv_rect(x0 + (int32_t)i * w / (beats * 4) - (i == (uint32_t)beats * 4u), y0, 1, i % 4u ? 3 : h,
+                PB_RGB(0x2c, 0x2c, 0x2a));
+    if (bassN >= 0)
+        pb_arp_bar(lo, span, y0, h, (uint32_t)bassN, x0 + 1, w - 2, 60, PB_VIOL);
+    div = PB_ARP_DIV[(m >= 2u ? pb_as.rate : pb_as.rep ? pb_as.rep - 1u : 0u) % 6u];
+    steps = pulsed ? (uint32_t)beats * div : 1u;
+    if (steps > 48u)
+        steps = 48u;
+    sw256 = pulsed ? w * 256 / (beats * (int32_t)div) : w * 256;
+    gate = pulsed ? pb_as.gate : 100;
+    for (i = 0; i < steps; i++) {
+        int32_t x = x0 + 1 + (int32_t)i * sw256 / 256 + (pulsed && i % 2u ? (int32_t)pb_as.x[m][2] * sw256 / 76800 : 0);
+        int32_t wd = sw256 * gate / 25600 - 2, vel = pa_acc(i);
+        if (m == 0u)
+            for (k = 0; k < L; k++)
+                pb_arp_bar(lo, span, y0, h, pool[k], x, wd, vel, PB_ACC);
+        else if (m == 1u) {
+            uint32_t d = pb_as.x[1][1], down = d == 0u || (d == 2u && i % 2u == 0u), n = L + 1u;
+            int32_t gpx = (int32_t)pb_as.x[1][0] * 90 * w / (60000 * beats);
+            ns[0] = base[0];
+            memcpy(ns + 1, pool, L);
+            for (k = 1; k < n; k++)
+                for (j = k; j > 0u && ns[j - 1u] > ns[j]; j--) {
+                    uint8_t t = ns[j];
+                    ns[j] = ns[j - 1u];
+                    ns[j - 1u] = t;
+                }
+            for (k = 0; k < n; k++)
+                pb_arp_bar(lo, span, y0, h, down ? ns[k] : ns[n - 1u - k], x + (int32_t)k * gpx, wd - (int32_t)k * gpx,
+                           vel, PB_ACC);
+        } else if (L) {
+            uint32_t q;
+            if (m == 2u)
+                q = pool[i % L];
+            else if (m == 3u)
+                q = pool[L - 1u - i % L];
+            else if (m == 4u) {
+                uint32_t per = L > 1u ? 2u * L - 2u : 1u, r = i % per;
+                q = pool[r < L ? r : per - r];
+            } else {
+                uint32_t keep, r;
+                seed = (seed * 1103515245u + 12345u) & 0x7fffffffu;
+                keep = (seed >> 15) * 100u < (uint32_t)pb_as.x[5][0] * 65536u;
+                seed = (seed * 1103515245u + 12345u) & 0x7fffffffu;
+                r = (seed >> 15) * L >> 16;
+                if (!keep)
+                    continue;
+                q = pool[r];
+            }
+            pb_arp_bar(lo, span, y0, h, q, x, wd, vel, PB_ACC);
+        }
+    }
+    pb_text(232, y0 + h + 12, &AF_S, live ? "acorde que suena" : "vista previa sobre una tríada", PB_GRAY, PB_BG, 'r');
+}
+static void pb_draw_arp(void)
+{
+    char ctx[40];
+    uint32_t m = pb_as.mode, k, hk = 4u;
+    strcpy(ctx, pu.apage ? "detalle · " : "patrón · ");
+    strcat(ctx, PB_ARP_LONG[m]);
+    pb_head("ARP", ctx, 0, PB_GRAY);
+    pb_arp_preview(28, 122);
+    if (!pu.apage) {
+        pb_text(8, 178, &AF_S, PB_ARP_DESC[m], PB_GRAY, PB_BG, 'l');
+        return;
+    }
+    for (k = 0; k < 4u && hk == 4u; k++)
+        if (pb_hot(k + 1u))
+            hk = k;
+    pb_text(8, 178, &AF_S, hk == 4u ? "gira una perilla para ver qué hace" : hk == 3u
+            ? "Humano: pequeñas variaciones de tiempo y fuerza" : PB_ARP_HELP[m][hk], hk == 4u ? PB_GRAY : PB_INK,
+            PB_BG, 'l');
+}
+static void pb_arp_legend(pb_slot *L)
+{
+    static char v[4][16];
+    uint32_t m = pb_as.mode, k;
+    if (pu.apage) {
+        for (k = 0; k < 4u; k++) {
+            pb_ax_text(m, k, v[k]);
+            L[k] = (pb_slot){PB_AX[m][k].l, v[k], 0};
+        }
+        return;
+    }
+    L[0] = (pb_slot){"Modo", PB_ARP_MODES[m], 0};
+    if (m >= 2u)
+        L[1] = (pb_slot){"Rate", PB_ARP_RATES[pb_as.rate % 6u], 0};
+    else
+        L[1] = (pb_slot){"Repite", pb_as.rep ? PB_ARP_RATES[(pb_as.rep - 1u) % 6u] : "acorde", 0};
+    pb_num(pb_as.range, v[2]);
+    strcat(v[2], " oct");
+    L[2] = (pb_slot){"Rango", v[2], 0};
+    if (pb_arp_pulsed()) {
+        pb_num(pb_as.gate, v[3]);
+        strcat(v[3], "%");
+    } else
+        strcpy(v[3], "—");
+    L[3] = (pb_slot){"Gate", v[3], 0};
+}
+static void pb_arp_turn(uint32_t k, int32_t d)
+{
+    uint32_t m = pb_as.mode;
+    if (k < 1u || k > 4u)
+        return;
+    if (pu.apage) {
+        const pb_ax *A = &PB_AX[m][k - 1u];
+        pb_as.x[m][k - 1u] = (uint8_t)clamp((int32_t)pb_as.x[m][k - 1u] + d * A->step, A->min, A->max);
+    } else if (k == 1u)
+        pb_as.mode = (uint8_t)clamp((int32_t)m + d, 0, 5);
+    else if (k == 2u && m >= 2u)
+        pb_as.rate = (uint8_t)clamp((int32_t)pb_as.rate + d, 0, 5);
+    else if (k == 2u)
+        pb_as.rep = (uint8_t)clamp((int32_t)pb_as.rep + d, 0, 6);
+    else if (k == 3u)
+        pb_as.range = (uint8_t)clamp((int32_t)pb_as.range + d, 1, 4);
+    else
+        pb_as.gate = (uint8_t)clamp((int32_t)pb_as.gate + d * 10, 10, 100);
+}
+
 static void pb_legend(uint32_t g, pb_slot *L)
 {
     static char v1[24], v2[12];
@@ -1626,6 +1839,10 @@ static void pb_legend(uint32_t g, pb_slot *L)
     L[0].l = "\xE2\x86\x95";                                 /* ↕ */
     if (pu.scr == PB_PAR) {
         pb_par_legend(g, L);
+        return;
+    }
+    if (pu.scr == PB_ARP) {
+        pb_arp_legend(L);
         return;
     }
     if (pu.scr == PB_EDIT) {                                 /* (las perillas del sonido: más adelante) */
@@ -1901,6 +2118,8 @@ static void pb_page(void)
         pb_draw_edit();
     else if (pu.scr == PB_PAR)
         pb_draw_par();
+    else if (pu.scr == PB_ARP)
+        pb_draw_arp();
     else if (pu.scr == PB_SAVE && pu.spage == PB_SONGS)
         pb_draw_songs();
     else if (pu.scr == PB_SAVE && pu.spage == PB_TPL)
@@ -1953,7 +2172,11 @@ static uint32_t pb_signature(void)
     PB_MIX(pb.csel);
     PB_MIX(pu.addrole);
     PB_MIX(pb.pl.solo);
-    PB_MIX(pu.pfam | pu.ppage << 2);
+    PB_MIX(pu.pfam | pu.ppage << 2 | pu.apage << 4);
+    for (i = 0; i < sizeof pb_as; i++)
+        PB_MIX(((const uint8_t *)&pb_as)[i]);
+    if (pu.scr == PB_ARP && (pb.playing || pb_gen.on))
+        PB_MIX(pb.chords);
     if (pu.scr == PB_PAR) {                               /* los valores de la página */
         const pb_ppage *G = pb_pp();
         uint32_t g2, k2;
@@ -2401,6 +2624,10 @@ static void pb_turn(uint32_t k, int32_t d)
     }
     if (pu.scr == PB_EDIT)
         return;
+    if (pu.scr == PB_ARP) {
+        pb_arp_turn(k, d);
+        return;
+    }
     if (pu.scr == PB_PAR) {                       /* (las de 0–127 de a 4; con SEL, de a 1) */
         const param_desc_t *dd;
         const pb_ppage *G = pb_pp();
@@ -2667,10 +2894,10 @@ static void pibot_input(void)
         } else if (b == B_OCTUP || b == B_OCTDN)
             pb_oct(b == B_OCTUP ? 1 : -1);
         else if (b == B_HOME && (pu.scr == PB_SEQ || pu.scr == PB_GLO || pu.scr == PB_SAVE || pu.scr == PB_EDIT ||
-                                 pu.scr == PB_PAR))
+                                 pu.scr == PB_PAR || pu.scr == PB_ARP))
             pb_seq_close();
-        else if (b == B_FX || b == B_ENV || b == B_LFO || b == B_ARP) {   /* FX (delay → reverb → modulación), ENV, LFO, ARP */
-            uint32_t f = b == B_FX ? PB_FX : b == B_ENV ? PB_ENV : b == B_LFO ? PB_LFO : PB_ARP;
+        else if (b == B_FX || b == B_ENV || b == B_LFO) {   /* FX (delay → reverb → modulación), ENV, LFO */
+            uint32_t f = b == B_FX ? PB_FX : b == B_ENV ? PB_ENV : PB_LFO;
             if (pu.scr == PB_PAR)
                 pu.pgrp[pu.pfam][pu.ppage] = pu.grps[PB_PAR];
             if (pu.scr == PB_PAR && pu.pfam == f)
@@ -2683,6 +2910,15 @@ static void pibot_input(void)
             }
             pu.grps[PB_PAR] = pu.pgrp[pu.pfam][pu.ppage];
             pu.flash_until = fm1_ms + 1400u;
+        }
+        else if (b == B_ARP) {                    /* ARP: patrón ↔ detalle */
+            if (pu.scr == PB_ARP)
+                pu.apage = (uint8_t)!pu.apage;
+            else {
+                pb.seq = pb.rec = 0;
+                pu.scr = PB_ARP;
+                pu.apage = 0;
+            }
         }
         else if (b == B_EDIT) {                   /* EDIT: el sonido de los acordes ↔ de la melodía; el teclado va con él */
             if (pu.scr == PB_EDIT)
