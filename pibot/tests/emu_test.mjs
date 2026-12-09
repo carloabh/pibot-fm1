@@ -293,5 +293,66 @@ tap(RECB);
 check("REC desde HOME: abre la sección escribiendo", ex.web_pb_scr() === 3 && ex.web_pb_rec() === 1 && ex.web_pb_csel() === 0);
 tap(HOMEB);
 
+// ---- GLO: la canción (tempo, transponer, final; grupo 2: nombres, métrica) y la interpretación (metrónomo)
+const GLOB = 5;
+tap(GLOB);
+check("GLO: abre la página canción", ex.web_pb_scr() === 4 && ex.web_pb_gpage() === 0);
+const bpm0 = ex.web_pb_bpm() & 255;
+turn(EN.K1, 3);
+check("GLO K1: el tempo de πbot y el de Skiff", (ex.web_pb_bpm() & 255) === bpm0 + 3 && (ex.web_pb_bpm() >> 8) === bpm0 + 3, `${bpm0} → ${ex.web_pb_bpm() & 255}`);
+const pt0 = ex.web_pb_part_tonic(1);
+turn(EN.K2, 2);
+check("GLO K2: transpone todas las partes", ex.web_pb_part_tonic(1) === (pt0 + 2) % 12);
+const es0 = ex.web_pb_end_stop();
+turn(EN.K3, 1);
+check("GLO K3: al terminar se detiene / repite", ex.web_pb_end_stop() !== es0);
+png("21-glo");
+turn(0, 1);
+turn(EN.K3, 1);
+check("GLO grupo 2 K3: la métrica", ex.web_pb_meter() === 1, `métrica ${ex.web_pb_meter()}`);
+png("22-glo-metrica");
+turn(EN.K3, -1);
+turn(0, 1); turn(EN.K2, -2); turn(EN.K3, 1);              // deja la canción como estaba
+tap(GLOB);
+check("GLO otra vez: interpretación", ex.web_pb_gpage() === 1);
+const ck0 = ex.web_pb_click();
+turn(EN.K1, 1);
+check("GLO interpretación K1: el metrónomo de Skiff", ex.web_pb_click() !== ck0, `click ${ck0} → ${ex.web_pb_click()}`);
+png("23-glo-interp");
+turn(EN.K1, 1);
+tap(HOMEB);
+check("HOME en GLO: vuelve a la canción", ex.web_pb_scr() === 0);
+
+// ---- SAVE: canciones de fábrica, plantillas, generador
+const SAVEB = 7;
+tap(SAVEB);
+check("SAVE: abre canciones", ex.web_pb_scr() === 5 && ex.web_pb_spage() === 0);
+render(1600);
+turn(EN.K1, 1);
+png("24-canciones");
+tap(BB.OCTUP);
+check("OCT+: carga la canción 2", ex.web_pb_scr() === 0 && cstr(ex.web_pb_song_name()) !== "Demo pivote", cstr(ex.web_pb_song_name()));
+tap(SAVEB); tap(SAVEB);
+check("SAVE otra vez: plantillas", ex.web_pb_spage() === 1);
+render(1600);
+turn(EN.K1, 1);
+png("25-plantillas");
+const nBefore = ex.web_pb_npart();
+tap(BB.OCTUP);
+check("OCT+: aplica la plantilla", ex.web_pb_scr() === 0 && cstr(ex.web_pb_toast()).startsWith("plantilla "), `${nBefore} → ${ex.web_pb_npart()} partes · ${cstr(ex.web_pb_toast())}`);
+tap(SAVEB); tap(SAVEB); tap(SAVEB);
+check("SAVE tres veces: el generador, con una progresión", ex.web_pb_spage() === 2 && ex.web_pb_gen_n() > 1, `${ex.web_pb_gen_n()} acordes`);
+const gs0 = ex.web_pb_gen_seed(), gc0 = ex.web_pb_chords();
+turn(EN.K1, 1);
+render(1500);
+check("generador K1: otra, y suena en loop", ex.web_pb_gen_seed() !== gs0 && ex.web_pb_gen_on() === 1 && ex.web_pb_chords() > gc0, `#${ex.web_pb_gen_seed()}`);
+png("26-generador");
+ex.web_buttons(1 << B.PLAY); render(60); ex.web_buttons(0); render(60);
+check("PLAY en el generador: lo apaga", ex.web_pb_gen_on() === 0);
+const npg = ex.web_pb_npart();
+tap(BB.OCTUP);
+check("OCT+: lo generado va a la canción como parte nueva", ex.web_pb_npart() === npg + 1 && ex.web_pb_scr() === 0, cstr(ex.web_pb_toast()));
+png("27-generada");
+
 console.log(fails ? `pibot: ${fails} FALLAN` : "pibot: todo ok");
 process.exit(fails ? 1 : 0);

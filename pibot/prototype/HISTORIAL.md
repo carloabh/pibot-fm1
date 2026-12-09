@@ -307,3 +307,23 @@ Tres reglas: si algo existe, se ve; el mismo gesto hace lo mismo en todas partes
 - PLAY en SEQ toca la sección sola, en loop, en la tonalidad de la parte desde la que se entró. HOME vuelve a la canción.
 - (πbot, técnico) Borrar una sección con la audición sonando pide detenerla primero: el reproductor la está leyendo.
 - La letra suma ª y ½.
+
+## Port 5: GLO y SAVE
+- GLO abre "canción"; GLO otra vez pasa a "interpretación" (la otra página queda plegada en su título, como en el
+  prototipo). Canción: K1 tempo, K2 transponer, K3 al terminar; SELECT 2: K2 nombres, K3 métrica (con el aviso de
+  las baterías que callan en esa métrica). Interpretación: K1 metrónomo (el de Skiff). HOME vuelve a la canción.
+- (πbot, técnico) El tempo va de 40 a 240, el rango de Skiff (el prototipo bajaba a 30), y cambia también el de
+  Skiff. En el prototipo, en el grupo 2, la perilla K1 mostraba el tempo pero no lo cambiaba; aquí lo cambia en los
+  dos grupos.
+- Pendiente en GLO: "Entrada" (cuenta antes de empezar), escala fija, canales MIDI, octava de la melodía y "arte al
+  tocar": llegan con la melodía y el MIDI. La cuenta de Skiff sólo existe grabando una pista; para πbot hay que
+  hacer una propia.
+- SAVE: canciones → plantillas → generador, en loop, con la tira de páginas como HOME.
+  - Canciones: las de fábrica; OCT+ carga la elegida (detiene lo que suena), OCT− vuelve. Guardar y cargar la
+    canción propia llega con el hito 4 (sectores de proyecto de Skiff).
+  - Plantillas: la lista, la forma (un bloque por parte, ancho según vueltas), qué reusa y qué crea vacío; OCT+ la
+    aplica. La flecha ↑ del prototipo (parte que sube de tono) es un "+" (la letra no trae flechas).
+  - Generador: K1 otra (o la anterior) y suena en loop; K2 estilo, K3 largo, K4 batería; PLAY prende o apaga el
+    loop; OCT+ la manda a la canción como parte nueva tras la parte elegida; OCT− vuelve. Salir del generador lo
+    calla.
+- La letra suma º.
