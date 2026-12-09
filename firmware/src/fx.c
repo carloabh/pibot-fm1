@@ -867,6 +867,16 @@ static __attribute__((noinline)) void rev_switch(const int32_t *rev_in, int32_t 
  * wet out (the same to both sides; HALL's stereo difference in rev_side, hl.side set; (2.5) the chorus's and the
  * delay's in a stereo MODE too) */
 static int32_t fx_sd[CTL] __attribute__((section(".pool")));   /* (2.5) the chorus's and the delay's left minus right */
+#if PIBOT
+/* (πbot) los efectos que Skiff no tiene (pibot/app/pibot_app.c): el delay de cinta, el ensamble, el pre-delay y el
+ * shimmer de la reverb. Los pone la interfaz; en 0 no se toca nada */
+static volatile struct { uint8_t tape, shim, ens; uint16_t pre; } pb_fxx;
+static const int32_t *pb_rev_in(const int32_t *in, uint32_t n);
+static void pb_rev_mark(const int32_t *wet, uint32_t n);
+static void pb_rev_after(const int32_t *wet, uint32_t n);
+static void pb_ens(const int32_t *cho_in, int32_t *wet, int32_t *sd, uint32_t n, uint32_t cinc);
+static void pb_dly_tape(const int32_t *in, int32_t *wet, uint32_t n, int32_t fb, int32_t col, int32_t dmix);
+#endif
 static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t *dly_inr, const int32_t *rev_in,
                      int32_t *wet, uint32_t n)
 {
@@ -880,6 +890,11 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
     if (sd)
         for (i = 0; i < n; i++)
             sd[i] = 0;
+#if PIBOT
+    if (pb_fxx.ens)                                     /* (πbot) el ensamble */
+        pb_ens(cho_in, wet, sd, n, cinc);
+    else
+#endif
     if (sd && song.g[G_CMODE] != 2)                     /* ((2.5) a stereo MODE: CHORUS, FLANGER in stereo) */
         cho_st(cho_in, wet, sd, n, cinc);
     else if (song.g[G_CMODE] || song.g[G_CFDBK])        /* (Skiff phase 9) another MODE, FEEDBACK: cho_mode */
@@ -897,14 +912,25 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
         dly_switch(dly_in, dly_inr, wet, sd, n, fb, col, dmix);
     else if (sd)                                        /* STEREO, PING; */
         dly_stereo(dly_in, dly_inr, wet, sd, fb, col, dmix);
+#if PIBOT
+    else if (pb_fxx.tape)                               /* (πbot) la cinta: MONO con vaivén y saturación */
+        pb_dly_tape(dly_in, wet, n, fb, col, dmix);
+#endif
     else                                                /* MONO, as before) */
         dly_mono(dly_in, wet, n, fb, col, dmix);
     rt = song.g[G_RTYPE] == 1 || song.g[G_RTYPE] == 2 ? song.g[G_RTYPE] : 0;   /* (phase 9) HALL) */
     hl.side = 0;
+#if PIBOT
+    rev_in = pb_rev_in(rev_in, n);                      /* (πbot) el pre-delay y la vuelta del shimmer */
+    pb_rev_mark(wet, n);
+#endif
     if (rt != fx.rtype)
         rev_switch(rev_in, wet, n, rt);
     else
         rev_model((uint32_t)rt, rev_in, wet, n);
+#if PIBOT
+    pb_rev_after(wet, n);                               /* (πbot) la cola, al transpositor del shimmer */
+#endif
     if (sd) {                                           /* ((2.5) the chorus's and the delay's sides, with HALL's) */
         for (i = 0; i < n; i++)
             rev_side[i] = (hl.side ? rev_side[i] : 0) + sd[i];

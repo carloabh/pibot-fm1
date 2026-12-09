@@ -520,6 +520,56 @@ turn(EN.K1, -5); turn(EN.K2, -10); turn(EN.K3, -10); turn(EN.K4, -5);
 check("FX master en 0: nada", ex.web_pb_mst(0) === 0 && ex.web_pb_mst(4) === 0 && ex.web_pb_mst(1) === 0);
 tap(FXB);
 check("FX otra vez: vuelve al delay", ex.web_pb_lfo(8) === 0);
+// los efectos que escribió πbot: cinta, shimmer, pre-delay, ensamble. Cada uno: suena distinto, sin desbordes
+const energy = (ms) => {
+  const n = Math.round(ms * ex.web_sample_rate() / 1000); let e = 0, pk = 0;
+  for (let k = 0; k < n; k += 128) {
+    const m = Math.min(128, n - k); ex.web_render(m);
+    const l = new Float32Array(mem.buffer, ex.web_out_l(), m), r = new Float32Array(mem.buffer, ex.web_out_r(), m);
+    for (let i = 0; i < m; i++) { e += l[i] * l[i] + r[i] * r[i]; pk = Math.max(pk, Math.abs(l[i]), Math.abs(r[i])); }
+  }
+  return [e, pk];
+};
+const hit = () => { keyDown(WHITE[0]); const a = energy(250); keyUp(WHITE[0]); const b = energy(1800); render(2500); return [a[0] + b[0], Math.max(a[1], b[1]), b[0]]; };
+const fxt0 = [0, 1, 2, 3].map(i => ex.web_pb_fxt(i));
+check("FX: los tipos de fábrica, como los de Skiff (estéreo · sala · chorus · sin pre)", fxt0.join() === "1,0,0,0" && ex.web_pb_fxt(4) === 0, fxt0.join());
+turn(0, -1);                                   // (el delay quedó en SELECT 2: los envíos)
+const dBase = hit();
+turn(EN.K1, 2);
+check("FX delay K1: cinta = MONO de Skiff + la cinta de πbot", ex.web_pb_fxt(0) === 3 && ex.web_pb_fxt(5) === 0 && (ex.web_pb_fxt(4) & 1) === 1);
+png("32b-fx-cinta");
+const dTape = hit();
+check("cinta: suena distinto, sin desbordes", Math.abs(dTape[0] - dBase[0]) > dBase[0] * 0.001 && dTape[1] < 1.01 && isFinite(dTape[0]), `${dBase[0].toFixed(2)} → ${dTape[0].toFixed(2)} pico ${dTape[1].toFixed(3)}`);
+turn(EN.K1, -2);
+tap(FXB);
+turn(EN.K1, 3);
+check("FX reverb K1: shimmer = HALL + el transpositor", ex.web_pb_fxt(1) === 3 && ex.web_pb_fxt(6) === 2 && (ex.web_pb_fxt(4) & 2) === 2);
+keyDown(WHITE[0]); render(250); keyUp(WHITE[0]);
+let shMax = 0, shPk = 0;
+for (let i = 0; i < 40; i++) { shPk = Math.max(shPk, render(40)); shMax = Math.max(shMax, ex.web_pb_fxt(8)); }
+check("shimmer: la cola transpuesta vuelve a entrar a la reverb, sin dispararse", shMax > 5 && shMax <= 8000 && shPk < 1.01, `vuelta ${shMax} pico ${shPk.toFixed(3)}`);
+render(2500);
+const rShim = hit();
+const late = energy(4000);
+check("shimmer: se apaga solo (no queda sonando)", late[1] < 0.02, `${late[1]}`);
+turn(EN.K3, 25);
+check("FX reverb K3: pre-delay 180 ms", ex.web_pb_fxt(3) === 100 && (ex.web_pb_fxt(4) >> 8) === 7938, `${ex.web_pb_fxt(4) >> 8}`);
+png("33d-fx-shimmer-pre");
+const rPre = hit();
+check("pre-delay: suena distinto, sin desbordes", Math.abs(rPre[0] - rShim[0]) > rShim[0] * 0.001 && rPre[1] < 1.01, `${rShim[0].toFixed(2)} → ${rPre[0].toFixed(2)}`);
+turn(EN.K3, -25); turn(EN.K1, -3);
+check("reverb de vuelta: sala, sin pre", ex.web_pb_fxt(1) === 0 && ex.web_pb_fxt(3) === 0 && (ex.web_pb_fxt(4) & 2) === 0);
+tap(FXB);
+turn(0, 1); const mS0 = ex.web_tp(0, ex.web_pid(2)); turn(EN.K2, 0); turn(0, -1);
+const mBase = hit();
+turn(EN.K1, 3);
+check("FX modulación K1: ensamble = CHORUS + tres voces de πbot", ex.web_pb_fxt(2) === 3 && ex.web_pb_fxt(7) === 0 && (ex.web_pb_fxt(4) & 4) === 4);
+png("33e-fx-ensamble");
+const mEns = hit();
+check("ensamble: suena distinto, sin desbordes", Math.abs(mEns[0] - mBase[0]) > 0 && mEns[1] < 1.01 && isFinite(mEns[0]), `${mBase[0].toFixed(3)} → ${mEns[0].toFixed(3)}`);
+turn(EN.K1, -3);
+tap(FXB); tap(FXB);
+check("FX: de vuelta al delay, todo como estaba", ex.web_pb_lfo(8) === 0 && ex.web_pb_fxt(4) === 0);
 tap(ENVB);
 const at0 = ex.web_tp(0, PATK);
 turn(EN.K1, 5);

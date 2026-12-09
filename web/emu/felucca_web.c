@@ -737,6 +737,21 @@ EXPORT int32_t web_mslot(uint32_t t, uint32_t src)   /* (πbot) la matriz: DST *
     return -1;
 }
 EXPORT int32_t web_pb_mst(uint32_t i) { return i < 4u ? pb_mst[i] : perf_k[0]; }   /* (πbot) FX master */
+EXPORT int32_t web_pb_fxt(uint32_t i)   /* (πbot) los tipos de FX; 4: cinta | shimmer << 1 | ensamble << 2 | pre << 8 */
+{
+    if (i < 4u)
+        return pb_fxs[i];
+    if (i == 4u)
+        return pb_fxx.tape | pb_fxx.shim << 1 | pb_fxx.ens << 2 | pb_fxx.pre << 8;
+    if (i == 8u) {                               /* lo que vuelve del shimmer en este bloque: el mayor */
+        int32_t m = 0;
+        uint32_t k;
+        for (k = 0; k < CTL; k++)
+            m = pb_sh_fb[k] > m ? pb_sh_fb[k] : -pb_sh_fb[k] > m ? -pb_sh_fb[k] : m;
+        return m;
+    }
+    return song.g[i == 5u ? G_DMODE : i == 6u ? G_RTYPE : G_CMODE];
+}
 EXPORT uint32_t web_pb_arpn(void) { return pa.lastnote; }   /* (πbot) ARP: la última nota que encendió */
 EXPORT uint32_t web_pb_arp(uint32_t f) { const uint8_t *a = &pb_as.mode; return f < 5u ? a[f] : pu.apage; }   /* (πbot) */
 EXPORT int32_t web_tp(uint32_t t, uint32_t id) { return trk[t % NTRK].p[id % P_COUNT]; }   /* (πbot) FX ENV LFO */

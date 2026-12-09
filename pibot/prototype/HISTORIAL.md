@@ -512,3 +512,22 @@ Tres reglas: si algo existe, se ve; el mismo gesto hace lo mismo en todas partes
   Si hacen falta, se pueden escribir en πbot como el master; cuestan CPU y memoria (el pre-delay, unos 17 KB).
 - (aparato) Por medir en el FM-1: el costo del master de πbot (unas pocas multiplicaciones y una división por
   muestra, solo si algo está en uso).
+
+## Port 19: cinta, pre-delay, shimmer y ensamble (lo que Skiff no tenía)
+- Escritos en πbot, como en el prototipo:
+  - delay "cinta": las repeticiones se mueven (vaivén de 0,55 Hz, ±2,5 ms), son más oscuras y se saturan suave dentro
+    de la realimentación;
+  - reverb: K3 Pre, pre-delay de 0 a 180 ms (el prototipo llegaba a 200); y el tipo "shimmer": hall con la cola
+    pasada por un transpositor de octava que vuelve a entrar a la reverb a 0,28, con techo;
+  - modulación "ensamble": tres voces de chorus a un tercio de ciclo, con un vibrato rápido encima; con el delay en
+    estéreo o ping-pong se abren a los lados (con delay mono o cinta suenan al centro).
+- Tipos ahora: delay mono, estéreo, ping-pong, cinta · reverb sala, resorte, hall, shimmer · modulación chorus,
+  flanger, phaser, ensamble. Se guardan con la canción (registro versión 4; las de antes toman lo que tenía Skiff).
+- (técnico) Enganchados en los buses de Skiff (fx.c fx_buses, marcados "(πbot)"). La cinta usa la línea del delay
+  MONO de Skiff y su mismo índice: pasar de cinta a mono no deja basura. El ensamble usa la línea del chorus. El
+  pre-delay va a media velocidad, como HALL (8 KB). El transpositor del shimmer: dos lecturas en contrafase con ventana
+  triangular, 2048 muestras (4 KB; el del prototipo era de 80 ms, este de 46). En total, 12 KB de memoria nueva.
+- Pruebas: cada uno cambia el sonido, sin desbordes; la octava del shimmer vuelve a entrar y la cola se apaga sola.
+- (aparato) Por medir en el FM-1: la CPU de cada uno (por muestra: la cinta, una lectura entre muestras y la curva de
+  saturación; el ensamble, tres lecturas y seis senos; el shimmer, dos lecturas y dos divisiones) y que los 12 KB
+  quepan junto a lo de Skiff.

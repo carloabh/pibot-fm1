@@ -6,7 +6,7 @@
  *   OBJ_PROJECT0 + 1  el autoguardado: lo último, para volver a encender donde se dejó
  * El registro: "PIB1", la versión, el tamaño de pv_song, la canción, los sonidos y el teclado. */
 #define PB_ST_MAGIC 0x31424950u                  /* "PIB1" */
-#define PB_ST_VER 3u                             /* 2: con el ARP (la 1 se lee sin él); 3: con las LFO */
+#define PB_ST_VER 4u                             /* 2: con el ARP (la 1 se lee sin él); 3: con las LFO; 4: los tipos de FX */
 #define PB_ST_SAVED (OBJ_PROJECT0)
 #define PB_ST_AUTO (OBJ_PROJECT0 + 1u)
 #define PB_AUTO_IDLE_MS 3000u                    /* el autoguardado espera 3 s sin cambios (y sin nada sonando) */
@@ -23,10 +23,12 @@ typedef struct {
     pb_arpset arp;                               /* (2) el ARP */
     pb_lfoset lfo[2];                            /* (3) las dos LFO */
     int16_t mst[4];                              /* (3) FX master: filtro, saturación, compresión, brillo */
+    int16_t fxt[4];                              /* (4) los tipos de delay, reverb y modulación; el pre-delay */
 } pb_strec_t;
 #define PB_ST_RSZ(x) (((x) + 3u) & ~(size_t)3u)  /* el registro viejo terminaba ahí, redondeado como el struct */
 #define PB_ST_V1_SIZE PB_ST_RSZ(offsetof(pb_strec_t, arp))
 #define PB_ST_V2_SIZE PB_ST_RSZ(offsetof(pb_strec_t, lfo))
+#define PB_ST_V3_SIZE PB_ST_RSZ(offsetof(pb_strec_t, fxt))
 static const uint8_t PB_ST_TRK[3] = {PB_CHORD_TRK, PB_MEL_TRK, PB_DRUM_TRK};
 static const uint8_t PB_ST_G[11] = {G_DTIME, G_DFDBK, G_DCOLOR, G_DMIX, G_RSIZE, G_RDAMP, G_RTYPE, G_CMODE, G_CRATE,
                                     G_CDEPTH, G_CFDBK};
@@ -89,6 +91,8 @@ static uint32_t pb_song_sig(void)                /* FNV de la canción y de los 
         h = (h ^ ((const uint8_t *)pb_lfo)[i]) * 16777619u;
     for (i = 0; i < sizeof pb_mst; i++)
         h = (h ^ ((const uint8_t *)pb_mst)[i]) * 16777619u;
+    for (i = 0; i < sizeof pb_fxs; i++)
+        h = (h ^ ((const uint8_t *)pb_fxs)[i]) * 16777619u;
     for (i = 0; i < 3u; i++) {
         const uint8_t *q = (const uint8_t *)trk[PB_ST_TRK[i]].p;
         uint32_t j;
@@ -127,6 +131,7 @@ static int pb_store_put(uint32_t obj)
     pb_strec.arp = pb_as;
     memcpy(pb_strec.lfo, pb_lfo, sizeof pb_lfo);
     memcpy(pb_strec.mst, pb_mst, sizeof pb_mst);
+    memcpy(pb_strec.fxt, pb_fxs, sizeof pb_fxs);
     if (pb_frz.on) {                             /* congelada: se guarda como estaba */
         uint32_t i;
         for (i = 0; i < 3u; i++)
@@ -151,6 +156,7 @@ static int pb_store_get(uint32_t obj)
     } else if (n == (int)PB_ST_V2_SIZE && pb_strec.ver == 2u) {   /* la 2: sin LFO, apagadas */
         memcpy(pb_strec.lfo, PB_LFO0, sizeof pb_strec.lfo);
         memset(pb_strec.mst, 0, sizeof pb_strec.mst);
+    } else if (n == (int)PB_ST_V3_SIZE && pb_strec.ver == 3u) {
     } else if (n != (int)sizeof pb_strec || pb_strec.ver != PB_ST_VER)
         return 0;
     if (pb_strec.magic != PB_ST_MAGIC || pb_strec.size != sizeof(pv_song))
@@ -265,6 +271,11 @@ static void pb_store_sounds(void)
     for (i = 0; i < sizeof PB_ST_G; i++)
         song.g[PB_ST_G[i]] = (int16_t)clamp(pb_strec.gp[i], GP[PB_ST_G[i]].min, GP[PB_ST_G[i]].max);
     song.g[G_BPM] = pb.song.bpm;
+    if (pb_strec.ver >= 4u) {                     /* los tipos de FX; las de antes: lo de Skiff que guardaron */
+        memcpy(pb_fxs, pb_strec.fxt, sizeof pb_fxs);
+        pb_fx_apply();
+    } else
+        pb_fx_from_g();
 }
 static void pibot_store_boot(void)
 {

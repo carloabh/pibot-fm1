@@ -986,6 +986,149 @@ static void pb_panic(void)
             trk_note_off(&trk[t], n);
 }
 
+/* ---------------------------------------------------------- FX de πbot --- */
+/* lo que el prototipo tiene y Skiff no (fx.c los llama desde fx_buses, en el audio):
+ * - cinta: el delay MONO de Skiff (la misma línea, dly_buf, y su índice: pasar de uno a otro no deja basura) leído
+ *   entre muestras con un vaivén de 0,55 Hz (±2,5 ms, el wow del prototipo), el tono más oscuro y una saturación suave
+ *   dentro de la realimentación (ganancia 1 en señal chica: la vuelta no se dispara);
+ * - pre-delay: una línea antes de la reverb, a media velocidad (como HALL: 4096 muestras de 22,05 kHz, 8 KB), hasta
+ *   180 ms; siempre escribe (al encenderlo no sale sonido viejo);
+ * - shimmer: HALL con su cola por un transpositor de octava (dos lecturas que se acortan a una muestra por muestra, en
+ *   contrafase, con ventana triangular; 2048 muestras, 4 KB) que vuelve a entrar a la reverb a 0,28 con un techo, el
+ *   bloque siguiente (como el prototipo: shIn → shFB → rPre);
+ * - ensamble: tres voces de chorus sobre la línea del chorus de Skiff (cho_buf), a un tercio de ciclo una de otra, con
+ *   un vibrato rápido encima; con el delay en estéreo o ping-pong, abiertas a los lados */
+#define PB_PRE_LEN 4096u
+#define PB_SH_LEN 2048u
+static int16_t pb_pre_buf[PB_PRE_LEN];
+static int16_t pb_sh_buf[PB_SH_LEN];
+static int32_t pb_rin[CTL], pb_wet0[CTL], pb_sh_fb[CTL];
+static struct { uint32_t w, odd, sh_w, sh_ph, ens_ph, tape_ph; int32_t acc; } pb_fxs_st;
+
+static const int32_t *pb_rev_in(const int32_t *in, uint32_t n)
+{
+    uint32_t i, D = pb_fxx.pre, sh = pb_fxx.shim;
+    for (i = 0; i < n; i++) {
+        int32_t x = in[i], y = x;
+        pb_fxs_st.acc += x;                      /* la línea: de a dos muestras, su promedio (a la mitad: margen) */
+        if (pb_fxs_st.odd) {
+            pb_pre_buf[pb_fxs_st.w & (PB_PRE_LEN - 1u)] = (int16_t)clamp(pb_fxs_st.acc >> 2, -32767, 32767);
+            pb_fxs_st.w++;
+            pb_fxs_st.acc = 0;
+        }
+        pb_fxs_st.odd ^= 1u;
+        if (D) {
+            uint32_t p = (pb_fxs_st.w << 1) + pb_fxs_st.odd - D - 2u, k = p >> 1;
+            int32_t a = pb_pre_buf[k & (PB_PRE_LEN - 1u)], b = pb_pre_buf[(k + 1u) & (PB_PRE_LEN - 1u)];
+            y = ((p & 1u) ? (a + b) >> 1 : a) * 2;
+        }
+        pb_rin[i] = y + (sh ? pb_sh_fb[i] : 0);
+    }
+    return D || sh ? pb_rin : in;
+}
+static void pb_rev_mark(const int32_t *wet, uint32_t n)
+{
+    uint32_t i;
+    if (pb_fxx.shim)
+        for (i = 0; i < n; i++)
+            pb_wet0[i] = wet[i];
+}
+static void pb_rev_after(const int32_t *wet, uint32_t n)
+{
+    uint32_t i, L = PB_SH_LEN - 1u;
+    if (!pb_fxx.shim) {
+        for (i = 0; i < n; i++)
+            pb_sh_fb[i] = 0;
+        return;
+    }
+    for (i = 0; i < n; i++) {
+        uint32_t d1, d2, w = pb_fxs_st.sh_w;
+        int32_t w1, w2, y;
+        pb_sh_buf[w & (PB_SH_LEN - 1u)] = (int16_t)clamp((wet[i] - pb_wet0[i]) >> 1, -32767, 32767);   /* la cola */
+        pb_fxs_st.sh_ph = (pb_fxs_st.sh_ph + 1u) % L;
+        d1 = L - pb_fxs_st.sh_ph;                /* 2047 .. 1: se acorta una muestra por muestra = una octava arriba */
+        d2 = (d1 + L / 2u) % L + 1u;
+        w1 = (int32_t)(d1 * 65534u / L) - 32767;  /* triangular: 0 en las puntas (el salto de la lectura) */
+        w1 = 32767 - (w1 < 0 ? -w1 : w1);
+        w2 = 32767 - w1;
+        y = (pb_sh_buf[(w - d1) & (PB_SH_LEN - 1u)] * w1 + pb_sh_buf[(w - d2) & (PB_SH_LEN - 1u)] * w2) >> 15;
+        pb_fxs_st.sh_w++;
+        pb_sh_fb[i] = clamp((y * 2 * 9175) >> 15, -8000, 8000);   /* 0,28, con techo */
+    }
+}
+static void pb_ens(const int32_t *cho_in, int32_t *wet, int32_t *sd, uint32_t n, uint32_t cinc)
+{
+    uint32_t i, k;
+    int32_t fb = song.g[G_CFDBK] * 240, depth = song.g[G_CDEPTH];
+    for (i = 0; i < n; i++) {
+        int32_t y[3], m;
+        cho_buf[fx.cho_w & (CHO_LEN - 1u)] = (int16_t)clamp((cho_in[i] >> 1) + mulq15(fx.cho_y, fb), -32768, 32767);
+        fx.cho_ph += cinc;
+        pb_fxs_st.ens_ph += 625000u;             /* ~6,4 Hz */
+        for (k = 0; k < 3u; k++) {
+            uint32_t o = k * 0x55555555u;
+            int32_t r = (400 << 8) + ((osc_sine(fx.cho_ph + o) + 32768) * depth * 6 >> 8) +
+                        ((osc_sine(pb_fxs_st.ens_ph + o) + 32768) * (depth + 8) >> 9);
+            y[k] = cho_read(r);
+        }
+        m = ((y[0] + y[1] + y[2]) * 10923) >> 15;
+        if (sd)
+            sd[i] += (y[0] - y[2]) >> 1;
+        fx.cho_y = m;
+        fx.cho_w++;
+        wet[i] = m << 1;
+    }
+}
+static void pb_dly_tape(const int32_t *in, int32_t *wet, uint32_t n, int32_t fb, int32_t col, int32_t dmix)
+{
+    uint32_t i, dl = delay_samples();
+    int32_t c2 = col * 9 / 16;                   /* más oscura */
+    for (i = 0; i < n; i++) {
+        int32_t r, f, x, c0, c1, s;
+        uint32_t ri;
+        pb_fxs_st.tape_ph += 53570u;             /* 0,55 Hz */
+        r = clamp((int32_t)(dl << 8) + ((osc_sine(pb_fxs_st.tape_ph) * 110) >> 7), 256, (int32_t)((DLY_LEN - 2u) << 8));
+        ri = (uint32_t)r >> 8;
+        f = r & 255;
+        c0 = dly_buf[(fx.dly_w - ri) & (DLY_LEN - 1u)];
+        c1 = dly_buf[(fx.dly_w - ri - 1u) & (DLY_LEN - 1u)];
+        x = c0 + (((c1 - c0) * f) >> 8);
+        fx.dly_lp += mulq15(x - fx.dly_lp, c2);
+        s = softclip22(fx.dly_lp * 128) >> 7;    /* la cinta se satura */
+        dly_buf[fx.dly_w & (DLY_LEN - 1u)] = (int16_t)clamp((in[i] >> 1) + mulq15(s, fb), -32768, 32767);
+        fx.dly_w++;
+        wet[i] += mulq15(x << 1, dmix);
+    }
+}
+
+/* los tipos de FX como los muestra πbot, cada uno con lo de Skiff que lo hace: delay mono, estéreo, ping-pong, cinta
+ * (MONO + pb_dly_tape) · reverb sala, resorte, hall, shimmer (HALL + el transpositor) · modulación chorus, flanger,
+ * phaser, ensamble (CHORUS + pb_ens) · pre-delay 0..100 (0..180 ms) */
+static int16_t pb_fxs[4];
+static void pb_fx_apply(void)                    /* (fuera del audio) */
+{
+    static const uint8_t DM[4] = {DM_MONO, DM_STEREO, DM_PING, DM_MONO}, RT[4] = {0, 1, 2, 2}, CM[4] = {0, 1, 2, 0};
+    uint32_t i;
+    for (i = 0; i < 3u; i++)
+        pb_fxs[i] = (int16_t)(pb_fxs[i] & 3);
+    pb_fxs[3] = (int16_t)clamp(pb_fxs[3], 0, 100);
+    song.g[G_DMODE] = DM[pb_fxs[0]];
+    song.g[G_RTYPE] = RT[pb_fxs[1]];
+    song.g[G_CMODE] = CM[pb_fxs[2]];
+    pb_fxx.tape = pb_fxs[0] == 3;
+    pb_fxx.shim = pb_fxs[1] == 3;
+    pb_fxx.ens = pb_fxs[2] == 3;
+    pb_fxx.pre = (uint16_t)(pb_fxs[3] * 7938 / 100);
+}
+static void pb_fx_from_g(void)                   /* lo que Skiff tiene puesto, sin lo de πbot */
+{
+    pb_fxs[0] = (int16_t)(song.g[G_DMODE] <= DM_PING ? song.g[G_DMODE] : DM_MONO);
+    pb_fxs[1] = (int16_t)(song.g[G_RTYPE] % 3);
+    pb_fxs[2] = (int16_t)(song.g[G_CMODE] % 3);
+    pb_fxs[3] = 0;
+    pb_fx_apply();
+}
+
 /* ------------------------------------------------------------- MASTER --- */
 /* FX P4 master, como el prototipo (MST): a toda la mezcla, al final. Filtro DJ: el de Skiff (perform.c, la perilla
  * FILTER de su capa FX: perf_k[0]); brillo, saturación y compresión no los tiene Skiff: van aquí, muestra por muestra,
@@ -1206,4 +1349,5 @@ static void pibot_boot(void)
     pb_as = PB_ARP0;
     pb.art = 1;
     pa.rnd = 0x1234567u;
+    pb_fx_from_g();
 }
