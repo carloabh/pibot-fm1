@@ -157,3 +157,9 @@ a otra sin volver a atacar; al soltar, vuelve a la que sigue apretada. Tocando s
 En EDIT (melodía): Glide de 0 a 500 ms (118 de fábrica, el mismo tiempo para cualquier intervalo), Modo (legato o
 siempre: desliza también entre notas sueltas), Corte y Resonancia. Es el ANALOG de Skiff: una sierra con una
 cuadrada una octava abajo, un filtro con algo de resonancia y una envolvente de filtro corta.
+
+## VOX PAD (Port 27)
+Pad, variante 4: un coro sintetizado con el motor de voz de Skiff. Entra despacio (~0,3 s), se apaga largo (~2 s),
+tiene un vibrato suave que llega tarde, y cada nota queda un poco desafinada para que suene a coro. EDIT K2 "Vocal"
+pasa de A a E, I, O, U; una LFO con destino "vocal" la mueve sola. Toca hasta 4 voces (el acorde se ajusta a 4; el
+bajo va aparte).

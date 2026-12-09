@@ -644,3 +644,27 @@ Pedido de Carlo: un lead monofónico con glide. Acordado: con lo que Skiff ya ti
   siempre) no cambia.
 - Pruebas en el simulador: legato 2 semitonos 118 ms sin redisparar; vuelve a la nota apretada deslizando; nota
   suelta sin glide; glide al tope, una octava en ~500 ms; modo siempre desliza y redispara.
+
+## Port 27: VOX PAD
+Pedido de Carlo: un pad vocal sintetizado. Acordado: sobre el motor VOICE de Skiff (formantes tipo Klatt), sin DSP
+nuevo ni muestras.
+- Pad, variante 4: VOX PAD. Lo pedido, con qué parámetro de Skiff:
+  - aire: BREATH (ruido mezclado antes de los resonadores). La fuente es el pulso glotal de VOICE, no una sierra.
+  - formantes: los de VOICE (cuatro resonadores en cascada, A E I O U de Hillenbrand et al. 1995), no 3 pasabanda en
+    paralelo con los valores de Peterson y Barney: el motor ya existe y está medido.
+  - "vocal": VOWEL pasa suave A→E→I→O→U (EDIT K2 "Vocal"). La LFO de πbot con destino corte la mueve (en VOICE el
+    corte corre la vocal); por eso ese destino se llama "vocal" cuando la LFO va a un instrumento con VOICE.
+  - ataque 310 ms (ATK 79), release 2 s (REL 105), vibrato 5,1 Hz ±10,7 cents que entra en ~680 ms (la LFO de la
+    pista: RATE 88, PITCH 6, FADE 90).
+  - coro: la matriz, RAND → PITCH AMT 1: cada nota, un desafinado al azar de hasta ±19 cents (de a 6). En POLY Skiff
+    no desafina voz por voz (DETUNE es del UNISON).
+  - voces: 4, el tope de VOICE en Skiff. Los acordes se ajustan a 4 notas (pb_fit; el bajo va en su pista). Una cola
+    larga se corta si el acorde siguiente necesita sus voces.
+- Volumen medido: a la par de SOFT PAD (lv −11).
+- CPU (hostsim compilado en el PC, 20 s, acordes de 8 teclas, chorus/delay/reverb encendidos): VOX PAD con sus 4
+  voces 5,0–5,6 % del tiempo real; SOFT PAD (ANALOG, 8 voces) 5,1–6,0 %. El PC es mucho más rápido que el FM-1:
+  vale la comparación, no el número. En el chip, el costo estático de Skiff (tests/target_budget.txt) da
+  formant_render 314 contra analog_render 585. No hizo falta recortar (2 formantes, menos voces). En el FM-1 no está
+  medido.
+- Pruebas en el simulador: motor y parámetros, la matriz RAND → PITCH, ataque lento, release largo, nunca más de 4
+  voces, el nombre "vocal" del destino de la LFO.

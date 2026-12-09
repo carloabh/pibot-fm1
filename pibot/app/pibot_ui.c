@@ -1651,11 +1651,12 @@ static void pb_draw_gen(void)
 typedef struct { uint8_t eng, pre; int8_t lv; uint8_t x; } pb_pre;   /* x: (Port 26) un sonido propio de πbot sobre */
                                                                          /* ese preset (PB_X_*); 0 el preset tal cual */
 #define PB_X_LEAD 1u                         /* GLIDE LEAD (pb_lead_set) */
+#define PB_X_VPAD 2u                         /* VOX PAD (pb_vpad_set) */
 typedef struct { const char *name; uint8_t n; pb_pre v[5]; } pb_fam;
 static const pb_fam PB_FAMS[] = {
     {"Piano", 4, {{PB_SAMPLE, 0, 0}, {PB_SAMPLE, 5, -3}, {ENGI_FM6, 9, 1}, {PB_PHASE, 8, 0}}},                  /* PIANO, LOFI PIANO, GLASS KEYS, SOFT KEYS */
     {"EP", 3, {{ENGI_FM6, 0, 0}, {PB_ANALOG, 5, 0}, {ENGI_FM6, 10, 10}}},                                   /* TINE EP, SINE KEY, ISOTOPE */
-    {"Pad", 3, {{PB_ANALOG, 1, 1}, {PB_ANALOG, 17, -2}, {ENGI_FM6, 4, 9}}},                                 /* SOFT PAD, SUNSET PAD, PAD */
+    {"Pad", 4, {{PB_ANALOG, 1, 1}, {PB_ANALOG, 17, -2}, {ENGI_FM6, 4, 9}, {PB_VOX, 0, -11, PB_X_VPAD}}},        /* SOFT PAD, SUNSET PAD, PAD, VOX PAD */
     {"Órgano", 4, {{PB_WHEEL, 1, 5}, {PB_WHEEL, 2, 2}, {PB_WHEEL, 0, 2}, {ENGI_FM6, 6, 15}}},                /* JAZZ PERC, GOSPEL, FULL ORGAN, FM ORGAN */
     {"Cuerdas", 4, {{PB_ANALOG, 11, -3}, {PB_ANALOG, 3, -2}, {PB_PHASE, 2, -5}, {PB_ANALOG, 14, 1}}},         /* STRINGS, PWM STR, PD STRINGS, DARK STRINGS */
     {"Pluck", 4, {{PB_ANALOG, 8, 7}, {ENGI_FM6, 7, 13}, {ENGI_FM6, 5, 11}, {PB_SAMPLE, 9, 2}}},              /* SYNTH PLUCK, NYLON PICK, FM MARIMBA, KOTO */
@@ -1673,6 +1674,8 @@ static const char *pb_snd_preset_name(uint32_t dest)
     const pb_pre *P = pb_snd_pre(dest);
     if (P->x == PB_X_LEAD)
         return "GLIDE LEAD";
+    if (P->x == PB_X_VPAD)
+        return "VOX PAD";
     return ENGINES[P->eng]->presets[P->pre].name;
 }
 static int pb_is_lead(uint32_t ti) { return ti == PB_MEL_TRK && pb_snd_pre(1)->x == PB_X_LEAD; }
@@ -1689,6 +1692,34 @@ static int pb_is_lead(uint32_t ti) { return ti == PB_MEL_TRK && pb_snd_pre(1)->x
 #define PB_GLIDE_MAX 74
 static uint32_t pb_glide_ms(int32_t g) { return (uint32_t)(1 + g * g / 8) * 32000u / FS; }
 static void pb_fenv_set(uint32_t ti, int32_t a);
+/* (Port 27) el pad vocal: el motor VOICE de Skiff (eng_formant.c: fuente glotal, cuatro resonadores en cascada, A E I O
+ * U con formantes de Hillenbrand et al.), sin DSP nuevo. Lo de cada pedido, con qué parámetro:
+ *   aire      BREATH (ruido, más fuerte con la glotis abierta)
+ *   vocal     VOWEL: pasa suave A→E→I→O→U (EDIT K2 "Vocal"); la LFO de πbot con destino corte la mueve (su
+ *             destino se llama "vocal" cuando su instrumento es VOICE: m->cutoff corre la vocal en este motor)
+ *   ataque    ATK 79 = 310 ms; release REL 105 = 2 s
+ *   vibrato   la LFO de la pista: RATE 88 = 5,1 Hz, PITCH 6 = ±10,7 cents, FADE 90 = entra en ~680 ms
+ *   coro      la matriz: RAND → PITCH, AMT 1 = un desafinado al azar por nota, hasta ±3/16 de semitono (19 cents, de a
+ *             6): en POLY, Skiff no desafina voz por voz (DETUNE es del UNISON)
+ *   voces     4 (el tope del motor, engine_t.poly): los acordes se ajustan a 4 notas (pb_fit) y el bajo va aparte;
+ *             una cola larga se corta si el acorde siguiente necesita sus voces */
+static void pb_vpad_set(track_t *t)
+{
+    static const uint8_t ID[] = {P_E0, P_E1, P_E2, P_E3, P_E4, P_E5, P_E6, P_E7, P_ATK, P_DEC, P_SUS, P_REL,
+                                 P_LRATE, P_LFADE, P_LD_PIT};
+    static const int16_t V[] = {0, 64, 0, 0, 40, 28, 64, 0, 79, 90, 118, 105,
+                                88, 90, 6};
+    uint32_t i, k;
+    for (i = 0; i < sizeof ID; i++)
+        t->p[ID[i]] = V[i];
+    for (k = 0; k < 4u && t->p[P_M1SRC + 3u * k]; k++)   /* un lugar libre de la matriz: RAND → PITCH */
+        ;
+    if (k < 4u) {
+        t->p[P_M1SRC + 3u * k] = MS_RAND;
+        t->p[P_M1DST + 3u * k] = MD_PITCH;
+        t->p[P_M1AMT + 3u * k] = 1;
+    }
+}
 static void pb_lead_set(track_t *t)
 {
     static const uint8_t ID[] = {P_E0, P_E1, P_E2, P_E3, P_E4, P_E5, P_E6, P_E7, P_ATK, P_DEC, P_SUS, P_REL,
@@ -1718,6 +1749,8 @@ static void pb_snd_apply(uint32_t dest)
     apply_preset_to(t, P->pre);
     if (P->x == PB_X_LEAD)
         pb_lead_set(t);
+    if (P->x == PB_X_VPAD)
+        pb_vpad_set(t);
     if (!dest)
         t->p[P_VOICE] = V_POLY;
     for (i = 0; i < (filt ? 8u : 3u); i++)       /* los envíos siempre; el filtro y su drive, si estaba puesto */
@@ -2499,6 +2532,14 @@ static const char *const PB_LSHAPE[5] = {"seno", "triáng.", "sierra", "cuadr.",
 static const char *const PB_LRATE[PB_NLRATE] = {"16 comp", "8 comp", "4 comp", "2 comp", "1 comp", "1/2.", "1/2",
                                                 "1/4.", "1/4", "1/8.", "1/4T", "1/8", "1/8T", "1/16", "1/16T"};
 static const char *const PB_LDEST[PB_NLD] = {"corte", "volumen", "afinación", "paneo", "eco", "espacio"};
+/* (Port 27) en el motor VOICE el corte mueve la vocal: así se llama ahí (si la LFO va a un instrumento con VOICE) */
+static const char *pb_ldest_name(const pb_lfoset *L)
+{
+    if (L->dest == PB_LD_CUT && (((L->tgt == 0u || L->tgt == 3u) && trk[PB_CHORD_TRK].eng_req % NENGINES == PB_VOX) ||
+                                 ((L->tgt == 1u || L->tgt == 3u) && trk[PB_MEL_TRK].eng_req % NENGINES == PB_VOX)))
+        return "vocal";
+    return PB_LDEST[L->dest % PB_NLD];
+}
 static const char *const PB_LTGT[4] = {"acordes", "melodía", "batería", "todos"};
 static const char *const PB_LSYNC[3] = {"libre", "compás", "acorde"};
 static const char *pb_lsync_name(const pb_lfoset *L) { return L->sync == 2u && L->tgt == 1u ? "nota" : PB_LSYNC[L->sync % 3u]; }
@@ -2555,7 +2596,7 @@ static void pb_draw_lfo(void)
         strcat(b, " a ");
         strcat(b, PB_LRATE[L->rate % PB_NLRATE]);
         strcat(b, " → ");
-        strcat(b, PB_LDEST[L->dest % PB_NLD]);
+        strcat(b, pb_ldest_name(L));
     } else
         strcpy(b, "apagada (sube K3 Prof.)");
     pb_text(8, 158, &AF_M, b, PB_INK, PB_BG, 'l');
@@ -2587,7 +2628,7 @@ static void pb_lfo_legend(uint32_t g, pb_slot *L)
     L[0] = (pb_slot){"Forma", PB_LSHAPE[F->shape % 5u], 0};
     L[1] = (pb_slot){"Veloc.", PB_LRATE[F->rate % PB_NLRATE], 0};
     L[2] = (pb_slot){"Prof.", dp, 0};
-    L[3] = (pb_slot){"Dest.", PB_LDEST[F->dest % PB_NLD], 0};
+    L[3] = (pb_slot){"Dest.", pb_ldest_name(F), 0};
 }
 static uint8_t pb_wrapu(uint32_t v, int32_t d, uint32_t n) { return (uint8_t)((((int32_t)v + d) % (int32_t)n + (int32_t)n) % (int32_t)n); }
 static void pb_lfo_turn(uint32_t k, int32_t d, uint32_t g)

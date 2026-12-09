@@ -890,5 +890,38 @@ render(4000);
   ex.web_pb_set_mel(0); tap(PB.HOME);
 }
 
+// ---- (Port 27) VOX PAD (Pad, variante 4): el motor VOICE de Skiff como pad vocal ----
+{
+  const PB = { EDIT: 4, HOME: 6 }, id = (k) => ex.web_pb_pid(k), tp = (k) => ex.web_pb_tp(0, id(k));
+  if (ex.web_pb_click() & 16) tap(B.PLAY);
+  keys = 0; ex.web_keys(0); ex.web_pb_set_mel(0); render(300);
+  ex.web_pb_snd_set(0, 2, 3); render(100);
+  check("pad vocal: VOX PAD en los acordes (VOICE, sobre CHOIR AAH)", (ex.web_pb_trk_sound(0) & 0xFFFF) === 0x0005, ex.web_pb_trk_sound(0).toString(16));
+  check("pad vocal: ataque ~300 ms, release ~2 s, vibrato 5 Hz ±10 ct que entra tarde", tp(1) === 79 && tp(2) === 105 && tp(3) === 88 && tp(4) === 90 && tp(5) === 6,
+        [1, 2, 3, 4, 5].map(tp).join(" "));
+  let rnd = 0;
+  for (let k = 0; k < 4; k++) if (ex.web_pb_tp(0, id(6) + 3 * k) === 5 && ex.web_pb_tp(0, id(7) + 3 * k) === 1 && ex.web_pb_tp(0, id(8) + 3 * k) === 1) rnd = 1;
+  check("pad vocal: desafinado entre voces (matriz RAND → PITCH)", rnd === 1);
+  ex.web_pb_cut(1 << 2);
+  const lvl = (ms) => { let pk = 0, n = Math.round(ms * ex.web_sample_rate() / 1000); while (n > 0) { const m = Math.min(128, n); ex.web_render(m); n -= m; const l = new Float32Array(mem.buffer, ex.web_out_l(), m); for (let i = 0; i < m; i++) pk = Math.max(pk, Math.abs(l[i])); } return pk; };
+  keyDown(WHITE[0] ); keyDown(BLACK[0]); keyDown(BLACK[1]);    // un acorde de 5 notas (7, 9): se ajusta a 4
+  lvl(25); const a50 = lvl(50); lvl(400); const a600 = lvl(150);   // (los primeros 25 ms: el teclado tarda en leerse)
+  let vmax = 0; for (let i = 0; i < 20; i++) { lvl(20); vmax = Math.max(vmax, ex.web_pb_voices(4)); }
+  check("pad vocal: el ataque es lento (a 25–75 ms, menos de la mitad que a ~600)", a50 < a600 / 2 && a600 > 0.01, `${a50.toFixed(3)} / ${a600.toFixed(3)}`);
+  check("pad vocal: nunca más de 4 voces (el tope de VOICE)", vmax > 0 && vmax <= 4, `${vmax}`);
+  while (ex.web_pb_scr() !== 6 || ex.web_pb_mv(6) !== 0) tap(PB.EDIT);
+  png("pad-vocal-edit");
+  keyUp(BLACK[1]); keyUp(BLACK[0]); keyUp(WHITE[0]);
+  const t0 = lvl(600), t1 = lvl(600);
+  check("pad vocal: el release es largo (aún suena 0,6–1,2 s después)", t1 > 0.002, `${t0.toFixed(4)} → ${t1.toFixed(4)}`);
+  ex.web_pb_cut(0);
+  ex.web_pb_lfo_set(0, 40, 0, 0);
+  check("pad vocal: la LFO con destino corte se llama 'vocal' en VOICE", cstr(ex.web_pb_ldest(0)) === "vocal", cstr(ex.web_pb_ldest(0)));
+  ex.web_pb_snd_set(0, 2, 0);
+  check("… y 'corte' con otro motor", cstr(ex.web_pb_ldest(0)) === "corte", cstr(ex.web_pb_ldest(0)));
+  ex.web_pb_lfo_set(0, 0, 0, 0);
+  ex.web_pb_snd_set(0, 0, 0); tap(PB.HOME); render(2500);
+}
+
 console.log(fails ? `pibot: ${fails} FALLAN` : "pibot: todo ok");
 process.exit(fails ? 1 : 0);
