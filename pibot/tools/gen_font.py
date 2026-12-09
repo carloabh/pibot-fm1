@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Las fuentes de Skiff (tools/gen_aa_font.py, preset barlow-condensed) con las letras que πbot escribe: vocales con
-acento, ñ, ¿ ¡ × (Latin-1, por su código) y ∞ (código 0x87 en el firmware; pibot/app/pibot_ui.c pb_txt convierte el
+acento, ñ, ¿ ¡ × ° ø (Latin-1, por su código), ∞ — – − (códigos 0x87, 0x97, 0x96, 0x95 en el firmware; pibot/app/pibot_ui.c pb_txt convierte el
 UTF-8 a estos códigos). Sólo para la compilación de πbot: Skiff sigue con las suyas.
   python3 pibot/tools/gen_font.py build/pibot-gen/ui_fonts.h
 Sin Raqm (Pillow en Windows), los rasgos tipográficos que pide gen_aa_font se omiten: sirve para probar en local; en
@@ -15,9 +15,9 @@ sys.path.insert(0, str(ROOT / "tools"))
 g = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(g)
 
-ES = "áéíóúñÁÉÍÓÚÑ¿¡×∞"
+ES = "áéíóúñÁÉÍÓÚÑ¿¡×°ø∞—–−"
 g.EXTRAS = g.EXTRAS + [ord(c) for c in ES]
-g.CODE = {**g.CODE, 0x221E: 0x87}
+g.CODE = {**g.CODE, 0x221E: 0x87, 0x2014: 0x97, 0x2013: 0x96, 0x2212: 0x95}
 
 from PIL import ImageFont, features                   # noqa: E402
 if not features.check("raqm"):

@@ -257,9 +257,69 @@ static void pb_transport(uint32_t n)
     }
 }
 
+/* al elegir una batería con la canción detenida se escucha un compás (drumAudition del prototipo: 180 ms después del
+ * último cambio, para no tocar cada paso de la perilla) */
+static struct {
+    uint8_t on, style, seed, en, i;
+    int32_t wait;                            /* muestras hasta empezar */
+    uint32_t acc;
+} pb_aud;
+static void pb_audition(uint32_t style, uint32_t seed, uint32_t en)
+{
+    if (pb.playing || !style)
+        return;
+    pb_aud.style = (uint8_t)style;
+    pb_aud.seed = (uint8_t)seed;
+    pb_aud.en = (uint8_t)en;
+    pb_aud.i = 0;
+    pb_aud.wait = (int32_t)(FS * 180u / 1000u);
+    pb_aud.on = 1;
+}
+static void pb_aud_block(uint32_t n)
+{
+    uint32_t s16 = beat_samples() / 4u, bar = (uint32_t)pv_meter_bar(pb.song.meter), v;
+    if (!pb_aud.on)
+        return;
+    if (pb.playing) {
+        pb_aud.on = 0;
+        return;
+    }
+    if (pb_aud.wait > 0) {
+        pb_aud.wait -= (int32_t)n;
+        if (pb_aud.wait > 0)
+            return;
+        pb_aud.acc = s16;
+    } else
+        pb_aud.acc += n;
+    while (pb_aud.on && pb_aud.acc >= s16) {
+        uint8_t vel[PV_NDV];
+        int m;
+        pb_aud.acc -= s16;
+        for (v = 0; v < PV_NDV; v++)
+            if (pb.dr[v]) {
+                trk_note_off(&trk[PB_DRUM_TRK], PB_GM[v]);
+                pb.dr[v] = 0;
+            }
+        if (pb_aud.i >= bar) {
+            pb_aud.on = 0;
+            break;
+        }
+        m = pv_drum_hits_m(pb_aud.style, pb_aud.seed, pb_aud.en, pb.song.meter, pb_aud.i, (int)(4u * bar), 0,
+                           pb_aud.i == 0, vel);
+        for (v = 0; v < PV_NDV; v++)
+            if (m & (1 << v)) {
+                trk_note_on(&trk[PB_DRUM_TRK], PB_GM[v], vel[v]);
+                pb.dr[v] = 1;
+                pb.hits++;
+            }
+        pb_aud.i++;
+    }
+}
+
 static void pibot_block(uint32_t n)
 {
     pb_transport(n);
+    pb_aud_block(n);
     pb_keys();
 }
 

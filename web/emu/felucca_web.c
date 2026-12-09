@@ -673,6 +673,10 @@ EXPORT uint32_t web_pb_part_mode(uint32_t i) { return pb.song.part[i].key.mode; 
 EXPORT uint32_t web_pb_part_prog(uint32_t i) { return pb.song.part[i].prog; }
 EXPORT uint32_t web_pb_part_locked(uint32_t i) { return (pb.song.part[i].flags & PV_PF_LOCK) != 0; }
 EXPORT uint32_t web_pb_grp(void) { return pb_grp(); }
+EXPORT uint32_t web_pb_scr(void) { return pu.scr; }
+EXPORT uint32_t web_pb_part_drum(uint32_t i) { return pb.song.part[i].drum; }
+EXPORT uint32_t web_pb_part_flags(uint32_t i) { return pb.song.part[i].flags; }
+EXPORT uint32_t web_pb_mod_trans(uint32_t i) { return (uint32_t)pv_mod_spec(&pb.song, (int)i).trans; }
 EXPORT const char *web_pb_toast(void) { return (int32_t)(pu.toast_until - fm1_ms) > 0 ? pu.toast : ""; }
 EXPORT void web_pb_test_drums(uint32_t style)   /* (la demo no trae batería: un estilo en todas las partes) */
 {

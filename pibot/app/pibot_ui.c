@@ -34,9 +34,23 @@ static const char *const PB_NOTE[12] = {"C", "Db", "D", "Eb", "E", "F", "F#", "G
 #define PB_HOT_SELECT 5u
 static const char *const PB_MSHORT[PV_NMODES] = {"mayor", "menor", "dórico", "frigio", "lidio", "mixol."};
 
+/* las páginas de HOME (FAMILY.home del prototipo): canción, pivote, batería; HOME pasa a la siguiente, en loop */
+enum { PB_HOME, PB_PIVOT, PB_DRUM, PB_NSCR };
+static const char *const PB_PAGE_NAME[PB_NSCR] = {"canción", "pivote", "batería"};
+static const char *const PB_MOD_SHORT[PV_NTR] = {"directa", "pivote", "domin.", "ii–V", "pedal"};
+static const char *const PB_PLACE_SHORT[PV_NPL] = {"antes", "repart.", "después"};
+static const char *const PB_MSTYLE_SHORT[PV_NMS] = {"personal", "pop", "clásico", "jazz", "dream", "shoegaze", "cine"};
+static const char *const PB_DRUM_SHORT[] = {"no", "pop", "rock", "altern.", "shoegaze", "dream", "balada", "cine", "jazz",
+                                            "neo soul", "rap", "trap", "electro", "p.punk"};
+static const char *const PB_ENERGY_NAME[3] = {"media", "suave", "fuerte"};
+static const uint8_t PB_ENERGY_ORDER[3] = {1, 0, 2};      /* la perilla va suave → media → fuerte */
+static const char *const PB_KITS[PV_NKIT] = {"acústica", "808", "lo-fi", "cuarto", "escobillas", "electro", "tambores"};
+
 static struct {
-    uint8_t row;                             /* la fila elegida: una parte, o npart = la fila "+" */
-    uint8_t grp;                             /* el grupo de K2–K4 (SELECT): 0 sección·tono·vueltas, 1 modo·bloqueo, 2 borrar */
+    uint8_t scr;                             /* la página (PB_HOME..) */
+    uint8_t row;                             /* la fila elegida: una parte, o npart = la fila "+" (sólo en HOME P1) */
+    uint8_t grps[PB_NSCR];                   /* el grupo de K2–K4 (SELECT) de cada página */
+    uint32_t flash_until;                    /* al cambiar de página, el encabezado muestra las páginas un momento */
     uint8_t kill;                            /* borrar: "sí" puesto, OCT+ confirma */
     uint8_t add;                             /* fila "+": qué agrega (las secciones que existen, luego "nueva: rol") */
     uint8_t hot;                             /* 1..4 K1–K4, 5 SELECT: lo que se giró hace poco */
@@ -56,48 +70,106 @@ static void pb_toast(const char *s)
     pu.toast_until = fm1_ms + PB_TOAST_MS;
 }
 
-/* UTF-8 a los códigos de la fuente: Latin-1 por su código, ∞ = 0x87, … = 0x85; el resto, '?' */
+/* UTF-8 a los códigos de la fuente: Latin-1 por su código; ∞ — – − … por los suyos (pibot/tools/gen_font.py); → y ⤵,
+ * que la fuente no trae, como 0x88 y 0x89, que pb_text dibuja; el resto, '?' */
+static const struct { uint8_t u[3]; char c; } PB_U3[] = {
+    {{0xE2, 0x88, 0x9E}, '\x87'}, {{0xE2, 0x80, 0xA6}, '\x85'}, {{0xE2, 0x80, 0x94}, '\x97'}, {{0xE2, 0x80, 0x93}, '\x96'},
+    {{0xE2, 0x88, 0x92}, '\x95'}, {{0xE2, 0x86, 0x92}, '\x88'}, {{0xE2, 0xA4, 0xB5}, '\x89'}};
 static const char *pb_txt(const char *s)
 {
-    static char b[4][48];
+    static char b[4][64];
     static uint32_t k;
     char *o = b[k++ & 3u], *e = o + sizeof b[0] - 1;
     const uint8_t *p = (const uint8_t *)s;
     while (*p && o < e) {
-        if (*p < 0x80u)
+        uint32_t i;
+        if (*p < 0x80u) {
             *o++ = (char)*p++;
-        else if ((*p & 0xE0u) == 0xC0u && p[1]) {
+            continue;
+        }
+        if ((*p & 0xE0u) == 0xC0u && p[1]) {
             *o++ = (char)(((*p & 0x1Fu) << 6) | (p[1] & 0x3Fu));
             p += 2;
-        } else if (p[0] == 0xE2u && p[1] == 0x88u && p[2] == 0x9Eu) {
-            *o++ = '\x87';
-            p += 3;
-        } else if (p[0] == 0xE2u && p[1] == 0x80u && p[2] == 0xA6u) {
-            *o++ = '\x85';
-            p += 3;
-        } else {
-            *o++ = '?';
-            while (*++p && (*p & 0xC0u) == 0x80u)
-                ;
+            continue;
         }
+        for (i = 0; i < sizeof PB_U3 / sizeof PB_U3[0]; i++)
+            if (p[0] == PB_U3[i].u[0] && p[1] == PB_U3[i].u[1] && p[2] == PB_U3[i].u[2])
+                break;
+        if (i < sizeof PB_U3 / sizeof PB_U3[0]) {
+            *o++ = PB_U3[i].c;
+            p += 3;
+            continue;
+        }
+        *o++ = '?';
+        while (*++p && (*p & 0xC0u) == 0x80u)
+            ;
     }
     *o = 0;
     return b[(k - 1u) & 3u];
 }
 
+#define PB_ARROW_W 9                                      /* → y ⤵ dibujadas */
+static int pb_is_arrow(char c) { return c == '\x88' || c == '\x89'; }
+/* ancho de un texto ya convertido, con las flechas dibujadas */
+static int32_t pb_wc(const aafont_t *f, const char *t)
+{
+    char seg[64];
+    int32_t w = 0;
+    uint32_t n = 0;
+    for (;; t++) {
+        if (!*t || pb_is_arrow(*t)) {
+            seg[n] = 0;
+            if (n)
+                w += text_w(f, seg);
+            n = 0;
+            if (!*t)
+                return w;
+            w += PB_ARROW_W;
+        } else if (n + 1u < sizeof seg)
+            seg[n++] = *t;
+    }
+}
+static void pb_arrow(int32_t x, int32_t y, char c, uint16_t fg)       /* y: línea base */
+{
+    if (c == '\x88') {                                   /* → */
+        cv_rect(x + 1, y - 5, 6, 1, fg);
+        cv_rect(x + 5, y - 7, 1, 5, fg);
+        cv_rect(x + 6, y - 6, 1, 3, fg);
+    } else {                                              /* ⤵: baja a la derecha */
+        cv_rect(x + 1, y - 9, 4, 1, fg);
+        cv_rect(x + 5, y - 8, 1, 6, fg);
+        cv_rect(x + 3, y - 4, 5, 1, fg);
+        cv_rect(x + 4, y - 3, 3, 1, fg);
+        cv_rect(x + 5, y - 2, 1, 1, fg);
+    }
+}
 /* texto con la línea base en y (como el canvas del prototipo); al = 'l', 'r' o 'c'; devuelve el ancho */
 static int32_t pb_text(int32_t x, int32_t y, const aafont_t *f, const char *s, uint16_t fg, uint16_t bg, char al)
 {
     const char *t = pb_txt(s);
-    int32_t w = text_w(f, t);
+    int32_t w = pb_wc(f, t);
+    char seg[64];
+    uint32_t n = 0;
     if (al == 'r')
         x -= w;
     else if (al == 'c')
         x -= w / 2;
-    cv_text_on(x, y - f->asc, f, t, fg, bg);
+    for (;; t++) {
+        if (!*t || pb_is_arrow(*t)) {
+            seg[n] = 0;
+            if (n)
+                x = cv_text_on(x, y - f->asc, f, seg, fg, bg);
+            n = 0;
+            if (!*t)
+                break;
+            pb_arrow(x, y, *t, fg);
+            x += PB_ARROW_W;
+        } else if (n + 1u < sizeof seg)
+            seg[n++] = *t;
+    }
     return w;
 }
-static int32_t pb_w(const aafont_t *f, const char *s) { return text_w(f, pb_txt(s)); }
+static int32_t pb_w(const aafont_t *f, const char *s) { return pb_wc(f, pb_txt(s)); }
 /* recorta con … hasta que quepa en max */
 static void pb_clip(int32_t x, int32_t y, const aafont_t *f, const char *s, uint16_t fg, uint16_t bg, int32_t max)
 {
@@ -161,8 +233,25 @@ static void pb_face(int32_t x, int32_t y)
 
 static int pb_hot(uint32_t k) { return pu.hot == k && (int32_t)(pu.hot_until - fm1_ms) > 0; }
 static int pb_on_part(void) { return pu.row < pb.song.npart; }
-static uint32_t pb_grp_count(void) { return pb_on_part() ? 3u : 1u; }
-static uint32_t pb_grp(void) { return pu.grp < pb_grp_count() ? pu.grp : pb_grp_count() - 1u; }
+static int pb_same_key_next(uint32_t i)
+{
+    uint32_t nt = pb.song.npart, nx = (i + 1u) % nt;
+    return pb.song.part[nx].key.tonic == pb.song.part[i].key.tonic && pb.song.part[nx].key.mode == pb.song.part[i].key.mode;
+}
+static int pb_mod_active(uint32_t i)        /* hay modulación hacia la parte siguiente */
+{
+    return !pb_same_key_next(i) && !(pb.song.end_stop && i + 1u == pb.song.npart);
+}
+static uint32_t pb_grp_count(void)
+{
+    uint32_t sp = pb.part;
+    if (pu.scr == PB_PIVOT)
+        return pb_mod_active(sp) && pv_mod_spec(&pb.song, (int)sp).trans == PV_TR_PIVOT ? 2u : 1u;
+    if (pu.scr == PB_DRUM)
+        return (pb.song.part[sp].drum & PV_DRUM_STYLE) ? 2u : 1u;
+    return pb_on_part() ? 3u : 1u;
+}
+static uint32_t pb_grp(void) { return pu.grps[pu.scr] < pb_grp_count() ? pu.grps[pu.scr] : pb_grp_count() - 1u; }
 static uint32_t pb_add_count(void) { return pb.song.nprog + PV_NROLES; }
 /* la fila "+": una sección que existe, o "nueva: rol" */
 static void pb_add_label(char *b, uint32_t n)
@@ -221,14 +310,43 @@ static void pb_num(uint32_t v, char *b)
 }
 
 /* --------------------------------------------------------------- dibujo --- */
-static void pb_head(void)
+/* el encabezado (head del prototipo): nombre, la página "P1/3", el contexto y a la derecha lo que pasa; al cambiar de
+ * página, un momento la tira de las páginas del botón con la actual en blanco; la carita; la línea */
+static void pb_head(const char *name, const char *ctx, const char *right, uint16_t rc)
+{
+    int32_t x = 8 + pb_text(8, 14, &AF_M, name, PB_INK, PB_BG, 'l') + 6, rw = right ? pb_w(&AF_S, right) + 8 : 0;
+    char pg[8] = "P1/3";
+    int32_t w;
+    pg[1] = (char)('1' + pu.scr);
+    w = pb_w(&AF_S, pg) + 8;
+    cv_rect(x - 2, 4, w, 13, PB_SELBG);
+    pb_text(x - 2 + w / 2, 14, &AF_S, pg, PB_INK, PB_SELBG, 'c');
+    x += w + 4;
+    if ((int32_t)(pu.flash_until - fm1_ms) > 0) {        /* las páginas de HOME, la actual en blanco */
+        uint32_t i;
+        for (i = 0; i < PB_NSCR; i++) {
+            x += pb_text(x, 14, i == pu.scr ? &AF_M : &AF_S, PB_PAGE_NAME[i], i == pu.scr ? PB_INK : PB_RGB(0x5f, 0x5e, 0x5a),
+                         PB_BG, 'l');
+            if (i + 1u < PB_NSCR)
+                x += pb_text(x, 14, &AF_S, " · ", PB_RGB(0x5f, 0x5e, 0x5a), PB_BG, 'l');
+        }
+    } else {
+        if (ctx)
+            pb_clip(x, 14, &AF_S, ctx, PB_GRAY, PB_BG, 218 - x - rw);
+        if (right)
+            pb_text(218, 14, &AF_S, right, rc, PB_BG, 'r');
+    }
+    pb_face(224, 5);
+    cv_rect(0, 19, 240, 1, PB_BAR);
+}
+
+/* HOME P1: a la derecha, el tempo; sonando, la vuelta, o "modula i/n" en rosa */
+static void pb_head_home(void)
 {
     const pv_player *P = &pb.pl;
-    char r[24];
+    char r[24], a[8];
     uint16_t rc = PB_GRAY;
-    int32_t x = 8 + pb_text(8, 14, &AF_M, "HOME", PB_INK, PB_BG, 'l') + 6, rw;
     if (pb.playing && P->in_mod) {
-        char a[8];
         memcpy(r, "modula ", 8);
         pb_num((uint32_t)P->in_mod, a);
         strcat(r, a);
@@ -237,7 +355,6 @@ static void pb_head(void)
         strcat(r, a);
         rc = PB_PINK;
     } else if (pb.playing) {
-        char a[8];
         uint32_t lp = pb.song.part[P->part].loops;
         memcpy(r, "vuelta ", 8);
         pb_num((uint32_t)P->loop + 1u, a);
@@ -252,11 +369,7 @@ static void pb_head(void)
         pb_num(pb.song.bpm, r);
         strcat(r, " BPM");
     }
-    rw = pb_w(&AF_S, r) + 8;
-    pb_clip(x, 14, &AF_S, pb.song.name, PB_GRAY, PB_BG, 218 - x - rw);
-    pb_text(218, 14, &AF_S, r, rc, PB_BG, 'r');
-    pb_face(224, 5);
-    cv_rect(0, 19, 240, 1, PB_BAR);
+    pb_head("HOME", pb.song.name, r, rc);
 }
 
 static void pb_list(void)
@@ -371,6 +484,354 @@ static void pb_list(void)
     }
 }
 
+/* ----------------------------------------------------------- P2 pivote --- */
+static uint32_t pb_list_top(uint32_t sel, uint32_t rows)
+{
+    uint32_t top = sel >= 2u ? sel - 2u : 0u;
+    if (top + PB_LROWS > rows)
+        top = rows > PB_LROWS ? rows - PB_LROWS : 0u;
+    return top;
+}
+static void pb_scroll(uint32_t top, uint32_t rows)
+{
+    if (rows > PB_LROWS) {
+        int32_t y0 = 24, h = PB_LY0 + PB_LROWS * PB_LRH - 18 - y0, th = h * PB_LROWS / (int32_t)rows;
+        int32_t ty;
+        if (th < 10)
+            th = 10;
+        ty = y0 + (h - th) * (int32_t)top / (int32_t)(rows - PB_LROWS);
+        cv_rect(236, y0, 3, h, PB_LINE);
+        cv_rect(236, ty, 3, th, PB_GRAY);
+    }
+}
+static void pb_row_head(uint32_t i, int32_t y, uint32_t on)   /* fondo elegido, color del rol, ▶ si suena */
+{
+    const pv_prog *pg = &pb.song.prog[pb.song.part[i].prog];
+    if (on)
+        cv_rect(4, y - 16, 232, PB_LRH - 2, PB_SELBG);
+    cv_rect(8, y - 10, 4, 11, PB_ROLEC[pg->role < PV_NROLES ? pg->role : 0]);
+    if (pb.playing && pb.pl.part == i)
+        pb_tri(16, y - 9, 9, PB_ACC);
+}
+/* los pivotes entre la parte i y la siguiente (w_pivots del prototipo) */
+static pv_pivot pb_pivs[49];
+static pv_key pb_pa, pb_pb;
+static int pb_pivots(uint32_t i)
+{
+    uint32_t nt = pb.song.npart, nx = i + 1u < nt ? i + 1u : 0u;
+    pb_pa = pb.song.part[i].key;
+    pb_pb = pb.song.part[nx].key;
+    return pv_find_pivots(pb_pa, pb_pb, pb_pivs);
+}
+static uint32_t pb_mstyle(uint32_t i) { return (pb.song.part[i].flags & PV_PF_STYLE) >> PV_PF_STYLE_SH; }
+/* lo que dice la modulación de la parte i en la perilla del pivote (modTxt) */
+static void pb_mod_txt(uint32_t i, char *b)
+{
+    int tr = pv_mod_spec(&pb.song, (int)i).trans, n, k;
+    if (tr != PV_TR_PIVOT) {
+        strcpy(b, PB_MOD_SHORT[tr]);
+        return;
+    }
+    n = pb_pivots(i);
+    k = pb_mstyle(i) ? -1 : pb.song.part[i].pivot_pick;
+    if (!n)
+        strcpy(b, "sin pivote");
+    else if (k < 0)
+        strcpy(b, "auto");
+    else {
+        pv_chord c = {pb_pivs[k].deg_a, 0, PV_Q_AUTO, 0, 0, 4};
+        pv_chord_name(pb_pa, &c, b);
+    }
+}
+
+typedef struct { char s[24]; uint16_t c; uint8_t box, under; } pb_el;
+static void pb_draw_pivot(void)
+{
+    const pv_player *P = &pb.pl;
+    uint32_t nt = pb.song.npart, sp = pb.part, top = pb_list_top(sp, nt), i;
+    int32_t y = PB_LY0;
+    char b[48];
+    pb_head("HOME", pb.song.name, 0, PB_GRAY);
+    for (i = top; i < nt && i < top + PB_LROWS; i++, y += PB_LRH) {
+        static pb_el L[PV_MAX_CHORDS + 2];
+        const pv_part *pt = &pb.song.part[i];
+        const pv_prog *pg = &pb.song.prog[pt->prog];
+        uint32_t on = i == sp, now = pb.playing && P->part == i, n = pg->n, ne = 0, c, q, start = 0;
+        int act = pb_mod_active(i), tr = pv_mod_spec(&pb.song, (int)i).trans, nb = 0, npv = 0, kp, j, ped, bf, rep_from,
+            pv = (int)((i + nt - 1u) % nt), pact, pnb = 0, inc = 0;
+        pv_chord brc[3], pbrc[3];
+        pv_key brk[3], pbrk[3];
+        int32_t ws[PV_MAX_CHORDS + 2], tot = 0, x = 30;
+        uint16_t bg = on ? PB_SELBG : PB_BG;
+        pb_row_head(i, y, on);
+        if (act)
+            nb = pv_modulation(&pb.song, (int)i, brc, brk);
+        if (tr == PV_TR_PIVOT)
+            npv = pb_pivots(i);
+        kp = pb_mstyle(i) ? -1 : pt->pivot_pick;
+        j = kp < 0 ? 0 : kp;
+        ped = act ? pv_mod_pedal(&pb.song, (int)i) : -1;
+        bf = ped >= 0 ? ((int)n < 2 ? (int)n : 2) : nb ? pv_mod_before(&pb.song, (int)i, nb) : 0;
+        if (bf > (int)n)
+            bf = (int)n;
+        rep_from = (int)n - bf;
+        /* lo que deja la modulación de la parte anterior al comienzo de ésta */
+        pact = (i > 0u || !pb.song.end_stop) && pb_mod_active((uint32_t)pv);
+        if (pact)
+            pnb = pv_modulation(&pb.song, pv, pbrc, pbrk);
+        if (pact && pv_mod_pedal(&pb.song, pv) >= 0)
+            inc = (int)n < 2 ? (int)n : 2;
+        else if (pnb) {
+            inc = pnb - pv_mod_before(&pb.song, pv, pnb);
+            if (inc > (int)n)
+                inc = (int)n;
+        }
+        for (c = 0; c < n; c++) {
+            uint32_t pl = now && P->idx == c && !P->in_mod;
+            pv_roman(pt->key, &pg->ch[c], L[ne].s);
+            L[ne].c = pl ? PB_ACC : PB_INK;
+            L[ne].box = 0;
+            L[ne].under = (int)c >= rep_from || (int)c < inc;
+            ne++;
+        }
+        if (!n) {
+            strcpy(L[ne].s, "(vacía)");
+            L[ne].c = PB_GRAY;
+            L[ne].box = L[ne].under = 0;
+            ne++;
+        }
+        if (act) {
+            uint32_t hot = on && (pb_hot(2) || pb_hot(3) || pb_hot(4));
+            L[ne].under = 0;
+            if (tr == PV_TR_DIRECT) {
+                strcpy(L[ne].s, "\xE2\x86\x92");
+                L[ne].c = hot ? PB_ACC : PB_ORNG;
+                L[ne].box = 0;
+            } else {
+                const char *parts[3];
+                char pvs[24], pds[16];
+                uint32_t np2 = 0, cut, pl;
+                if (tr == PV_TR_PIVOT && npv) {
+                    pv_chord ca = {pb_pivs[j].deg_a, 0, PV_Q_AUTO, 0, 0, 4}, cb = {pb_pivs[j].deg_b, 0, PV_Q_AUTO, 0, 0, 4};
+                    char ra[12], rb[12];
+                    pv_roman(pb_pa, &ca, ra);
+                    pv_roman(pb_pb, &cb, rb);
+                    strcpy(pvs, ra);
+                    strcat(pvs, "=");
+                    strcat(pvs, rb);
+                    parts[np2++] = pvs;
+                }
+                if (tr == PV_TR_PIVOT && nb > (npv ? 1 : 0))
+                    parts[np2++] = "V7";
+                if (tr == PV_TR_DOMINANT)
+                    parts[np2++] = "V7";
+                if (tr == PV_TR_IIV) {
+                    parts[np2++] = "ii7";
+                    parts[np2++] = "V7";
+                }
+                if (tr == PV_TR_PEDAL) {
+                    strcpy(pds, "pedal ");
+                    strcat(pds, ped >= 0 ? PB_NOTE[ped] : "—");
+                    parts[np2++] = pds;
+                }
+                pl = tr == PV_TR_PEDAL ? 0u : pv_mod_spec(&pb.song, (int)i).place;
+                cut = pl == PV_PL_BEFORE ? np2 : pl == PV_PL_AFTER ? 0u : (np2 > 1u ? np2 - 1u : 1u);
+                if (cut > np2)
+                    cut = np2;
+                L[ne].s[0] = 0;
+                for (q = 0; q < np2; q++) {
+                    if (q)
+                        strcat(L[ne].s, q == cut ? "|" : "·");
+                    else if (cut == 0u)
+                        strcat(L[ne].s, "|");
+                    strcat(L[ne].s, parts[q]);
+                }
+                if (!L[ne].s[0])
+                    strcpy(L[ne].s, "—");
+                L[ne].c = hot || (now && P->in_mod) ? PB_ACC : PB_VIOL;
+                L[ne].box = 1;
+            }
+            ne++;
+        }
+        for (q = 0; q < ne; q++) {
+            ws[q] = pb_w(&AF_S, L[q].s) + (L[q].box ? 4 : 0);
+            tot += ws[q] + 7;
+        }
+        while (start + 1u < ne && 30 + tot + (start ? 12 : 0) > 230) {
+            tot -= ws[start] + 7;
+            start++;
+        }
+        if (start) {
+            pb_text(x, y, &AF_S, "…", PB_GRAY, bg, 'l');
+            x += 12;
+        }
+        for (q = start; q < ne; q++) {
+            if (L[q].box) {
+                cv_rect(x - 2, y - 12, ws[q], 15, L[q].c);
+                pb_text(x, y, &AF_S, L[q].s, PB_DARK, L[q].c, 'l');
+            } else
+                pb_text(x, y, &AF_S, L[q].s, L[q].c, bg, 'l');
+            if (L[q].under)
+                cv_rect(x, y + 3, ws[q], 2, PB_VIOL);
+            x += ws[q] + 7;
+        }
+    }
+    pb_scroll(top, nt);
+    cv_rect(8, 182, 224, 1, PB_LINE);
+    {   /* abajo: hacia dónde va la parte; si no hay nada que ajustar, por qué y dónde cambiarlo */
+        uint32_t nx = (sp + 1u) % nt;
+        char k1[12], k2[12];
+        pv_key_name(pb.song.part[sp].key, k1);
+        pv_key_name(pb.song.part[nx].key, k2);
+        if (pb.song.end_stop && sp + 1u == nt) {
+            strcpy(b, pb.song.prog[pb.song.part[sp].prog].name);
+            strcat(b, " · última parte");
+            pb_text(8, 193, &AF_S, b, PB_INK, PB_BG, 'l');
+            pb_text(8, 205, &AF_S, "la canción termina: no modula · GLO P1 K3", PB_GRAY, PB_BG, 'l');
+        } else if (pb_same_key_next(sp)) {
+            char pn[4];
+            strcpy(b, pb.song.prog[pb.song.part[sp].prog].name);
+            strcat(b, " · ");
+            strcat(b, k1);
+            strcat(b, " → parte ");
+            pb_num(nx + 1u, pn);
+            strcat(b, pn);
+            strcat(b, " en ");
+            strcat(b, k2);
+            pb_clip(8, 193, &AF_S, b, PB_INK, PB_BG, 224);
+            pb_text(8, 205, &AF_S, "misma tonalidad: no modula · tono: P1 K3", PB_GRAY, PB_BG, 'l');
+        } else {
+            pv_chord brc[3];
+            pv_key brk[3];
+            int tr = pv_mod_spec(&pb.song, (int)sp).trans, nb = pv_modulation(&pb.song, (int)sp, brc, brk),
+                pdx = pv_mod_pedal(&pb.song, (int)sp), bfx = pv_mod_before(&pb.song, (int)sp, nb), q;
+            char mt[48], nm[12];
+            int32_t w;
+            strcpy(b, k1);
+            strcat(b, "→");
+            strcat(b, k2);
+            w = pb_text(8, 197, &AF_M, b, PB_INK, PB_BG, 'l');
+            mt[0] = 0;
+            if (tr == PV_TR_DIRECT)
+                strcpy(mt, "directa");
+            else if (tr == PV_TR_PEDAL) {
+                if (pdx >= 0) {
+                    strcpy(mt, PB_NOTE[pdx]);
+                    strcat(mt, " en el bajo, a ambos lados");
+                } else
+                    strcpy(mt, "sin nota común: directa");
+            } else {
+                for (q = 0; q < nb; q++) {
+                    if (q)
+                        strcat(mt, q == bfx ? " | " : " ");
+                    pv_chord_name(brk[q], &brc[q], nm);
+                    strcat(mt, nm);
+                }
+                if (bfx == nb)
+                    strcat(mt, " al final");
+                else if (bfx == 0)
+                    strcat(mt, " al inicio");
+            }
+            pb_clip(230 - pb_w(&AF_S, mt) < 8 + w + 8 ? 8 + w + 8 : 230 - pb_w(&AF_S, mt), 197, &AF_S, mt,
+                    tr ? PB_VIOL : PB_ORNG, PB_BG, 222 - w - 8);
+        }
+    }
+}
+
+/* ---------------------------------------------------------- P3 batería --- */
+static uint32_t pb_dstyle(uint32_t i) { return pb.song.part[i].drum & PV_DRUM_STYLE; }
+static uint32_t pb_denergy(uint32_t i) { return (pb.song.part[i].drum & PV_DRUM_ENERGY) >> PV_DRUM_ESHIFT; }
+static uint32_t pb_dfill(uint32_t i) { return !(pb.song.part[i].drum & PV_DRUM_NOFILL); }
+/* un compás: bombo · caja/aro · platos · toms; la semicorchea que suena, marcada (drumGrid) */
+static void pb_drum_grid(uint32_t style, uint32_t seed, int32_t x0, int32_t y0, int32_t w, int32_t lh, int32_t cur,
+                         uint32_t en, uint32_t which)
+{
+    static const uint8_t LANES[4][4] = {{PV_DV_KICK, 255, 255, 255}, {PV_DV_SNARE, PV_DV_CLAP, 255, 255},
+                                        {PV_DV_HAT, PV_DV_OPEN, PV_DV_RIDE, PV_DV_CRASH}, {PV_DV_TOMLO, PV_DV_TOMHI, 255, 255}};
+    static const uint16_t LC[4] = {PB_RGB(0xE8, 0xA3, 0x3D), PB_RGB(0xD9, 0x65, 0x8A), PB_RGB(0x9A, 0xA0, 0xA6),
+                                   PB_RGB(0x8F, 0x7D, 0xE0)};
+    int32_t bar = pv_meter_bar(pb.song.meter), off = (int32_t)which * bar, cl = pb.song.meter == PV_M68 ? 6 : 4, i, l, q;
+    uint8_t hits[16][PV_NDV];
+    for (i = 0; i < bar && i < 16; i++) {
+        pv_drum_hits_m((int)style, (int)seed, (int)en, pb.song.meter, off + i, 8 * bar, 0, off + i == 0, hits[i]);
+        hits[i][PV_DV_CRASH] = 0;
+    }
+    for (l = 0; l < 4; l++) {
+        int32_t y = y0 + l * (lh + 1);
+        for (i = 0; i < bar && i < 16; i++) {
+            int32_t x = x0 + i * w / bar, cw = x0 + (i + 1) * w / bar - x - 1;
+            uint32_t v = 0;
+            for (q = 0; q < 4; q++)
+                if (LANES[l][q] != 255 && hits[i][LANES[l][q]] > v)
+                    v = hits[i][LANES[l][q]];
+            cv_rect(x, y, cw, lh, i % cl == 0 ? PB_RGB(0x2e, 0x2e, 0x2c) : PB_RGB(0x24, 0x24, 0x22));
+            if (v)                                        /* la fuerza del golpe: más tenue cuanto más suave */
+                cv_rect(x, y, cw, lh, ux_mix(PB_RGB(0x24, 0x24, 0x22), i == cur ? PB_ACC : LC[l], 35 + (int32_t)v * 65 / 127));
+            else if (i == cur)
+                cv_rect(x, y, cw, lh, PB_RGB(0x3d, 0x3d, 0x3a));
+        }
+    }
+}
+static void pb_draw_drum(void)
+{
+    uint32_t nt = pb.song.npart, sp = pb.part, top = pb_list_top(sp, nt), i, ds;
+    int32_t y = PB_LY0;
+    char b[48];
+    pb_head("HOME", "batería", 0, PB_GRAY);
+    for (i = top; i < nt && i < top + PB_LROWS; i++, y += PB_LRH) {
+        uint32_t on = i == sp, d2 = pb_dstyle(i), hot, ok;
+        uint16_t bg = on ? PB_SELBG : PB_BG;
+        pb_row_head(i, y, on);
+        pb_text(30, y, on ? &AF_M : &AF_S, pb.song.prog[pb.song.part[i].prog].name, on ? PB_RGB(0xff, 0xff, 0xff) : PB_INK, bg,
+                'l');
+        if (!d2) {
+            pb_text(226, y, &AF_S, "—", PB_GRAY, bg, 'r');
+            continue;
+        }
+        hot = on && (pb_hot(2) || pb_hot(3) || pb_hot(4));
+        ok = pv_drum_avail((int)d2, pb.song.meter);
+        strcpy(b, pv_drum_name((int)d2));
+        if (ok) {
+            static const char *const E[3] = {"", "−", "+"};    /* − suave, + fuerte */
+            char v[2] = {(char)('A' + pb.song.part[i].dseed % 4u), 0};
+            strcat(b, " ");
+            strcat(b, v);
+            strcat(b, E[pb_denergy(i) % 3u]);
+            if (pb_dfill(i) && pb.song.part[i].loops)
+                strcat(b, " ⤵");
+        } else
+            strcat(b, " (calla)");
+        pb_text(226, y, &AF_M, b, hot ? PB_ACC : ok ? PB_ORNG : PB_GRAY, bg, 'r');
+    }
+    pb_scroll(top, nt);
+    cv_rect(8, 182, 224, 1, PB_LINE);
+    ds = pb_dstyle(sp);
+    if (!ds)
+        pb_text(8, 198, &AF_S, "sin batería · K2 elige un estilo · OCT+ a todas", PB_GRAY, PB_BG, 'l');
+    else {
+        uint32_t on2 = pb.playing && pb.pl.part == sp, bar = (uint32_t)pv_meter_bar(pb.song.meter);
+        int32_t cur = on2 ? (int32_t)(pb.pl.lpos % bar) : -1;
+        uint32_t which = on2 ? (pb.pl.lpos / bar) & 1u : 0u;
+        char v[24] = "A";
+        v[0] = (char)('A' + pb.song.part[sp].dseed % 4u);
+        if (pb.song.meter) {
+            strcat(v, " · ");
+            strcat(v, pv_meter_name(pb.song.meter));
+        }
+        pb_text(8, 194, &AF_S, PB_KITS[pv_drum_kit((int)ds) % PV_NKIT], PB_GRAY, PB_BG, 'l');
+        pb_text(8, 205, &AF_S, v, PB_GRAY, PB_BG, 'l');
+        if (pv_drum_avail((int)ds, pb.song.meter))
+            pb_drum_grid(ds, pb.song.part[sp].dseed, 64, 184, 168, 5, cur, pb_denergy(sp), which);
+        else {
+            strcpy(b, pv_drum_name((int)ds));
+            strcat(b, " no existe en ");
+            strcat(b, pv_meter_name(pb.song.meter));
+            strcat(b, ": calla · K2 otro");
+            pb_clip(64, 198, &AF_S, b, PB_ORNG, PB_BG, 168);
+        }
+    }
+}
+
 /* el pie: lo que hace cada perilla (K1–K4) y su valor; la girada se ilumina, la bloqueada lleva candado (legendFor y
  * footer2 del prototipo). Sobre K2–K4, si hay grupos, una barra corta por grupo (SELECT) con el activo en verde; al girar
  * SELECT, el nombre de cada grupo encima */
@@ -381,7 +842,44 @@ static void pb_legend(uint32_t g, pb_slot *L)
     uint32_t i, nt = pb.song.npart;
     for (i = 0; i < 4u; i++)
         L[i] = (pb_slot){"", "", 0};
-    L[0].l = "â";                                 /* ↕ */
+    L[0].l = "\xE2\x86\x95";                                 /* ↕ */
+    if (pu.scr == PB_PIVOT) {                                /* la modulación hacia la siguiente */
+        uint32_t sp = pb.part;
+        pv_modspec M = pv_mod_spec(&pb.song, (int)sp);
+        if (!pb_mod_active(sp))
+            return;
+        if (g == 1u) {
+            pb_mod_txt(sp, v1);
+            L[1] = (pb_slot){"Pivote", v1, 0};
+            L[2] = (pb_slot){"V7", M.v7 ? "sí" : "no", 0};
+            return;
+        }
+        L[1] = (pb_slot){"Estilo", PB_MSTYLE_SHORT[pb_mstyle(sp) % PV_NMS], 0};
+        L[2] = (pb_slot){"Tipo", PB_MOD_SHORT[M.trans % PV_NTR], 0};
+        if (M.trans == PV_TR_PEDAL) {
+            int ped = pv_mod_pedal(&pb.song, (int)sp);
+            L[3] = (pb_slot){"Pedal", ped >= 0 ? PB_NOTE[ped] : "—", 0};
+        } else if (M.trans)
+            L[3] = (pb_slot){"Lugar", PB_PLACE_SHORT[M.place % PV_NPL], 0};
+        return;
+    }
+    if (pu.scr == PB_DRUM) {                                 /* la batería de la parte */
+        uint32_t sp = pb.part, ds = pb_dstyle(sp);
+        if (!ds) {
+            L[1] = (pb_slot){"Estilo", "no", 0};
+            return;
+        }
+        if (g == 1u) {
+            L[1] = (pb_slot){"Relleno", pb_dfill(sp) ? "sí" : "no", 0};
+            return;
+        }
+        v2[0] = (char)('A' + pb.song.part[sp].dseed % 4u);
+        v2[1] = 0;
+        L[1] = (pb_slot){"Estilo", ds < sizeof PB_DRUM_SHORT / sizeof PB_DRUM_SHORT[0] ? PB_DRUM_SHORT[ds] : pv_drum_name((int)ds), 0};
+        L[2] = (pb_slot){"Variac.", v2, 0};
+        L[3] = (pb_slot){"Energía", PB_ENERGY_NAME[pb_denergy(sp) % 3u], 0};
+        return;
+    }
     if (pu.row >= nt) {
         pb_add_label(v1, sizeof v1);
         L[1] = (pb_slot){"Agregar", v1, 0};
@@ -399,7 +897,7 @@ static void pb_legend(uint32_t g, pb_slot *L)
             if (pt->loops)
                 pb_num(pt->loops, v2);
             else
-                memcpy(v2, "â", 4);
+                memcpy(v2, "\xE2\x88\x9E", 4);
             L[1] = (pb_slot){"Sección", pb.song.prog[pt->prog].name, lk};
             L[2] = (pb_slot){"Tono", PB_NOTE[pt->key.tonic % 12u], lk};
             L[3] = (pb_slot){"Vueltas", v2, lk};
@@ -495,8 +993,14 @@ static void pb_toast_draw(void)
 
 static void pb_page(void)
 {
-    pb_head();
-    pb_list();
+    if (pu.scr == PB_PIVOT)
+        pb_draw_pivot();
+    else if (pu.scr == PB_DRUM)
+        pb_draw_drum();
+    else {
+        pb_head_home();
+        pb_list();
+    }
     pb_footer();
     pb_toast_draw();
 }
@@ -522,7 +1026,12 @@ static uint32_t pb_signature(void)
     }
     PB_MIX(pb_hot(1) | pb_hot(2) << 1 | pb_hot(3) << 2 | pb_hot(4) << 3 | pu.hot << 4);
     PB_MIX(pb_lockflash());
-    PB_MIX(pu.grp);
+    PB_MIX(pu.scr);
+    PB_MIX(pb_grp());
+    PB_MIX(pb.part);
+    PB_MIX((int32_t)(pu.flash_until - fm1_ms) > 0);
+    if (pb.playing && pu.scr == PB_DRUM)
+        PB_MIX(pb.pl.lpos);
     PB_MIX(pu.kill);
     PB_MIX(pu.add);
     PB_MIX(pb_hot(PB_HOT_SELECT));
@@ -575,15 +1084,83 @@ static void pb_turn(uint32_t k, int32_t d)
     if (k == PB_HOT_SELECT) {                     /* SELECT: el grupo de K2–K4 */
         uint32_t n = pb_grp_count();
         if (n > 1u)
-            pu.grp = (uint8_t)((((int32_t)g + d) % (int32_t)n + (int32_t)n) % (int32_t)n);
+            pu.grps[pu.scr] = (uint8_t)((((int32_t)g + d) % (int32_t)n + (int32_t)n) % (int32_t)n);
         pu.kill = 0;
         return;
     }
-    if (k == 1u && pb_sel_held() && pu.row < nt) {     /* SEL + K1: mueve la parte */
+    if (pu.scr != PB_HOME && k == 1u && !pb_sel_held()) {   /* P2, P3: K1 recorre las partes, sin fin */
+        pb_row((uint32_t)((((int32_t)pb.part + d) % (int32_t)nt + (int32_t)nt) % (int32_t)nt));
+        return;
+    }
+    if (pu.scr == PB_PIVOT) {                     /* K2 estilo · K3 tipo · K4 lugar · grupo 2: K2 pivote · K3 V7 */
+        uint32_t sp = pb.part;
+        pv_part *P = &pb.song.part[sp];
+        if (k == 1u || !pb_mod_active(sp))
+            goto move;
+        if (g == 0u && k == 2u) {
+            int32_t v = ((int32_t)pb_mstyle(sp) + d) % PV_NMS;
+            v = v < 0 ? v + PV_NMS : v;
+            P->flags = (uint8_t)((P->flags & ~PV_PF_STYLE) | (v << PV_PF_STYLE_SH));
+            return;
+        }
+        if (P->flags & PV_PF_STYLE) {             /* tocar tipo, lugar, pivote o V7 lo deja en "personal" */
+            pv_modspec M = pv_mod_spec(&pb.song, (int)sp);
+            P->trans = M.trans;
+            P->pivot_pick = -1;
+            P->flags = (uint8_t)((P->flags & ~(PV_PF_STYLE | PV_PF_PLACE | PV_PF_NOV7)) | (M.place << PV_PF_PLACE_SH) |
+                                 (M.v7 ? 0 : PV_PF_NOV7));
+        }
+        if (g == 0u && k == 3u) {
+            int32_t t = (int32_t)P->trans + d;
+            P->trans = (uint8_t)(t < 0 ? 0 : t > PV_NTR - 1 ? PV_NTR - 1 : t);
+        } else if (g == 0u && k == 4u && P->trans && P->trans != PV_TR_PEDAL) {
+            int32_t v = (int32_t)((P->flags & PV_PF_PLACE) >> PV_PF_PLACE_SH) + d;
+            v = v < 0 ? 0 : v > PV_NPL - 1 ? PV_NPL - 1 : v;
+            P->flags = (uint8_t)((P->flags & ~PV_PF_PLACE) | (v << PV_PF_PLACE_SH));
+        } else if (g == 1u && k == 2u && P->trans == PV_TR_PIVOT) {
+            int n = pb_pivots(sp), v = P->pivot_pick + (d > 0 ? 1 : -1);
+            P->pivot_pick = (int8_t)(v < -1 ? -1 : v > n - 1 ? n - 1 : v);
+        } else if (g == 1u && k == 3u && P->trans == PV_TR_PIVOT)
+            P->flags = (uint8_t)(d > 0 ? P->flags & ~PV_PF_NOV7 : P->flags | PV_PF_NOV7);
+        return;
+    }
+    if (pu.scr == PB_DRUM) {                      /* K2 estilo · K3 variación · K4 energía · grupo 2: K2 relleno */
+        uint32_t sp = pb.part, ds = pb_dstyle(sp), nd = (uint32_t)pv_drum_count();
+        pv_part *P = &pb.song.part[sp];
+        if (k == 1u)
+            goto move;
+        if (g == 1u) {
+            if (ds && k == 2u)
+                P->drum = (uint8_t)(d > 0 ? P->drum & ~PV_DRUM_NOFILL : P->drum | PV_DRUM_NOFILL);
+            return;
+        }
+        if (k == 2u) {                            /* sólo los estilos que existen en la métrica */
+            int32_t v = (int32_t)ds;
+            do
+                v = ((v + d) % (int32_t)(nd + 1u) + (int32_t)(nd + 1u)) % (int32_t)(nd + 1u);
+            while (v && !pv_drum_avail(v, pb.song.meter));
+            P->drum = (uint8_t)((P->drum & ~PV_DRUM_STYLE) | (uint32_t)v);
+        } else if (ds && k == 3u)
+            P->dseed = (uint8_t)((((int32_t)P->dseed + d) % PV_DRUM_NVAR + PV_DRUM_NVAR) % PV_DRUM_NVAR);
+        else if (ds && k == 4u) {
+            int32_t o = 0, q;
+            for (q = 0; q < 3; q++)
+                if (PB_ENERGY_ORDER[q] == pb_denergy(sp))
+                    o = q;
+            o += d;
+            o = o < 0 ? 0 : o > 2 ? 2 : o;
+            P->drum = (uint8_t)((P->drum & ~PV_DRUM_ENERGY) | (PB_ENERGY_ORDER[o] << PV_DRUM_ESHIFT));
+        } else
+            return;
+        pb_audition(pb_dstyle(sp), P->dseed, pb_denergy(sp));
+        return;
+    }
+move:
+    if (k == 1u && pb_sel_held() && pb.part < nt && (pu.scr != PB_HOME || pu.row < nt)) {   /* SEL + K1: mueve la parte */
         if (pb.playing)
             pb_toast("detén la canción para mover");
         else {
-            int j = pv_part_move(&pb.song, pu.row, d > 0 ? 1 : -1);
+            int j = pv_part_move(&pb.song, pu.scr == PB_HOME ? pu.row : pb.part, d > 0 ? 1 : -1);
             if (j >= 0)
                 pb_row((uint32_t)j);
             pb_toast("parte movida");
@@ -633,6 +1210,19 @@ static void pb_turn(uint32_t k, int32_t d)
 static void pb_oct(int d)
 {
     uint32_t nt = pb.song.npart;
+    if (pu.scr == PB_DRUM) {                      /* OCT+: esta batería en todas las partes */
+        uint32_t i, sp = pb.part;
+        if (d <= 0)
+            return;
+        for (i = 0; i < nt; i++) {
+            pb.song.part[i].drum = pb.song.part[sp].drum;
+            pb.song.part[i].dseed = pb.song.part[sp].dseed;
+        }
+        pb_toast(pb_dstyle(sp) ? "esta batería en todas las partes" : "sin batería en todas las partes");
+        return;
+    }
+    if (pu.scr != PB_HOME)
+        return;
     if (pu.row >= nt) {
         uint32_t i = pu.add % pb_add_count();
         int p = (int)i, a;
@@ -687,6 +1277,13 @@ static void pibot_input(void)
             }
         } else if (b == B_OCTUP || b == B_OCTDN)
             pb_oct(b == B_OCTUP ? 1 : -1);
+        else if (b == B_HOME) {                   /* HOME: la página siguiente de HOME, en loop */
+            pu.scr = (uint8_t)((pu.scr + 1u) % PB_NSCR);
+            pu.flash_until = fm1_ms + 1400u;
+            pu.kill = 0;
+            if (pu.scr != PB_HOME)
+                pu.row = pb.part;
+        }
         else if (b != B_SCL) {                    /* (SEL: mantenido, con K1 mueve; su toque, más adelante) */
             char t[32];
             size_t n = strlen(NAME[b]);

@@ -280,3 +280,15 @@ Tres reglas: si algo existe, se ve; el mismo gesto hace lo mismo en todas partes
 - Todavía no: REC en HOME, la vista de SEL mantenido, el toque de SEL (teclado de melodía), HOME para pasar a P2 y P3.
 - Pruebas: 19 más en `pibot/tests/emu_test.mjs` (K1–K4, PLAY desde la parte elegida, SELECT, modo, bloqueo, agregar,
   mover, borrar, avisos).
+
+## Port 3: HOME P2 pivote y P3 batería
+- HOME pasa entre las tres páginas (canción, pivote, batería), en loop. Al cambiar aparece la tira de páginas y la
+  etiqueta "P1/3" en la cabecera, como en el prototipo.
+- P2 pivote: por parte, los grados en romanos, el cuadro de la modulación y los acordes pivote subrayados; abajo, el
+  resumen (de qué tonalidad a cuál y qué suena). K2 estilo, K3 tipo, K4 lugar o pedal; SELECT abre el grupo 2
+  (pivote / V7) cuando la modulación es de tipo pivote. Al tocar un parámetro a mano, el estilo pasa a "personal".
+- P3 batería: la etiqueta del estilo por parte, la grilla del compás y, con la canción detenida, al cambiar algo se
+  escucha un compás. K2 estilo, K3 variación, K4 energía; SELECT abre el grupo 2 (relleno). OCT+ copia la batería
+  de la parte a todas.
+- La letra suma ° ø — – −; las flechas → y ⤵ se dibujan a mano (no están en la letra de Skiff).
+- Pruebas: pibot/tests/emu_test.mjs suma P2 y P3 (estilo, tipo → personal, audición, OCT+ a todas).
