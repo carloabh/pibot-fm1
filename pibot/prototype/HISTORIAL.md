@@ -391,3 +391,16 @@ Tres reglas: si algo existe, se ve; el mismo gesto hace lo mismo en todas partes
 - Perillas: en los rangos largos cada paso avanza 4; con SEL mantenido, de a 1 (ajuste fino).
 - Estos ajustes se guardan con la canción (guardada y autoguardado).
 - (aparato) Falta oír en el FM-1 que los envíos y el LFO suenen como en el simulador.
+
+## Port 11: ARP
+- ARP abre una pantalla con el arpegiador de Skiff (seq.c), del instrumento activo (acordes o melodía; SEL cambia):
+  modo (OFF = el acorde entero, UP, DN, UPDN, RND, CHORD…), paso (1/16, 1/8…), octavas y largo; grupo 2: swing,
+  probabilidad, retiene (HOLD) y orden. Vale para lo que tocas, para la canción y para el generador: sus notas entran
+  en la lista del arpegiador en vez de sonar juntas.
+- Cambio respecto del prototipo (a decidir con Carlo): el prototipo tenía su propio ARP (bloque, rasgueo, arriba,
+  abajo, arriba-abajo, azar, con acento, bajo, humano). Aquí se usa el de Skiff, que ya está probado en el aparato;
+  los nombres de los modos salen en inglés, como en Skiff. El rasgueo no está todavía (Skiff tiene STRUM, pero sólo
+  para las notas que nacen dentro del bloque de audio; hay que ver cómo llevar ahí las de πbot).
+- El bajo del voicing entra en el arpegio como una nota más.
+- ARP ya no dice "sin uso todavía": todos los botones tienen su función.
+- Se guarda con la canción (los parámetros de las pistas ya iban en el registro).

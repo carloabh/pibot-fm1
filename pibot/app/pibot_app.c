@@ -117,11 +117,30 @@ static void pb_rec_rewrite(const pb_held_t *h)
     P->ch[h->rec].mul = mul;
 }
 
+/* (ARP) una nota de los acordes o de la melodía: con el ARP del instrumento encendido (P_AMODE) entra en su lista de
+ * notas, como una tecla de Skiff (seq.c arp_add; in_key 0: la nota tal cual); si no, suena. Al soltar sale de la lista y
+ * se apaga (input_off hace lo mismo: la nota pudo empezar con el ARP apagado) */
+static void pb_on(uint32_t ti, uint32_t n, uint32_t vel)
+{
+    track_t *t = &trk[ti];
+    if (t->p[P_AMODE]) {
+        in_key = 0;
+        arp_add(t, n);
+    } else
+        trk_note_on(t, n, vel);
+}
+static void pb_off(uint32_t ti, uint32_t n)
+{
+    track_t *t = &trk[ti];
+    arp_remove(t, n);
+    trk_note_off(t, n);
+}
+
 static void pb_notes_off(pb_held_t *h)
 {
     uint32_t i;
     for (i = 0; i < h->n; i++)
-        trk_note_off(&trk[PB_CHORD_TRK], h->notes[i]);
+        pb_off(PB_CHORD_TRK, h->notes[i]);
     h->n = 0;
     h->on = 0;
 }
@@ -138,13 +157,13 @@ static void pb_voice(pb_held_t *h, int fresh)
         for (j = 0; j < n && ns[j] != h->notes[i]; j++)
             ;
         if (j == n)
-            trk_note_off(&trk[PB_CHORD_TRK], h->notes[i]);
+            pb_off(PB_CHORD_TRK, h->notes[i]);
     }
     for (j = 0; j < n; j++) {
         for (i = 0; !fresh && i < h->n && h->notes[i] != ns[j]; i++)
             ;
         if (fresh || i == h->n) {
-            trk_note_on(&trk[PB_CHORD_TRK], ns[j], PB_VEL_LIVE);
+            pb_on(PB_CHORD_TRK, ns[j], PB_VEL_LIVE);
             pb.ons++;
         }
     }
@@ -256,14 +275,14 @@ static void pb_mel_keys(uint32_t cur, uint32_t ch)
             if (pb.lock)
                 n = pv_snap(pb_key(), (uint8_t)n);
             if (pb.melnote[k])
-                trk_note_off(&trk[PB_MEL_TRK], pb.melnote[k]);
+                pb_off(PB_MEL_TRK, pb.melnote[k]);
             pb.melnote[k] = (uint8_t)n;
-            trk_note_on(&trk[PB_MEL_TRK], (uint32_t)n, PB_VEL_MEL);
+            pb_on(PB_MEL_TRK, (uint32_t)n, PB_VEL_MEL);
             pb.ons++;
             pb.last[0] = 1;
             pb.last[1] = (uint8_t)n;
         } else if (pb.melnote[k]) {
-            trk_note_off(&trk[PB_MEL_TRK], pb.melnote[k]);
+            pb_off(PB_MEL_TRK, pb.melnote[k]);
             pb.melnote[k] = 0;
         }
     }
@@ -278,7 +297,7 @@ static void pb_keys_off(void)
             pb_notes_off(&pb.held[k]);
         pb.held[k].rec = -1;
         if (pb.melnote[k]) {
-            trk_note_off(&trk[PB_MEL_TRK], pb.melnote[k]);
+            pb_off(PB_MEL_TRK, pb.melnote[k]);
             pb.melnote[k] = 0;
         }
     }
@@ -317,7 +336,7 @@ static void pb_song_off(void)
 {
     uint32_t i;
     for (i = 0; i < pb.nup; i++)
-        trk_note_off(&trk[PB_CHORD_TRK], pb.up[i]);
+        pb_off(PB_CHORD_TRK, pb.up[i]);
     pb.nup = 0;
     for (i = 0; i < PV_NDV; i++)
         if (pb.dr[i]) {
@@ -339,9 +358,9 @@ static void pb_tick(void)
     }
     if (ev & PV_EV_CHORD) {                  /* acorde nuevo: suelta el anterior, toca el nuevo (playNotes) */
         for (i = 0; i < pb.nup; i++)
-            trk_note_off(&trk[PB_CHORD_TRK], pb.up[i]);
+            pb_off(PB_CHORD_TRK, pb.up[i]);
         for (i = 0; i < pb.pl.nnotes; i++)
-            trk_note_on(&trk[PB_CHORD_TRK], pb.up[i] = pb.pl.notes[i], PB_VEL_PLAY);
+            pb_on(PB_CHORD_TRK, pb.up[i] = pb.pl.notes[i], PB_VEL_PLAY);
         pb.nup = pb.pl.nnotes;
         pb.last[0] = pb.nup;
         memcpy(pb.last + 1, pb.up, pb.nup);
@@ -485,7 +504,7 @@ static void pb_gen_notes_off(void)
 {
     uint32_t i;
     for (i = 0; i < pb_gen.nup; i++)
-        trk_note_off(&trk[PB_CHORD_TRK], pb_gen.up[i]);
+        pb_off(PB_CHORD_TRK, pb_gen.up[i]);
     pb_gen.nup = 0;
     for (i = 0; i < PV_NDV; i++)
         if (pb.dr[i]) {
@@ -566,10 +585,10 @@ static void pb_gen_block(uint32_t n)
         if (pb_gen.pos == 0u) {              /* acorde nuevo: suelta el anterior, toca el nuevo */
             pv_key K = pb.song.part[pb.part].key;
             for (v = 0; v < pb_gen.nup; v++)
-                trk_note_off(&trk[PB_CHORD_TRK], pb_gen.up[v]);
+                pb_off(PB_CHORD_TRK, pb_gen.up[v]);
             pb_gen.nup = (uint8_t)pv_voice(K, &pb_gen.ch[pb_gen.i], &pb_gen.vs, pb_gen.up);
             for (v = 0; v < pb_gen.nup; v++)
-                trk_note_on(&trk[PB_CHORD_TRK], pb_gen.up[v], PB_VEL_PLAY);
+                pb_on(PB_CHORD_TRK, pb_gen.up[v], PB_VEL_PLAY);
             pb.chords++;
         }
         if (pb_gen.drums && L) {
@@ -597,9 +616,11 @@ static void pb_panic(void)
     pb_aud.on = 0;
     pb_keys_off();
     pb.pedal = pb.ped_tonic = 0;
-    for (t = 0; t < 4u; t++)
+    for (t = 0; t < 4u; t++) {
+        trk[t].nheld = trk[t].arp_phys = 0;      /* (el ARP: nada mantenido, su nota se apaga abajo) */
         for (n = 0; n < 128u; n++)
             trk_note_off(&trk[t], n);
+    }
 }
 
 static void pibot_block(uint32_t n)

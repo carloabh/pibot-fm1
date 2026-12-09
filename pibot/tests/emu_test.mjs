@@ -195,10 +195,6 @@ png("9-borrar");
 tap(BB.OCTUP);
 check("borrar con OCT+: vuelve a las partes de antes", ex.web_pb_npart() === n0, `${ex.web_pb_npart()} partes`);
 turn(0, 1);
-// un botón sin uso lo dice
-tap(8);
-check("ARP: «sin uso todavía»", cstr(ex.web_pb_toast()) === "ARP: sin uso todavía", cstr(ex.web_pb_toast()));
-png("10-aviso");
 
 // ---- HOME P2 (pivote) y P3 (batería): HOME pasa de página, en loop
 const HOMEB = 6;
@@ -447,6 +443,20 @@ const lr0 = ex.web_tp(0, PLRATE);
 turn(EN.K1, 1);
 check("LFO K1: la velocidad del LFO", ex.web_tp(0, PLRATE) !== lr0);
 png("35-lfo");
+const ARPB = 8, PAMODE = ex.web_pid(4);
+tap(ARPB);
+check("ARP: su pantalla", ex.web_pb_scr() === 7 && ex.web_tp(0, PAMODE) === 0);
+turn(EN.K1, 1);
+check("ARP K1: modo UP (el ARP de Skiff en los acordes)", ex.web_tp(0, PAMODE) === 1);
+keyDown(WHITE[0]);
+const arpSeen = new Set();
+for (let i = 0; i < 12; i++) { render(90); if (ex.web_pb_arpn()) arpSeen.add(ex.web_pb_arpn()); }
+check("ARP: la blanca mantenida se arpegia (notas una a una)", arpSeen.size >= 3, [...arpSeen].join(" "));
+png("36-arp");
+keyUp(WHITE[0]); render(300);
+check("ARP: al soltar, calla", ex.web_pb_arpn() === 0);
+turn(EN.K1, -1);
+check("ARP K1 atrás: OFF, el acorde entero", ex.web_tp(0, PAMODE) === 0);
 tap(HOMEB);
 
 // ---- deshacer (SEL + REC)

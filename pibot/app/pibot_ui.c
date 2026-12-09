@@ -53,7 +53,7 @@ static struct {
     uint8_t row;                             /* la fila elegida: una parte, o npart = la fila "+" (sólo en HOME P1) */
     uint8_t grps[PB_PAR + 1];                /* el grupo de K2–K4 (SELECT) de cada página y pantalla */
     uint8_t pfam, ppage;                     /* FX · ENV · LFO (PB_PAR): cuál y su página */
-    uint8_t pgrp[3][3];                      /* el grupo de SELECT de cada una de sus páginas */
+    uint8_t pgrp[4][3];                      /* el grupo de SELECT de cada una de sus páginas */
     uint8_t epage;                           /* EDIT: 0 acordes, 1 melodía */
     uint8_t spage, scur, tsel;               /* SAVE: la página, la canción y la plantilla elegidas */
     uint8_t sel_down;                        /* SEL apretado: desde sel_t; al soltar sin usarlo, cambia el teclado */
@@ -78,8 +78,8 @@ static struct {
 enum { PB_W_G, PB_W_INS, PB_W_CH, PB_W_MEL, PB_W_DR };   /* de quién: global, instrumento activo, acordes, melodía, batería */
 typedef struct { const char *l; uint8_t who, id; } pb_ps;     /* rótulo (≤ 8), de quién, el parámetro */
 typedef struct { const char *name; uint8_t ng; pb_ps s[2][4]; } pb_ppage;
-enum { PB_FX, PB_ENV, PB_LFO, PB_NPF };
-static const char *const PB_PF_BTN[PB_NPF] = {"FX", "ENV", "LFO"};
+enum { PB_FX, PB_ENV, PB_LFO, PB_ARP, PB_NPF };
+static const char *const PB_PF_BTN[PB_NPF] = {"FX", "ENV", "LFO", "ARP"};
 static const pb_ppage PB_PP_FX[3] = {
     {"delay", 2, {{{"Tiempo", PB_W_G, G_DTIME}, {"Repet.", PB_W_G, G_DFDBK}, {"Color", PB_W_G, G_DCOLOR}, {"Mezcla", PB_W_G, G_DMIX}},
                   {{"", 0, 0}, {"Acordes", PB_W_CH, P_DLY}, {"Melodía", PB_W_MEL, P_DLY}, {"Batería", PB_W_DR, P_DLY}}}},
@@ -95,9 +95,13 @@ static const pb_ppage PB_PP_LFO[1] = {
     {"LFO", 2, {{{"Veloc.", PB_W_INS, P_LRATE}, {"Forma", PB_W_INS, P_LWAVE}, {"Altura", PB_W_INS, P_LD_PIT}, {"Filtro", PB_W_INS, P_LD_FLT}},
                 {{"Entrada", PB_W_INS, P_LFADE}, {"Volumen", PB_W_INS, P_LD_AMP}, {"Timbre", PB_W_INS, P_LD_SHP}, {"Fase", PB_W_INS, P_LPHASE}}}},
 };
-static const pb_ppage *const PB_PF[PB_NPF] = {PB_PP_FX, PB_PP_ENV, PB_PP_LFO};
-static const uint8_t PB_PF_N[PB_NPF] = {3, 1, 1};
-static const char *const PB_PF_HEAD[PB_NPF] = {"FX", "ENV", "LFO"};
+static const pb_ppage PB_PP_ARP[1] = {          /* el arpegiador de Skiff (seq.c): MODE OFF = el acorde entero */
+    {"arpegio", 2, {{{"Modo", PB_W_INS, P_AMODE}, {"Paso", PB_W_INS, P_ARATE}, {"Octavas", PB_W_INS, P_AOCT}, {"Largo", PB_W_INS, P_AGATE}},
+                    {{"Swing", PB_W_INS, P_ASWING}, {"Prob.", PB_W_INS, P_APROB}, {"Retiene", PB_W_INS, P_AHOLD}, {"Orden", PB_W_INS, P_AORDER}}}},
+};
+static const pb_ppage *const PB_PF[PB_NPF] = {PB_PP_FX, PB_PP_ENV, PB_PP_LFO, PB_PP_ARP};
+static const uint8_t PB_PF_N[PB_NPF] = {3, 1, 1, 1};
+static const char *const PB_PF_HEAD[PB_NPF] = {"FX", "ENV", "LFO", "ARP"};
 
 static const pb_ppage *pb_pp(void) { return &PB_PF[pu.pfam][pu.ppage % PB_PF_N[pu.pfam]]; }
 
@@ -2665,8 +2669,8 @@ static void pibot_input(void)
         else if (b == B_HOME && (pu.scr == PB_SEQ || pu.scr == PB_GLO || pu.scr == PB_SAVE || pu.scr == PB_EDIT ||
                                  pu.scr == PB_PAR))
             pb_seq_close();
-        else if (b == B_FX || b == B_ENV || b == B_LFO) {   /* FX (delay → reverb → modulación), ENV, LFO */
-            uint32_t f = b == B_FX ? PB_FX : b == B_ENV ? PB_ENV : PB_LFO;
+        else if (b == B_FX || b == B_ENV || b == B_LFO || b == B_ARP) {   /* FX (delay → reverb → modulación), ENV, LFO, ARP */
+            uint32_t f = b == B_FX ? PB_FX : b == B_ENV ? PB_ENV : b == B_LFO ? PB_LFO : PB_ARP;
             if (pu.scr == PB_PAR)
                 pu.pgrp[pu.pfam][pu.ppage] = pu.grps[PB_PAR];
             if (pu.scr == PB_PAR && pu.pfam == f)
