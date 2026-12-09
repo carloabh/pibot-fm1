@@ -427,3 +427,11 @@ Tres reglas: si algo existe, se ve; el mismo gesto hace lo mismo en todas partes
 - Los kits de πbot son kits del motor DRUM de Skiff (a probar con Carlo si suenan como su nombre): acústica STD,
   808 80, lo-fi 77, cuarto DEEP, escobillas TIGHT, electro 10, tambores PERC.
 - El kit elegido se guarda con la canción.
+
+## Port 13: cuenta de entrada y metrónomo con la métrica
+- GLO P1 K4: Entrada (sin cuenta, 1 compás, 2 compases), como el prototipo. Con PLAY, antes de la canción (o de la
+  sección en SEQ) suenan los tiempos de la métrica: 4 en 4/4, 3 en 3/4, los dos pulsos en 6/8; el primero de cada
+  compás, más agudo. Aviso "entrada: 1 compás".
+- El metrónomo (GLO P2 K1) ahora lo lleva πbot con el clic de Skiff (click.c): sigue la métrica de la canción (en 6/8,
+  los pulsos) y empieza con la canción, después de la entrada. Antes era el de Skiff, que siempre marca negras en 4/4.
+- Los dos se guardan con la canción (en el registro, el byte que estaba libre).

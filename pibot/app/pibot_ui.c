@@ -1161,6 +1161,8 @@ static uint32_t pb_glo_rows(uint32_t page, pb_grow *R)
         strcat(R[n++].v, " semitonos");
         R[n] = (pb_grow){"Al terminar", "", 3, 0};
         strcpy(R[n++].v, pb.song.end_stop ? "se detiene" : "repite");
+        R[n] = (pb_grow){"Entrada", "", 4, 0};
+        strcpy(R[n++].v, pb.countin == 2u ? "2 compases" : pb.countin ? "1 compás" : "sin cuenta");
         R[n] = (pb_grow){"Nombres", "", 2, 1};
         strcpy(R[n++].v, PB_NAMINGS[pb.song.naming & 1u]);
         R[n] = (pb_grow){"Métrica", "", 3, 1};
@@ -1170,7 +1172,7 @@ static uint32_t pb_glo_rows(uint32_t page, pb_grow *R)
         n++;
     } else {
         R[n] = (pb_grow){"Metrónomo", "", 1, 0};
-        strcpy(R[n++].v, click_mode == CLICK_ON ? "sí" : "no");
+        strcpy(R[n++].v, pb.metro ? "sí" : "no");
         R[n] = (pb_grow){"Escala fija", "", 2, 0};
         strcpy(R[n++].v, pb.lock ? "sí" : "no");
         R[n] = (pb_grow){"Octava melodía", "", 2, 1};
@@ -2075,7 +2077,7 @@ static void pb_legend(uint32_t g, pb_slot *L)
             if (g == 1u)
                 L[1] = (pb_slot){"Octava", tr, 0};
             else {
-                L[0] = (pb_slot){"Metro", click_mode == CLICK_ON ? "sí" : "no", 0};
+                L[0] = (pb_slot){"Metro", pb.metro ? "sí" : "no", 0};
                 L[1] = (pb_slot){"Esc. fija", pb.lock ? "sí" : "no", 0};
             }
             return;
@@ -2089,6 +2091,7 @@ static void pb_legend(uint32_t g, pb_slot *L)
             pb_snum(pu.transp, tr);
             L[1] = (pb_slot){"Transp", tr, 0};
             L[2] = (pb_slot){"Final", pb.song.end_stop ? "detiene" : "repite", 0};
+            L[3] = (pb_slot){"Entrada", pb.countin == 2u ? "2 comp." : pb.countin ? "1 comp." : "no", 0};
         }
         return;
     }
@@ -2401,7 +2404,7 @@ static uint32_t pb_signature(void)
     PB_MIX(pb_gen.seed | pb_gen.style << 14 | pb_gen.bars << 20 | pb_gen.drums << 23 | pb_gen.on << 24);
     if (pb_gen.on)
         PB_MIX(pb_gen.i);
-    PB_MIX(pu.gpage | (uint32_t)(uint8_t)pu.transp << 1 | (uint32_t)click_mode << 9);
+    PB_MIX(pu.gpage | (uint32_t)(uint8_t)pu.transp << 1 | (uint32_t)pb.metro << 9 | (uint32_t)pb.countin << 10);
     PB_MIX(pb_hot(PB_HOT_SELECT));
     if ((int32_t)(pu.toast_until - fm1_ms) > 0)
         for (i = 0; pu.toast[i]; i++)
@@ -2642,14 +2645,19 @@ static void pb_seq_oct(int d)
 static void pb_glo_turn(uint32_t k, int32_t d, uint32_t g)
 {
     if (pu.gpage == 1u) {
-        if (g == 0u && k == 1u)                   /* el metrónomo de Skiff (click.c) */
-            click_mode = click_mode == CLICK_ON ? CLICK_OFF : CLICK_ON;
+        if (g == 0u && k == 1u)                   /* el metrónomo (pb_tick, con el clic de Skiff) */
+            pb.metro = !pb.metro;
         else if (g == 0u && k == 2u)              /* escala fija: la melodía, a la escala de la tonalidad */
             pb.lock = !pb.lock;
         else if (g == 1u && k == 2u) {
             int32_t o = pb.oct + d;
             pb.oct = (int8_t)(o < -2 ? -2 : o > 2 ? 2 : o);
         }
+        return;
+    }
+    if (g == 0u && k == 4u) {                     /* la cuenta de entrada: sin, 1 o 2 compases */
+        int32_t c = (int32_t)pb.countin + d;
+        pb.countin = (uint8_t)(c < 0 ? 0 : c > 2 ? 2 : c);
         return;
     }
     if (k == 1u) {                                /* (πbot) el rango de Skiff: 40–240 */
@@ -3204,6 +3212,10 @@ static void pibot_input(void)
         pb_gen_stop();
     pb_autosave_tick();
     pu_u.tag = pu_u.ftag ? pu_u.ftag : 0xFFFFu;   /* (sin control: el teclado, REC) */
+    if (pb.cin_toast) {
+        pb.cin_toast = 0;
+        pb_toast(pb.countin == 2u ? "entrada: 2 compases" : "entrada: 1 compás");
+    }
     if (pb.full) {
         pb.full = 0;
         pb_toast("máximo 16 acordes");

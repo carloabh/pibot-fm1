@@ -60,6 +60,11 @@ static struct {
     uint8_t seq, seqnew, sprog, rec, full;   /* full: REC no pudo agregar (máximo 16 acordes) */
     int8_t csel;                             /* -1 la sección, 0..n-1 un acorde, n "+" */
     uint32_t ord;                            /* las blancas apretadas, en orden */
+    /* el metrónomo y la cuenta de entrada (GLO): los hace πbot con el clic de Skiff (click.c click_req), con los tiempos
+     * de la métrica (en 6/8, los dos pulsos) */
+    uint8_t metro, countin;                  /* countin: 0, 1 o 2 compases */
+    uint8_t cin_run, cin_left, cin_i, cin_toast;
+    uint32_t cin_acc, tickn;
     /* para las pruebas (pibot/tests/emu_test.mjs, web_pb_* en felucca_web.c) */
     uint8_t last[1 + PV_MAX_NOTES + 1];      /* el último acorde tocado o cambiado: [n, notas...] */
     uint32_t ons, chords, hits;              /* notas encendidas en la pista 1, acordes de la canción, golpes */
@@ -653,11 +658,15 @@ static void pb_song_off(void)
         }
 }
 
+static uint32_t pb_click_len(void) { return pb.song.meter == PV_M68 ? 6u : 4u; }   /* el tiempo, en semicorcheas */
 static void pb_tick(void)
 {
     uint8_t vel[PV_NDV];
     uint32_t i;
     int ev = pv_player_tick(&pb.pl), m;
+    if (pb.metro && pb.tickn % pb_click_len() == 0u)   /* el metrónomo: el primero del compás, más agudo */
+        click_req = pb.tickn % (uint32_t)pv_meter_bar(pb.song.meter) == 0u ? 2u : 1u;
+    pb.tickn++;
     if (ev & PV_EV_STOP) {                   /* la canción terminó (FINAL: detiene): Skiff para también */
         pb_song_off();
         pb.playing = 0;
@@ -691,9 +700,31 @@ static void pb_tick(void)
 static void pb_transport(uint32_t n)
 {
     uint32_t s16 = beat_samples() / 4u;      /* muestras por semicorchea (la negra de Skiff: múltiplo de 24) */
+    uint32_t beat = s16 * pb_click_len(), per = (uint32_t)pv_meter_bar(pb.song.meter) / pb_click_len();
     if (!song.playing)
-        pb.nostart = 0;
+        pb.nostart = pb.cin_run = 0;
+    if (song.playing && !pb.playing && !pb.nostart && pb.countin) {   /* la cuenta de entrada: 1 o 2 compases */
+        if (!pb.cin_run) {
+            pb.cin_run = 1;
+            pb.cin_left = (uint8_t)(pb.countin * per);
+            pb.cin_i = 0;
+            pb.cin_acc = beat;
+            pb.cin_toast = 1;
+        }
+        if (pb.cin_left || pb.cin_acc < beat) {
+            if (pb.cin_left && pb.cin_acc >= beat) {
+                pb.cin_acc -= beat;
+                click_req = pb.cin_i % per == 0u ? 2u : 1u;
+                pb.cin_i++;
+                pb.cin_left--;
+            }
+            pb.cin_acc += n;
+            return;
+        }
+    }
     if (song.playing && !pb.playing && !pb.nostart) {
+        pb.cin_run = 0;
+        pb.tickn = 0;
         if (pb.seq && !pb.seqnew)            /* en SEQ, PLAY toca la sección sola, en loop (w_play_solo) */
             pv_player_start_solo(&pb.pl, &pb.song, pb.sprog, pb_seq_key());
         else
@@ -786,6 +817,7 @@ static void pb_stop_now(void)
         pb.playing = 0;
     }
     pb.nostart = 1;
+    pb.cin_run = 0;
 }
 
 /* el generador (SAVE P3, genPreview del prototipo): la progresión generada en loop, con un ritmo del estilo; PLAY la

@@ -693,7 +693,7 @@ EXPORT int32_t web_pb_solo(void) { return pb.playing ? pb.pl.solo : -2; }
 EXPORT uint32_t web_pb_bpm(void) { return pb.song.bpm | (uint32_t)song.g[G_BPM] << 8; }   /* (πbot) GLO */
 EXPORT uint32_t web_pb_meter(void) { return pb.song.meter; }
 EXPORT uint32_t web_pb_end_stop(void) { return pb.song.end_stop; }
-EXPORT uint32_t web_pb_click(void) { return click_mode; }
+EXPORT uint32_t web_pb_click(void) { return pb.metro | pb.countin << 1 | pb.cin_run << 3 | pb.playing << 4; }   /* (πbot) GLO */
 EXPORT uint32_t web_pb_gpage(void) { return pu.gpage; }
 EXPORT uint32_t web_pb_spage(void) { return pu.spage; }   /* (πbot) SAVE */
 EXPORT uint32_t web_pb_gen_n(void) { return pb_gen.n; }
