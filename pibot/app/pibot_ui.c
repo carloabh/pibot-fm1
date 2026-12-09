@@ -430,10 +430,13 @@ static void pet_rect(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
     if (w > 0)
         cv_rect(x, y, w, h, c);
 }
+static uint8_t pb_pet_off;                           /* (las pruebas: el encabezado sin la mascota) */
 static void pb_pet_draw(void)
 {
     uint32_t now = fm1_ms, blink = (now % 5300u) < 140u, beat = pet_beat() & 1u;
     int32_t x, y, look = pet.mode == PET_WALK || pet.mode == PET_BALL ? (pet.dir ? 0 : 1) : (int32_t)beat;
+    if (pb_pet_off)
+        return;
     int32_t walk = pb.playing ? (int32_t)beat : pet.x != pet.tx && (pet.step & 4u);   /* bailando: los pies al compás */
     pet_pos(&x, &y);
     pet_rect(x + 5, y, 1, 1, PB_ACC);                 /* la π: el punto, la barra (la cara) y las patas */
@@ -617,9 +620,11 @@ static void pb_head(const char *name, const char *ctx, const char *right, uint16
         int32_t tw = 2 * pb_w(&AF_S, " · ");
         for (i = 0; i < 3u; i++)
             tw += pb_w(i == cur ? &AF_M : &AF_S, nm[i]);
-        if (x + tw > 218)                                /* no cabe (con REC o MELODÍA): sólo la actual */
+        if (x + tw > 218) {                              /* no cabe (con REC o MELODÍA): sólo la actual */
+            int32_t cw = pb_w(&AF_M, nm[cur]);
             pb_clip(x, 14, &AF_M, nm[cur], PB_INK, PB_BG, 218 - x);
-        else
+            x += cw < 218 - x ? cw : 218 - x;            /* (Port 29: la mascota pasa por detrás de ella también) */
+        } else
         for (i = 0; i < 3u; i++) {
             x += pb_text(x, 14, i == cur ? &AF_M : &AF_S, nm[i], i == cur ? PB_INK : PB_RGB(0x5f, 0x5e, 0x5a), PB_BG, 'l');
             if (i + 1u < 3u)

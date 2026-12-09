@@ -704,3 +704,8 @@ Carlo: la mascota por toda la pantalla no funciona. Vuelve a la franja de arriba
    etiqueta dice ahora a qué se aplica (ACORDES, MELODÍA, BATERÍA, TODOS) y el título queda "LFO 1"; REC, si graba,
    sigue mandando. La etiqueta sale de `pb_head_tag`. Prueba: con el teclado en melodía, HOME dice MELODÍA y la LFO
    a los acordes dice ACORDES (a todos, TODOS).
+5. HOME: la mascota se dibujaba encima de "canción". Pasaba con el teclado en melodía (o REC): al cambiar de
+   página, la tira de páginas no cabe y muestra sólo la actual, y esa rama no contaba su ancho, así que la mascota
+   no sabía que tenía que pasar por detrás. Ahora sí. Prueba: en varias pantallas (HOME y sus páginas, EDIT, LFO,
+   SEQ, GLO), con el teclado en acordes y en melodía, el encabezado con y sin la mascota: ella sólo cambia píxeles
+   del fondo (con el error: 31 de 600 cuadros encima del texto).

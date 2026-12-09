@@ -994,5 +994,26 @@ render(4000);
   ex.web_pb_lfo_set(0, 0, 0, 0); ex.web_pb_set_mel(0); tap(PB.HOME);
 }
 
+// ---- (Port 29) la mascota nunca tapa el texto del encabezado (pasa por detrás), en ninguna pantalla ni modo ----
+{
+  const BTN = [6, 6, 6, 4, 3, 9, 5], BG = 0x1082, sw = (v) => ((v & 0xFF) << 8) | (v >> 8);
+  const top = () => Uint16Array.from(new Uint16Array(mem.buffer, ex.web_screen(), 240 * 20));
+  keys = 0; ex.web_keys(0); render(200);
+  let bad = 0, tot = 0, first = "";
+  for (const mel of [0, 1]) {
+    ex.web_pb_set_mel(mel);
+    for (let i = 0; i < 420; i++) {
+      if (i % 30 === 15) tap(BTN[(i / 30 | 0) % BTN.length]);       // otra pantalla o página (con su tira de páginas)
+      render(100);
+      ex.web_pb_pet_off(1); ex.web_pb_redraw(); const a = top();
+      ex.web_pb_pet_off(0); ex.web_pb_redraw(); const c = top();
+      let over = 0; for (let k = 0; k < a.length; k++) if (a[k] !== c[k] && a[k] !== BG && sw(a[k]) !== BG) over++;
+      tot++; if (over) { bad++; if (!first) first = `pantalla ${ex.web_pb_scr()} mel ${mel} x ${ex.web_pb_pet(0)}`; }
+    }
+  }
+  check("mascota: nunca dibujada encima del texto del encabezado (pasa por detrás)", bad === 0, `${bad}/${tot} ${first}`);
+  ex.web_pb_set_mel(0); tap(6);
+}
+
 console.log(fails ? `pibot: ${fails} FALLAN` : "pibot: todo ok");
 process.exit(fails ? 1 : 0);
