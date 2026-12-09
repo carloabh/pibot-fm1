@@ -430,6 +430,30 @@ turn(0, -1);
 tap(HOMEB);
 check("HOME a la canción", ex.web_pb_scr() === 0);
 
+// ---- SEL + SEQ: silencio rápido (sin acordes → sin batería → todo)
+render(500);
+ex.web_buttons(SELMASK | 1 << 9); render(60); ex.web_buttons(SELMASK); render(60); ex.web_buttons(0); render(60);
+check("SEL + SEQ: sin acordes (el corte de Skiff en la pista 1)", (ex.web_pb_mix() & 15) === 1 && ((ex.web_pb_mix() >> 4) & 255) === 1, cstr(ex.web_pb_toast()));
+keyDown(WHITE[0]); render(100);
+const pkMute = render(400);
+keyUp(WHITE[0]); render(800);
+check("… y los acordes no se oyen", pkMute < 0.03, `pico ${pkMute.toFixed(3)}`);
+png("42-sin-acordes");
+ex.web_buttons(SELMASK | 1 << 9); render(60); ex.web_buttons(SELMASK); render(60); ex.web_buttons(0); render(60);
+check("SEL + SEQ otra vez: sin batería", (ex.web_pb_mix() & 15) === 2 && ((ex.web_pb_mix() >> 4) & 255) === 8);
+ex.web_buttons(SELMASK | 1 << 9); render(60); ex.web_buttons(SELMASK); render(60); ex.web_buttons(0); render(60);
+check("SEL + SEQ otra vez: suena todo", (ex.web_pb_mix() & 0xFFF) === 0 && cstr(ex.web_pb_toast()) === "suena todo");
+keyDown(WHITE[0]); render(100);
+const pkOn = render(400);
+keyUp(WHITE[0]); render(800);
+check("… y los acordes vuelven", pkOn > 0.01, `pico ${pkOn.toFixed(3)}`);
+// ---- SEL + FX: congela la reverb
+const rs0 = ex.web_pb_mix() >> 16;
+ex.web_buttons(SELMASK | 1 << 0); render(60); ex.web_buttons(SELMASK); render(60); ex.web_buttons(0); render(60);
+check("SEL + FX: congela la reverb (sin envíos, cola al máximo)", ((ex.web_pb_mix() >> 12) & 1) === 1 && (ex.web_pb_mix() >> 16) === 127, cstr(ex.web_pb_toast()));
+ex.web_buttons(SELMASK | 1 << 0); render(60); ex.web_buttons(SELMASK); render(60); ex.web_buttons(0); render(60);
+check("SEL + FX otra vez: la suelta, como estaba", ((ex.web_pb_mix() >> 12) & 1) === 0 && (ex.web_pb_mix() >> 16) === rs0, cstr(ex.web_pb_toast()));
+
 // ---- guardar (hito 4): SAVE > canciones > guardar; la guardada; el autoguardado
 check("hay flash en el simulador", ex.web_pb_flash_ok() === 1);
 render(4000);                                                        // lo que cambió arriba, autoguardado

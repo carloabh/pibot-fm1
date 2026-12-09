@@ -435,3 +435,14 @@ Tres reglas: si algo existe, se ve; el mismo gesto hace lo mismo en todas partes
 - El metrónomo (GLO P2 K1) ahora lo lleva πbot con el clic de Skiff (click.c): sigue la métrica de la canción (en 6/8,
   los pulsos) y empieza con la canción, después de la entrada. Antes era el de Skiff, que siempre marca negras en 4/4.
 - Los dos se guardan con la canción (en el registro, el byte que estaba libre).
+
+## Port 14: SEL + SEQ (silencio) y SEL + FX (congelar)
+- SEL + SEQ, como el prototipo (mixSet): todo → sin acordes → sin batería → todo, con aviso; mientras algo calla, la
+  cabecera lo muestra ("−ACORDES", "−BATERÍA"). Es de vivo: no se guarda. Usa el corte de pistas de Skiff
+  (perform.c perf_cut, el de las negras de GLO): baja el volumen en 3 ms sin cortar las notas, así al volver el acorde
+  sigue sonando, como el bus del prototipo.
+- SEL + FX congela la reverb y la suelta. El prototipo realimentaba la cola y cerraba la entrada; Skiff no tiene
+  congelado, así que se hace con sus parámetros: los envíos a la reverb a 0 y SIZE al máximo (en HALL la cola dura
+  unos 9 s). Al soltarla vuelve todo como estaba; si se guarda congelada, se guarda lo de antes. FX > reverb lo
+  muestra ("congelada · SEL + FX la suelta"). El pánico la suelta.
+- El panel de SEL mantenido suma "SEQ silencio" y "FX congela".

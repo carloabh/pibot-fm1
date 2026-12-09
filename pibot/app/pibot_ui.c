@@ -391,6 +391,14 @@ static void pb_head(const char *name, const char *ctx, const char *right, uint16
         pb_text(x - 2 + w / 2, 14, &AF_S, tg, 0xFFFFu, tc, 'c');
         x += w + 4;
     }
+    if (pb.mix) {                                        /* algo silenciado (SEL + SEQ): siempre a la vista */
+        const char *tg = pb.mix == 1u ? "−ACORDES" : "−BATERÍA";
+        uint16_t tc = PB_RGB(0xB5, 0x56, 0x2E);
+        w = pb_w(&AF_S, tg) + 8;
+        cv_rect(x - 2, 4, w, 13, tc);
+        pb_text(x - 2 + w / 2, 14, &AF_S, tg, 0xFFFFu, tc, 'c');
+        x += w + 4;
+    }
     if ((int32_t)(pu.flash_until - fm1_ms) > 0 && (pu.scr < PB_NSCR || pu.scr == PB_SAVE)) {   /* las páginas del botón */
         uint32_t i, cur = pu.scr == PB_SAVE ? pu.spage : pu.scr;
         const char *const *nm = pu.scr == PB_SAVE ? PB_SAVE_NAME : PB_PAGE_NAME;
@@ -1541,6 +1549,30 @@ static int pb_ps_ins(const pb_ppage *G)               /* la página toca el soni
     return G->s[0][0].who == PB_W_INS;
 }
 
+/* SEL + FX: congela la reverb (el prototipo: deja de entrarle sonido y la cola se sostiene). Con lo de Skiff: los envíos a
+ * la reverb a 0 y SIZE al máximo (HALL: ~9 s); al soltarla, todo vuelve a como estaba. No se guarda congelada */
+static struct { uint8_t on; int16_t size, send[3]; } pb_frz;
+static const uint8_t PB_FRZ_TRK[3] = {PB_CHORD_TRK, PB_MEL_TRK, PB_DRUM_TRK};
+static void pb_freeze(uint32_t on)
+{
+    uint32_t i;
+    if (on == pb_frz.on)
+        return;
+    if (on) {
+        pb_frz.size = song.g[G_RSIZE];
+        for (i = 0; i < 3u; i++) {
+            pb_frz.send[i] = trk[PB_FRZ_TRK[i]].p[P_REV];
+            trk[PB_FRZ_TRK[i]].p[P_REV] = 0;
+        }
+        song.g[G_RSIZE] = GP[G_RSIZE].max;
+    } else {
+        song.g[G_RSIZE] = pb_frz.size;
+        for (i = 0; i < 3u; i++)
+            trk[PB_FRZ_TRK[i]].p[P_REV] = pb_frz.send[i];
+    }
+    pb_frz.on = (uint8_t)on;
+}
+
 static void pb_draw_par(void)
 {
     const pb_ppage *G = pb_pp();
@@ -1572,6 +1604,10 @@ static void pb_draw_par(void)
         }
         y += 4;
     }
+    if (pu.pfam == PB_FX && pu.ppage == 1u && pb_frz.on)
+        pb_text(8, 182, &AF_S, "congelada · SEL + FX la suelta", PB_ACC, PB_BG, 'l');
+    else if (pu.pfam == PB_FX && pu.ppage == 1u && y <= 172)
+        pb_text(8, 182, &AF_S, "SEL + FX: congelar", PB_GRAY, PB_BG, 'l');
     if (pb_ps_ins(G) && y <= 172) {                       /* si no cabe, basta la cabecera ("LFO · acordes") */
         pb_text(8, 182, &AF_S, pb.mel ? "instrumento: melodía" : "instrumento: acordes", PB_ACC, PB_BG, 'l');
         pb_text(232, 182, &AF_S, "SEL cambia", PB_GRAY, PB_BG, 'r');
@@ -2213,8 +2249,8 @@ static int pb_shift_view(void) { return pu.sel_down && fm1_ms - pu.sel_t > 260u;
 static void pb_shift_panel(pb_slot *L)
 {
     static const char *const C[][2] = {{"PLAY", "pánico"}, {"OCT", "octava mel."}, {"SAVE", "guarda"}, {"REC", "deshace"},
-                                       {"sostén", "tónica"}};
-    uint32_t i, nc = pb.mel ? 4u : 5u, nt = pb.song.npart;
+                                       {"SEQ", "silencio"}, {"FX", "congela"}, {"sostén", "tónica"}};
+    uint32_t i, nc = pb.mel ? 6u : 7u, nt = pb.song.npart;
     uint32_t mover = (pu.scr < PB_NSCR && (pu.scr != PB_HOME || pu.row < nt)) ||
                      (pu.scr == PB_SEQ && !pb.seqnew && pb.csel >= 0 && pb.csel < (int)pb.song.prog[pb.sprog].n);
     cv_rect(0, 158, 240, 49, PB_BAR);
@@ -2397,6 +2433,7 @@ static uint32_t pb_signature(void)
         PB_MIX(pb_kit | (uint32_t)trk[pb_ed_trk()].eng_req << 4);
     }
     PB_MIX(pu.epage | pb_snd[0].fam << 1 | pb_snd[0].var << 5 | pb_snd[1].fam << 8 | pb_snd[1].var << 12);
+    PB_MIX(pb.mix | pb_frz.on << 2);
     PB_MIX(pb.mel | pb.lock << 1 | (uint32_t)(uint8_t)pb.oct << 2 | (uint32_t)pb_shift_view() << 10);
     PB_MIX(pu.spage | pu.scur << 2 | pu.tsel << 8 | (uint32_t)pb_has_saved << 16);
     for (i = 0; pb_saved_nm[i]; i++)
@@ -3069,6 +3106,7 @@ static void pibot_input(void)
             pb.shift_used = 1;
             if (b == B_PLAY) {
                 pb_panic();
+                pb_freeze(0);
                 pb_toast("pánico: todo en silencio");
             } else if (b == B_OCTUP || b == B_OCTDN) {
                 char t[32] = "octava de melodía ";
@@ -3080,6 +3118,15 @@ static void pibot_input(void)
                 pb_toast(pb_save_song() ? "no se pudo guardar" : "guardada");
             } else if (b == B_REC) {
                 pb_undo_do();
+            } else if (b == B_FX) {
+                pb_freeze(!pb_frz.on);
+                pb_toast(pb_frz.on ? "reverb congelada · SEL + FX la suelta" : "reverb suelta");
+            } else if (b == B_SEQ) {              /* silencio rápido (mixSet): todo → sin acordes → sin batería */
+                static const char *const T[3] = {"suena todo", "sin acordes: batería y melodía",
+                                                 "sin batería: acordes y melodía"};
+                pb.mix = (uint8_t)((pb.mix + 1u) % 3u);
+                perf_cut = (uint8_t)(pb.mix == 1u ? 1u << PB_CHORD_TRK : pb.mix == 2u ? 1u << PB_DRUM_TRK : 0u);
+                pb_toast(T[pb.mix]);
             } else {
                 char t[32] = "SEL + ";
                 strcat(t, NAME[b]);

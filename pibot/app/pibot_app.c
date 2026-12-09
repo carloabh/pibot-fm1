@@ -63,6 +63,7 @@ static struct {
     /* el metrónomo y la cuenta de entrada (GLO): los hace πbot con el clic de Skiff (click.c click_req), con los tiempos
      * de la métrica (en 6/8, los dos pulsos) */
     uint8_t metro, countin;                  /* countin: 0, 1 o 2 compases */
+    uint8_t mix;                             /* SEL + SEQ: 0 todo, 1 sin acordes, 2 sin batería (de vivo: no se guarda) */
     uint8_t cin_run, cin_left, cin_i, cin_toast;
     uint32_t cin_acc, tickn;
     /* para las pruebas (pibot/tests/emu_test.mjs, web_pb_* en felucca_web.c) */

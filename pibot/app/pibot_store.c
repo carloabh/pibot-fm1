@@ -117,6 +117,14 @@ static int pb_store_put(uint32_t obj)
             pb_strec.gp[i] = song.g[PB_ST_G[i]];
     }
     pb_strec.arp = pb_as;
+    if (pb_frz.on) {                             /* congelada: se guarda como estaba */
+        uint32_t i;
+        for (i = 0; i < 3u; i++)
+            pb_strec.tp[i][P_REV] = pb_frz.send[i];
+        for (i = 0; i < sizeof PB_ST_G; i++)
+            if (PB_ST_G[i] == G_RSIZE)
+                pb_strec.gp[i] = pb_frz.size;
+    }
     return st_save(obj, &pb_strec, sizeof pb_strec);
 }
 /* leer: 1 si hay una canción válida (queda en pb_strec), 0 si no */

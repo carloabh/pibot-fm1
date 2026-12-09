@@ -708,6 +708,7 @@ EXPORT uint32_t web_pb_auto_ok(void) { return (uint32_t)pb_store_get(PB_ST_AUTO)
 EXPORT const char *web_pb_rec_name(void) { return pb_strec.song.name; }
 EXPORT uint32_t web_pb_flash_ok(void) { return flash_ok; }
 EXPORT uint32_t web_pb_scur(void) { return pu.scur; }
+EXPORT uint32_t web_pb_mix(void) { return pb.mix | (uint32_t)perf_cut << 4 | (uint32_t)pb_frz.on << 12 | (uint32_t)song.g[G_RSIZE] << 16; }   /* (πbot) SEL + SEQ */
 EXPORT int32_t web_pb_edit(uint32_t f)   /* (πbot) EDIT: kit, filtro de los acordes, KIT de Skiff, macro K1, grupo */
 {
     switch (f) {
