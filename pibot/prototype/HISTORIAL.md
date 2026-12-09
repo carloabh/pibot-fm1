@@ -668,3 +668,14 @@ nuevo ni muestras.
   medido.
 - Pruebas en el simulador: motor y parámetros, la matriz RAND → PITCH, ataque lento, release largo, nunca más de 4
   voces, el nombre "vocal" del destino de la LFO.
+
+## Port 28: la mascota vuelve al encabezado; el arte deja libre la franja de abajo
+Carlo: la mascota por toda la pantalla no funciona. Vuelve a la franja de arriba, y no aparece con las visuales.
+- La mascota es la del Port 24 (camina por el encabezado y pasa por detrás de sus textos, juega con la pelotita,
+  salta con cada acorde o nota, se duerme en casa a los 45 s), con el baile del Port 25: con PLAY se queda donde
+  está y baila (un saltito por tiempo, se balancea, los pies al compás).
+- Con el arte (las visuales) no se dibuja; sigue viva y, al volver, está donde estaba.
+- El arte deja libre abajo una franja de 24 px, con una línea tenue: el acorde (o la nota) a la izquierda y la
+  escena a la derecha se leen siempre. La lámina pasa de 40 x 30 a 40 x 27 caracteres (las escenas se calculan con
+  su alto: se ajustan solas).
+- (técnico) Se quitó el redibujo por filas del Port 25; vuelve el de la franja de 24 filas.

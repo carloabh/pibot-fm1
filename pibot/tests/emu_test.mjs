@@ -799,50 +799,44 @@ render(4000);
   check("mezcla: el limitador de Skiff casi quieto con la canción (< 5 % del tiempo)", lim / blocks < 0.05, `${(100 * lim / blocks).toFixed(1)} %`);
 }
 
-// ---- (Port 24-25) la mascota: la carita anda por toda la pantalla, juega, salta, baila con PLAY y se duerme ----
+// ---- (Port 24, 28) la mascota: la carita vive en el encabezado: camina, juega, salta, baila con PLAY, se duerme;
+// no está sobre el arte ----
 {
   const pet = (f) => ex.web_pb_pet(f);
   const PB = { EDIT: 4, HOME: 6, SEQ: 9 };
+  const ACC = 0x5E54, accTop = () => { const fb = new Uint16Array(mem.buffer, ex.web_screen(), 240 * 20); let n = 0; for (const v of fb) if (v === ACC || v === ((ACC & 0xFF) << 8 | ACC >> 8)) n++; return n; };
   if (ex.web_pb_click() & 16) tap(B.PLAY);
   tap(PB.HOME); render(200);
-  let xmin = 999, xmax = 0, ymin = 999, ymax = 0, ball = 0;
-  for (let i = 0; i < 400; i++) {
-    render(100);
-    xmin = Math.min(xmin, pet(0)); xmax = Math.max(xmax, pet(0)); ymin = Math.min(ymin, pet(4)); ymax = Math.max(ymax, pet(4));
-    ball |= pet(2) >= 0;
-    if (i === 150) png("pet_camina");
-  }
-  check("mascota: anda por la pantalla (sin tocar nada, 40 s)", xmax - xmin > 40 && ymax - ymin > 40, `x ${xmin}..${xmax} y ${ymin}..${ymax}`);
-  check("mascota: no se sale de la pantalla", xmin >= 0 && xmax <= 229 && ymin >= 0 && ymax <= 228, `x ${xmin}..${xmax} y ${ymin}..${ymax}`);
+  let xmin = 999, xmax = 0, ball = 0;
+  for (let i = 0; i < 300; i++) { render(100); xmin = Math.min(xmin, pet(0)); xmax = Math.max(xmax, pet(0)); ball |= pet(2) >= 0; if (i === 120) png("pet_camina"); }
+  check("mascota: camina por el encabezado (sin tocar nada, 30 s)", xmax - xmin > 10 && pet(4) === 5, `x ${xmin}..${xmax}`);
+  check("mascota: no pisa la izquierda del encabezado (x ≥ 40)", xmin >= 40 && xmax <= 224, `x ${xmin}..${xmax}`);
   check("mascota: a veces juega con la pelotita", ball === 1);
   {
     const fb = () => Uint16Array.from(new Uint16Array(mem.buffer, ex.web_screen(), 240 * 240));
     let bad = 0;
-    for (let i = 0; i < 20; i++) {
-      render(120);
-      const a = fb(); ex.web_pb_redraw(); const b = fb();
-      let rows = new Set(); for (let k = 0; k < a.length; k++) if (a[k] !== b[k]) rows.add(k / 240 | 0);
-      if (rows.size) { bad++; console.log("dif filas", Math.min(...rows), Math.max(...rows), "pet", pet(0), pet(4), pet(5), pet(6), "modo", pet(1), "bola", pet(2)); }
-    }
-    check("mascota: redibujar sólo sus filas deja la pantalla como entera (sin rastros)", bad === 0, `${bad}/20 distintas`);
+    for (let i = 0; i < 20; i++) { render(120); const a = fb(); ex.web_pb_redraw(); const b = fb(); for (let k = 0; k < a.length; k++) if (a[k] !== b[k]) { bad++; break; } }
+    check("mascota: redibujar sólo la franja deja la pantalla como entera", bad === 0, `${bad}/20 distintas`);
   }
-  render(8000);
-  const xs = pet(0), ys = pet(4);
-  render(3000);
-  check("mascota: sin tocar nada 45 s, se duerme donde está", pet(1) === 3 && pet(0) === xs && pet(4) === ys, `modo ${pet(1)}`);
+  render(30000);
+  check("mascota: sin tocar nada 45 s, se duerme en casa", pet(1) === 3 && pet(0) === 224, `modo ${pet(1)} x ${pet(0)}`);
   png("pet_duerme");
   tap(PB.EDIT);
-  check("mascota: cambiar de pantalla la despierta, y sigue donde estaba", pet(1) !== 3 && pet(0) === xs && pet(4) === ys && pet(3) < 400, `modo ${pet(1)} ${pet(0)},${pet(4)}`);
+  check("mascota: cambiar de pantalla la despierta, y sigue donde estaba", pet(1) !== 3 && pet(0) === 224 && pet(3) < 400, `modo ${pet(1)} x ${pet(0)}`);
   tap(PB.HOME); render(400);
   keyDown(WHITE[0]); render(60);
   check("mascota: salta con un acorde", pet(3) < 100, `${pet(3)} ms`);
+  render(300);
+  check("mascota: no está sobre el arte (las visuales)", accTop() === 0, `${accTop()} px`);
+  png("pet_arte");
   keyUp(WHITE[0]); render(600);
-  const x1 = pet(0), y1 = pet(4); tap(PB.SEQ); const x2 = pet(0), y2 = pet(4); tap(PB.HOME);
-  check("mascota: la pantalla no la mueve", Math.abs(x2 - x1) <= 4 && Math.abs(y2 - y1) <= 4, `${x1},${y1} → ${x2},${y2}`);
+  check("… y al volver, está", accTop() > 20, `${accTop()} px`);
+  const x1 = pet(0); tap(PB.SEQ); const x2 = pet(0); tap(PB.HOME);
+  check("mascota: la pantalla no la mueve", Math.abs(x2 - x1) <= 4, `${x1} → ${x2}`);
   tap(B.PLAY); render(300);
-  const px = pet(0), py = pet(4); let dy = new Set(), dx = new Set();
+  const px = pet(0); let dy = new Set(), dx = new Set();
   for (let i = 0; i < 60; i++) { render(50); dy.add(pet(6) - pet(4)); dx.add(pet(5) - pet(0)); if (i === 7) png("pet_baila"); }
-  check("mascota: con PLAY se queda donde está", pet(0) === px && pet(4) === py && pet(1) === 0, `${px},${py} → ${pet(0)},${pet(4)}`);
+  check("mascota: con PLAY se queda donde está", pet(0) === px && pet(1) === 0, `${px} → ${pet(0)}`);
   check("mascota: con PLAY baila (salta y se balancea)", dy.size >= 3 && dx.size === 2, `alturas ${[...dy]} lados ${[...dx]}`);
   tap(B.PLAY); render(200);
 }
