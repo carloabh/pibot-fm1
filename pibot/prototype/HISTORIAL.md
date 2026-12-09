@@ -614,3 +614,14 @@ que no le afectan los cambios de pantalla ni el arte.
   y la mirada al compás salieron de `pb_signature`. Cuánto cuesta en el FM-1 no está medido (en el simulador, nada).
 - Pruebas en el simulador: camina sin salirse, juega con la pelotita, se duerme a los 45 s, una tecla la despierta,
   salta con un acorde, cambiar de pantalla no la mueve (`web_pb_pet`).
+
+## Port 25: la mascota por toda la pantalla
+Pedido de Carlo: que ande por toda la pantalla, no sólo por el encabezado, y que baile con PLAY.
+- Pasea hacia puntos de toda la pantalla (en diagonal si hace falta), dibujada encima de todo y sin fondo propio:
+  al pasar tapa sólo sus píxeles (acordado: encima, no por detrás de los textos).
+- Con PLAY se queda donde está y baila: un saltito en cada tiempo, se balancea a un lado y al otro, y alterna los
+  pies al compás. Al parar, sigue con lo suyo.
+- Juega con la pelotita sobre su propio piso (la fila donde está); se duerme donde esté (ya no vuelve a una casa).
+- (técnico) Se redibujan sólo las filas donde estaba y donde está (`pet_rows`), toda la anchura; si cambia algo
+  más, la pantalla entera como siempre. Prueba nueva: tras moverse, la pantalla es idéntica a redibujarla entera
+  (sin rastros). Lo de pasar por detrás de los textos del encabezado (Port 24) se quitó.

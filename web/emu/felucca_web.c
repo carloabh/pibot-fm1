@@ -789,10 +789,15 @@ EXPORT void web_pb_bass_set(uint32_t fam, uint32_t var)
     pb_bass_apply();
 }
 EXPORT uint32_t web_pb_dyn(void) { return pb_dyn; }
-/* (Port 24) la mascota: 0 x, 1 modo (0 casa, 1 camina, 2 pelotita, 3 duerme), 2 la pelotita (-1 no hay), 3 ms desde el salto */
+/* (Port 24) la mascota: 0 x, 1 modo (0 quieta, 1 camina, 2 pelotita, 3 duerme), 2 la pelotita (-1 no hay), 3 ms desde
+ * el salto, 4 y, 5 / 6 dónde se dibuja (x, y: con el salto y el baile) */
+EXPORT void web_pb_redraw(void) { pet.t = fm1_ms; pu.drawn = 0; pibot_draw(); }   /* (Port 25) la pantalla entera, ya (sin un paso más de la mascota) */
 EXPORT int32_t web_pb_pet(uint32_t f)
 {
-    return f == 0u ? pet.x : f == 1u ? pet.mode : f == 2u ? pet.bx : (int32_t)(fm1_ms - pet.hop);
+    int32_t x, y;
+    pet_pos(&x, &y);
+    return f == 0u ? pet.x : f == 1u ? pet.mode : f == 2u ? pet.bx : f == 3u ? (int32_t)(fm1_ms - pet.hop)
+         : f == 4u ? pet.y : f == 5u ? x : y;
 }
 EXPORT int32_t web_lim(uint32_t f) { return f == 1u ? (int32_t)song.master_q12 : lim_env; }   /* (πbot) las pruebas: el limitador de Skiff (18000: quieto), MASTER */
 EXPORT uint32_t web_pb_nfam(uint32_t f) { return f < PB_NFAM ? PB_FAMS[f].n : (uint32_t)PB_NFAM; }
