@@ -257,3 +257,7 @@ Tres reglas: si algo existe, se ve; el mismo gesto hace lo mismo en todas partes
   PLAY con acordes y batería, STOP). Las 177 del núcleo siguen pasando.
 - Pendiente de revisar en el prototipo: en modo melodía la tecla B3 tocaría Bb (`WHITE_NOTE[3] = 5`, que también es
   una negra).
+- Pendiente (Carlo, en el simulador publicado): con los modificadores el sonido es irregular. Por revisar más adelante.
+  Sospechas: el límite de voces de Skiff (8 con un núcleo; FM6 TINE EP con colas largas y acordes de 5 a 7 notas roba
+  voces al entrar las notas nuevas), y que la conducción de voces se recalcula en cada cambio y puede mover notas que
+  ya sonaban.
