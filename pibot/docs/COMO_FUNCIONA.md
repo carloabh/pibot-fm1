@@ -143,3 +143,9 @@ su batería: suave 84 %, media 100 %, fuerte 114 %), y el acorde que cae en el p
   mucho un 3 % y 2 dB, en el coro fuerte. MASTER tiene margen para compensar.
 - **Las pruebas escuchan la mezcla:** el simulador mide cada instrumento solo y comprueba estas proporciones y que el
   limitador quede casi quieto. No reemplaza escuchar, pero avisa si algo se descompensa.
+
+## La mascota (Port 24)
+La π de arriba a la derecha es la mascota de πbot. Vive en el encabezado: pasea, juega con una pelotita, salta con
+cada acorde o nota, baila con la canción y, si nadie toca nada 45 s, se duerme («z z») hasta la próxima tecla. Pasa
+por detrás de los textos del encabezado, así que nunca tapa información, y no le afectan los cambios de pantalla ni
+el arte. Para que no cueste, cuando sólo se mueve ella se redibuja únicamente la franja de arriba.

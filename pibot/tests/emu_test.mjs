@@ -799,5 +799,30 @@ render(4000);
   check("mezcla: el limitador de Skiff casi quieto con la canción (< 5 % del tiempo)", lim / blocks < 0.05, `${(100 * lim / blocks).toFixed(1)} %`);
 }
 
+// ---- (Port 24) la mascota: la carita camina, juega, salta con lo que se toca y se duerme ----
+{
+  const pet = (f) => ex.web_pb_pet(f);
+  const PB = { EDIT: 4, HOME: 6, SEQ: 9 };
+  if (ex.web_pb_click() & 16) tap(B.PLAY);
+  tap(PB.HOME); render(200);
+  let xmin = 999, xmax = 0, ball = 0;
+  for (let i = 0; i < 300; i++) { render(100); xmin = Math.min(xmin, pet(0)); xmax = Math.max(xmax, pet(0)); ball |= pet(2) >= 0; if (i === 120) png("pet_camina"); }
+  check("mascota: camina por el encabezado (sin tocar nada, 30 s)", xmax - xmin > 10, `x ${xmin}..${xmax}`);
+  check("mascota: no pisa la izquierda del encabezado (x ≥ 40)", xmin >= 40 && xmax <= 224, `x ${xmin}..${xmax}`);
+  check("mascota: a veces juega con la pelotita", ball === 1);
+  render(30000);
+  check("mascota: sin tocar nada 45 s, se duerme en casa", pet(1) === 3 && pet(0) === 224, `modo ${pet(1)} x ${pet(0)}`);
+  png("pet_duerme");
+  tap(PB.EDIT);
+  check("mascota: cambiar de pantalla la despierta, y sigue donde estaba", pet(1) !== 3 && pet(0) === 224 && pet(3) < 400, `modo ${pet(1)} x ${pet(0)}`);
+  tap(PB.HOME); render(400);
+  keyDown(WHITE[0]); render(60);
+  check("mascota: salta con un acorde", pet(3) < 100, `${pet(3)} ms`);
+  png("pet_salta");
+  keyUp(WHITE[0]); render(600);
+  const x1 = pet(0); tap(PB.SEQ); const x2 = pet(0); tap(PB.HOME);
+  check("mascota: la pantalla no la mueve", Math.abs(x2 - x1) <= 4, `${x1} → ${x2}`);
+}
+
 console.log(fails ? `pibot: ${fails} FALLAN` : "pibot: todo ok");
 process.exit(fails ? 1 : 0);

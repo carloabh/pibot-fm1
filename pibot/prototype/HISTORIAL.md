@@ -595,3 +595,22 @@ Tres reglas: si algo existe, se ve; el mismo gesto hace lo mismo en todas partes
 - SEL se enciende mientras el teclado está en melodía, y se apaga al volver a acordes (también con el pánico).
 - (técnico) `firmware/src/ui_input.c` ui_leds llama a `pb_leds` (πbot) antes de juntar las luces; las demás siguen
   siendo las de Skiff.
+
+## Port 24: la mascota
+Pedido de Carlo: la carita (la π de arriba a la derecha) pasa a ser una mascota que se mueve, juega y duerme, y a la
+que no le afectan los cambios de pantalla ni el arte.
+- Vive en la franja del encabezado, sobre su línea. Camina a la derecha del nombre, la página y las etiquetas
+  (MELODÍA, REC, −ACORDES); por los textos del encabezado (el contexto, el tempo) pasa **por detrás**: nunca tapa
+  información.
+- Cada tanto da un paseo, o juega a patear una pelotita roja por la línea (2 a 4 patadas), y vuelve a casa (donde
+  estaba la carita).
+- Salta con cada acorde o nota; con la canción sonando, baila al compás y no se va de paseo.
+- Sin tocar nada 45 s (y sin canción), vuelve a casa y se duerme: ojos cerrados y unas «z» que suben. La primera
+  tecla, botón o perilla la despierta de un salto.
+- Su estado es de πbot, no de la pantalla: cambiar de pantalla no la mueve. Va encima de todo, también del arte
+  (con un recuadro del fondo del arte para que se vea).
+- (técnico) `pb_pet_tick` cada cuadro (un paso cada 40 ms, ~25 px/s); `pb_pet_sig` aparte de `pb_signature`: si sólo
+  se movió la mascota, `pibot_draw` redibuja sólo la franja de arriba (24 filas), no la pantalla entera. El parpadeo
+  y la mirada al compás salieron de `pb_signature`. Cuánto cuesta en el FM-1 no está medido (en el simulador, nada).
+- Pruebas en el simulador: camina sin salirse, juega con la pelotita, se duerme a los 45 s, una tecla la despierta,
+  salta con un acorde, cambiar de pantalla no la mueve (`web_pb_pet`).

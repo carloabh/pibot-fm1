@@ -56,6 +56,9 @@ static struct {
     uint8_t pfam, ppage;                     /* FX · ENV · LFO (PB_PAR): cuál y su página */
     uint8_t pgrp[3][3];                      /* el grupo de SELECT de cada una de sus páginas */
     uint8_t epage;                           /* EDIT: 0 acordes, 1 melodía, 2 batería, 3 bajo */
+    int16_t pet_x0;                          /* (Port 24) desde dónde puede caminar la mascota (pb_head) */
+    int16_t pet_hide[2][2];                  /* los textos del encabezado: la mascota pasa por detrás [x0, x1) */
+    uint32_t pet_sig;
     uint8_t apage;                           /* ARP: 0 patrón, 1 detalle */
     uint8_t spage, scur, tsel;               /* SAVE: la página, la canción y la plantilla elegidas */
     uint8_t sel_down;                        /* SEL apretado: desde sel_t; al soltar sin usarlo, cambia el teclado */
@@ -258,24 +261,189 @@ static void pb_lock(int32_t x, int32_t y, uint16_t c)                /* candado:
     cv_rect(x, y - 6, 9, 6, c);
 }
 
-/* la firma: una π que es una carita de robot; parpadea y, mientras suena, mira al compás */
-static void pb_face(int32_t x, int32_t y)
+/* ------------------------------------------------------------ MASCOTA --- */
+/* (Port 24) la firma, una π que es una carita de robot, es la mascota: vive en la franja del encabezado, sobre su
+ * línea, y no tapa lo que importa (camina sólo a la derecha del nombre, la página y las etiquetas: pu.pet_x0, que
+ * pone pb_head). Es de πbot, no de la pantalla: cambiar de pantalla o el arte no la mueven; va encima de todo.
+ *   casa: arriba a la derecha (PB_PET_HOME), donde estaba la carita;
+ *   camina, a veces juega (patea una pelotita por la línea), y vuelve a casa;
+ *   salta con cada acorde o nota que se toca; sonando la canción, baila al compás (como antes miraba);
+ *   sin tocar nada un rato (PB_PET_NAP), se duerme ("z z"); la primera tecla o perilla la despierta de un salto.
+ * Sólo se redibuja la franja de arriba (pibot_draw): moverse no cuesta una pantalla entera */
+#define PB_PET_HOME 224
+#define PB_PET_Y 5                                   /* la fila de arriba del dibujo (11 x 12) */
+#define PB_PET_NAP 45000u                            /* ms sin tocar nada: se duerme */
+enum { PET_HOME, PET_WALK, PET_BALL, PET_SLEEP };
+static struct {
+    int16_t x, tx, bx;                               /* dónde está, adónde va; la pelotita (bx < 0: no hay) */
+    int8_t bv;                                       /* la pelotita: su velocidad, px por paso */
+    uint8_t mode, dir, step, kicks;
+    uint32_t t, poke, next, hop, ons, rnd;           /* hop: cuándo saltó (por un acorde, al despertar) */
+} pet = {PB_PET_HOME, PB_PET_HOME, -1, 0, PET_HOME, 0, 0, 0, 0, 0, 0, 0, 0, 0x9e3779b9u};
+static uint32_t pet_rand(uint32_t n) { pet.rnd = pet.rnd * 1664525u + 1013904223u; return (pet.rnd >> 16) % n; }
+static void pb_pet_poke(void)                        /* una tecla, un botón, una perilla */
 {
-    uint32_t t = fm1_ms, blink = (t % 5300u) < 140u;
-    int32_t look = pb.playing ? (int32_t)((t * pb.song.bpm / 60000u) & 1u) : 0;
-    cv_rect(x + 5, y, 1, 1, PB_ACC);
-    cv_rect(x, y + 2, 11, 3, PB_ACC);
-    cv_rect(x + 3, y + 5, 1, 7, PB_ACC);
-    cv_rect(x + 7, y + 5, 1, 7, PB_ACC);
-    cv_rect(x + 2, y + 11, 1, 1, PB_ACC);
-    cv_rect(x + 8, y + 11, 2, 1, PB_ACC);
-    if (blink) {
-        cv_rect(x + 2, y + 3, 2, 1, PB_DARK);
-        cv_rect(x + 7, y + 3, 2, 1, PB_DARK);
-    } else {
-        cv_rect(x + 2 + look, y + 3, 1, 1, PB_DARK);
-        cv_rect(x + 7 + look, y + 3, 1, 1, PB_DARK);
+    if (pet.mode == PET_SLEEP) {
+        pet.mode = PET_HOME;
+        pet.hop = fm1_ms;
+        pet.next = fm1_ms + 4000u;
     }
+    pet.poke = fm1_ms;
+}
+static int32_t pet_x0(void)                         /* desde dónde puede caminar (lo pone pb_head; 0: aún no) */
+{
+    return pu.pet_x0 > 0 && pu.pet_x0 < PB_PET_HOME ? pu.pet_x0 : PB_PET_HOME - 60;
+}
+/* un paso de la mascota (cada cuadro de la interfaz; anda a ~25 px/s) */
+static void pb_pet_tick(void)
+{
+    uint32_t now = fm1_ms, x0 = (uint32_t)pet_x0();
+    if (pb.ons != pet.ons) {                         /* un acorde o una nota: salta */
+        pet.ons = pb.ons;
+        if (pet.mode != PET_SLEEP)
+            pet.hop = now;
+    }
+    if (pet.x < (int16_t)x0)                         /* lo de su izquierda creció (una etiqueta): se corre */
+        pet.x = (int16_t)x0;
+    if (now - pet.t < 40u)
+        return;
+    pet.t = now;
+    if (pet.mode != PET_SLEEP && now - pet.poke > PB_PET_NAP && !pb.playing) {   /* a dormir, en casa */
+        pet.tx = PB_PET_HOME;
+        if (pet.x == PB_PET_HOME) {
+            pet.mode = PET_SLEEP;
+            pet.bx = -1;
+            return;
+        }
+        pet.mode = PET_WALK;
+    }
+    if (pet.mode == PET_SLEEP)
+        return;
+    if (pet.bx >= 0) {                               /* la pelotita rueda y frena */
+        pet.bx = (int16_t)(pet.bx + pet.bv);
+        if (pet.bx < (int16_t)x0 || pet.bx > PB_PET_HOME + 10) {
+            pet.bv = (int8_t)-pet.bv;
+            pet.bx = (int16_t)(pet.bx < (int16_t)x0 ? x0 : PB_PET_HOME + 10);
+        }
+        if ((pet.step & 3u) == 0u && pet.bv)
+            pet.bv = (int8_t)(pet.bv > 0 ? pet.bv - 1 : pet.bv + 1);
+    }
+    if (pet.mode == PET_BALL && pet.bx >= 0 && !pet.bv) {   /* la pelotita paró: va a patearla otra vez */
+        if (!pet.kicks) {
+            pet.bx = -1;
+            pet.mode = PET_WALK;
+            pet.tx = PB_PET_HOME;
+        } else
+            pet.tx = (int16_t)(pet.bx + (pet.bx > pet.x ? -11 : 3));
+    }
+    if (pet.tx < (int16_t)x0)
+        pet.tx = (int16_t)x0;
+    if (pet.tx > PB_PET_HOME)
+        pet.tx = PB_PET_HOME;
+    if (pet.x != pet.tx) {                           /* camina */
+        pet.dir = pet.tx < pet.x;
+        pet.x = (int16_t)(pet.x + (pet.dir ? -1 : 1));
+        pet.step++;
+        return;
+    }
+    if (pet.mode == PET_BALL && pet.bx >= 0 && !pet.bv && pet.kicks) {   /* llegó: patada */
+        pet.bv = (int8_t)(pet.bx > pet.x ? 4 + (int)pet_rand(3) : -4 - (int)pet_rand(3));
+        pet.kicks--;
+        pet.hop = now;
+        return;
+    }
+    if (pet.mode == PET_WALK && pet.x == PB_PET_HOME)
+        pet.mode = PET_HOME;
+    if (now < pet.next || pb.playing)
+        return;
+    pet.next = now + 3000u + pet_rand(6000u);        /* cada tanto: un paseo o un juego */
+    if (PB_PET_HOME - (int32_t)x0 < 40)              /* no hay lugar: se queda */
+        return;
+    if (pet_rand(3u) == 0u) {
+        pet.mode = PET_BALL;
+        pet.kicks = (uint8_t)(2u + pet_rand(3u));
+        pet.bx = (int16_t)(pet.x - 14 > (int16_t)x0 ? pet.x - 14 : pet.x + 14);
+        pet.bv = 0;
+        pet.tx = (int16_t)(pet.bx + (pet.bx > pet.x ? -11 : 3));
+    } else {
+        pet.mode = PET_WALK;
+        pet.tx = (int16_t)(x0 + pet_rand((uint32_t)(PB_PET_HOME - (int32_t)x0)));
+        if (pet_rand(2u))
+            pet.next = now + 2000u;                  /* y después vuelve */
+    }
+}
+/* lo que se ve de la mascota en este momento (para saber si hay que redibujar la franja) */
+static uint32_t pb_pet_sig(void)
+{
+    uint32_t now = fm1_ms, h = (uint32_t)pet.x | (uint32_t)(pet.bx + 1) << 9 | (uint32_t)pet.mode << 18 | (uint32_t)pet.dir << 20;
+    h ^= (pet.step & 4u) << 19;
+    if (now - pet.hop < 360u)
+        h ^= (now - pet.hop) / 40u << 23;
+    if (pet.mode == PET_SLEEP)
+        h ^= now / 400u << 26;
+    else
+        h ^= (uint32_t)((now % 5300u) < 140u) << 30;
+    if (pb.playing)
+        h ^= ((now * pb.song.bpm / 60000u) & 1u) << 31;
+    return h;
+}
+/* un rectángulo de la mascota, salvo donde hay texto del encabezado: pasa por detrás */
+static void pet_rect(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
+{
+    uint32_t i;
+    for (i = 0; i < 2u && w > 0; i++) {
+        int32_t a = pu.pet_hide[i][0], b = pu.pet_hide[i][1];
+        if (b <= a || b <= x || a >= x + w)
+            continue;
+        if (a > x)                                       /* lo de la izquierda, aparte */
+            pet_rect(x, y, a - x, h, c);
+        w = x + w - b;
+        x = b;
+    }
+    if (w > 0)
+        cv_rect(x, y, w, h, c);
+}
+static void pb_pet_draw(uint16_t bg)                 /* bg: el fondo de lo de abajo (el arte tiene el suyo) */
+{
+    uint32_t now = fm1_ms, blink = (now % 5300u) < 140u, beat = pb.playing ? (now * pb.song.bpm / 60000u) & 1u : 0u;
+    int32_t x = pet.x, y = PB_PET_Y, look = pet.mode == PET_WALK || pet.mode == PET_BALL ? (pet.dir ? 0 : 1) : (int32_t)beat;
+    int32_t walk = pet.x != pet.tx && (pet.step & 4u);
+    if (now - pet.hop < 360u) {                      /* el salto: una parábola de 4 px */
+        int32_t k = (int32_t)(now - pet.hop) / 40;
+        y -= k * (8 - k) / 4;
+    } else if (pb.playing && beat)                   /* baila */
+        y -= 1;
+    if (bg != PB_BG)                                 /* sobre el arte: su fondo, para que se vea */
+        pet_rect(x - 1, y - 1, 13, 14, bg);
+    pet_rect(x + 5, y, 1, 1, PB_ACC);                 /* la π: el punto, la barra (la cara) y las patas */
+    pet_rect(x, y + 2, 11, 3, PB_ACC);
+    pet_rect(x + 3, y + 5, 1, 6, PB_ACC);
+    pet_rect(x + 7, y + 5, 1, 6, PB_ACC);
+    pet_rect(x + 2 + walk, y + 11, 2, 1, PB_ACC);     /* los pies: al caminar, se alternan */
+    pet_rect(x + 7 + !walk, y + 11, 2, 1, PB_ACC);
+    if (pet.mode == PET_SLEEP) {                     /* dormida: los ojos cerrados, y las z suben */
+        uint32_t i, ph = now / 400u;
+        pet_rect(x + 2, y + 3, 2, 1, PB_DARK);
+        pet_rect(x + 7, y + 3, 2, 1, PB_DARK);
+        for (i = 0; i < 2u; i++) {
+            int32_t zy = 8 - (int32_t)((ph + i * 3u) % 6u) * 2, zx = x - 7 - (int32_t)i * 7;
+            if (zy < 0)
+                continue;
+            pet_rect(zx, zy, 5, 1, PB_GRAY);           /* una z de 5 x 5 */
+            pet_rect(zx + 3, zy + 1, 1, 1, PB_GRAY);
+            pet_rect(zx + 2, zy + 2, 1, 1, PB_GRAY);
+            pet_rect(zx + 1, zy + 3, 1, 1, PB_GRAY);
+            pet_rect(zx, zy + 4, 5, 1, PB_GRAY);
+        }
+    } else if (blink) {
+        pet_rect(x + 2, y + 3, 2, 1, PB_DARK);
+        pet_rect(x + 7, y + 3, 2, 1, PB_DARK);
+    } else {
+        pet_rect(x + 2 + look, y + 3, 1, 1, PB_DARK);
+        pet_rect(x + 7 + look, y + 3, 1, 1, PB_DARK);
+    }
+    if (pet.bx >= 0)                                 /* la pelotita, sobre la línea */
+        pet_rect(pet.bx, PB_PET_Y + 9, 3, 3, PB_RGB(0xE2, 0x4B, 0x4A));
 }
 
 static int pb_hot(uint32_t k) { return pu.hot == k && (int32_t)(pu.hot_until - fm1_ms) > 0; }
@@ -396,6 +564,7 @@ static void pb_head(const char *name, const char *ctx, const char *right, uint16
         pb_text(x - 2 + w / 2, 14, &AF_S, tg, 0xFFFFu, tc, 'c');
         x += w + 4;
     }
+    pu.pet_hide[0][0] = pu.pet_hide[0][1] = pu.pet_hide[1][0] = pu.pet_hide[1][1] = 0;
     if (pb.mix) {                                        /* algo silenciado (SEL + SEQ): siempre a la vista */
         const char *tg = pb.mix == 1u ? "−ACORDES" : "−BATERÍA";
         uint16_t tc = PB_RGB(0xB5, 0x56, 0x2E);
@@ -404,6 +573,7 @@ static void pb_head(const char *name, const char *ctx, const char *right, uint16
         pb_text(x - 2 + w / 2, 14, &AF_S, tg, 0xFFFFu, tc, 'c');
         x += w + 4;
     }
+    pu.pet_x0 = (int16_t)(x + 2);                       /* (la mascota camina de aquí a la derecha) */
     if ((int32_t)(pu.flash_until - fm1_ms) > 0 && (pu.scr < PB_NSCR || pu.scr == PB_SAVE)) {   /* las páginas del botón */
         uint32_t i, cur = pu.scr == PB_SAVE ? pu.spage : pu.scr;
         const char *const *nm = pu.scr == PB_SAVE ? PB_SAVE_NAME : PB_PAGE_NAME;
@@ -418,13 +588,21 @@ static void pb_head(const char *name, const char *ctx, const char *right, uint16
             if (i + 1u < 3u)
                 x += pb_text(x, 14, &AF_S, " · ", PB_RGB(0x5f, 0x5e, 0x5a), PB_BG, 'l');
         }
+        pu.pet_hide[0][0] = pu.pet_x0;
+        pu.pet_hide[0][1] = (int16_t)(x + 1);
     } else {
-        if (ctx)
+        if (ctx) {
+            int32_t cw = pb_w(&AF_S, ctx);
             pb_clip(x, 14, &AF_S, ctx, PB_GRAY, PB_BG, 218 - x - rw);
-        if (right)
+            pu.pet_hide[0][0] = (int16_t)(x - 1);
+            pu.pet_hide[0][1] = (int16_t)(x + 1 + (cw < 218 - x - rw ? cw : 218 - x - rw));
+        }
+        if (right) {
             pb_text(218, 14, &AF_S, right, rc, PB_BG, 'r');
+            pu.pet_hide[1][0] = (int16_t)(218 - rw + 7);
+            pu.pet_hide[1][1] = 219;
+        }
     }
-    pb_face(224, 5);
     cv_rect(0, 19, 240, 1, PB_BAR);
 }
 
@@ -3515,8 +3693,8 @@ static void pb_draw_art(void)
         cv_rect(2, 222, w, 17, bg);
         pb_text(5, 236, &AF_M, pb.lastname, ink, bg, 'l');
     }
-    cv_rect(219, 0, 21, 21, PB_BG);              /* la carita sigue arriba, sobre el arte */
-    pb_face(224, 5);
+    pu.pet_x0 = 8;                               /* (sobre el arte, la mascota tiene toda la franja) */
+    pu.pet_hide[0][0] = pu.pet_hide[0][1] = pu.pet_hide[1][0] = pu.pet_hide[1][1] = 0;
 }
 
 /* ------------------------------------------------------------ ARRANQUE --- */
@@ -3600,6 +3778,7 @@ static void pb_page(void)
     }
     if (pb_art_on()) {
         pb_draw_art();
+        pb_pet_draw(PB_ART_INK[pb_art.ink][1]);           /* la mascota, encima de todo */
         return;
     }
     if (pu.scr == PB_SEQ)
@@ -3628,6 +3807,7 @@ static void pb_page(void)
     }
     pb_footer();
     pb_toast_draw();
+    pb_pet_draw(PB_BG);
 }
 
 /* lo que se ve: si nada cambió, la pantalla queda como está */
@@ -3649,7 +3829,6 @@ static uint32_t pb_signature(void)
         PB_MIX(P->idx);
         PB_MIX(P->pos);
         PB_MIX(P->in_mod);
-        PB_MIX((fm1_ms * pb.song.bpm / 60000u) & 1u);     /* la carita mira al compás */
     }
     PB_MIX(pb_hot(1) | pb_hot(2) << 1 | pb_hot(3) << 2 | pb_hot(4) << 3 | pu.hot << 4);
     PB_MIX(pb_lockflash());
@@ -3715,17 +3894,28 @@ static uint32_t pb_signature(void)
             PB_MIX(pu.toast[i]);
     else
         PB_MIX(0xA5u);
-    PB_MIX((fm1_ms % 5300u) < 140u);                      /* parpadeo */
 #undef PB_MIX
     return h;
 }
 
+#define PB_PET_BAND 24                                    /* la franja de la mascota: el encabezado */
 static void pibot_draw(void)
 {
-    uint32_t sig = pb_signature(), b;
-    if (pu.drawn && sig == pu.sig)
+    uint32_t sig, psig, b;
+    pb_pet_tick();
+    sig = pb_signature();
+    psig = pb_pet_sig();
+    if (pu.drawn && sig == pu.sig) {
+        if (psig == pu.pet_sig || pb_boot_live())
+            return;
+        pu.pet_sig = psig;                                /* sólo se movió la mascota: sólo su franja */
+        cv_begin(240, PB_PET_BAND, PB_BG);
+        pb_page();
+        cv_blit(0, 0);
         return;
+    }
     pu.sig = sig;
+    pu.pet_sig = psig;
     pu.drawn = 1;
     if (pb_art_on())
         pb_art_frame();
@@ -4123,6 +4313,7 @@ static void pb_turn(uint32_t k, int32_t d)
     if (pb_sel_held())
         pb.shift_used = 1;
     pb_boot_end();
+    pb_pet_poke();
     pu_u.ftag = (uint16_t)k;
     pu.hot = (uint8_t)k;
     pu.hot_until = fm1_ms + PB_HOT_MS;
@@ -4365,8 +4556,10 @@ static void pibot_input(void)
                                          "REC", "OCT-", "OCT+"};
     uint32_t pressed = fm1_input_edges(0), b, held = (uint32_t)pb_sel_held();
     (void)fm1_input_note_edges();                 /* (las teclas las lee pibot_block) */
-    if (pressed || fm1_in.notes)                  /* el arranque: cualquier botón o tecla lo corta */
+    if (pressed || fm1_in.notes) {                /* el arranque: cualquier botón o tecla lo corta */
         pb_boot_end();
+        pb_pet_poke();                            /* (y despierta a la mascota) */
+    }
     pb_lfo_slots();                               /* las LFO de πbot en la matriz de cada pista */
     pb.shift = (uint8_t)held;
     pb_undo_frame();

@@ -789,6 +789,11 @@ EXPORT void web_pb_bass_set(uint32_t fam, uint32_t var)
     pb_bass_apply();
 }
 EXPORT uint32_t web_pb_dyn(void) { return pb_dyn; }
+/* (Port 24) la mascota: 0 x, 1 modo (0 casa, 1 camina, 2 pelotita, 3 duerme), 2 la pelotita (-1 no hay), 3 ms desde el salto */
+EXPORT int32_t web_pb_pet(uint32_t f)
+{
+    return f == 0u ? pet.x : f == 1u ? pet.mode : f == 2u ? pet.bx : (int32_t)(fm1_ms - pet.hop);
+}
 EXPORT int32_t web_lim(uint32_t f) { return f == 1u ? (int32_t)song.master_q12 : lim_env; }   /* (πbot) las pruebas: el limitador de Skiff (18000: quieto), MASTER */
 EXPORT uint32_t web_pb_nfam(uint32_t f) { return f < PB_NFAM ? PB_FAMS[f].n : (uint32_t)PB_NFAM; }
 EXPORT void web_pb_set_mel(uint32_t on) { pb_set_mel(on); }
