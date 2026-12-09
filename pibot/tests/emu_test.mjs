@@ -422,6 +422,18 @@ check("cargar la guardada", cstr(ex.web_pb_song_name()) === myName && ex.web_pb_
 ex.web_buttons(SELMASK | 1 << 7); render(60); ex.web_buttons(0); render(60);
 check("SEL + SAVE: guarda", cstr(ex.web_pb_toast()) === "guardada");
 
+// ---- deshacer (SEL + REC)
+const tU = ex.web_pb_part_tonic(0), lU = ex.web_pb_loops(0);
+while (ex.web_pb_row() !== 0) turn(EN.K1, 1);
+turn(EN.K3, 3);                                                      // tres pasos seguidos: un cambio
+render(1700);
+turn(EN.K4, 1);                                                      // otro control: otro cambio
+render(100);
+ex.web_buttons(SELMASK | 1 << 11); render(60); ex.web_buttons(SELMASK); render(60); ex.web_buttons(0); render(60);
+check("SEL + REC: deshace el último cambio (vueltas)", ex.web_pb_loops(0) === lU && ex.web_pb_part_tonic(0) === (tU + 3) % 12, cstr(ex.web_pb_toast()));
+ex.web_buttons(SELMASK | 1 << 11); render(60); ex.web_buttons(0); render(60);
+check("SEL + REC otra vez: el giro seguido de K3 se deshace entero", ex.web_pb_part_tonic(0) === tU, `tono ${ex.web_pb_part_tonic(0)} · ${cstr(ex.web_pb_toast())}`);
+turn(EN.K3, 1);
 // al encender otra vez (la misma flash en un simulador nuevo): vuelve lo último que se tocó
 turn(EN.K3, 1);                                                      // (algo cambia: la canción de la parte)
 render(4000);

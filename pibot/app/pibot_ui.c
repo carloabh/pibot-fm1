@@ -1654,8 +1654,9 @@ static int pb_shift_view(void) { return pu.sel_down && fm1_ms - pu.sel_t > 260u;
 /* SEL mantenido (shiftPanel del prototipo): qué hace SEL con cada botón; K1 "mover" donde mueve */
 static void pb_shift_panel(pb_slot *L)
 {
-    static const char *const C[][2] = {{"PLAY", "pánico"}, {"OCT", "octava mel."}, {"SAVE", "guarda"}, {"sostén", "tónica"}};
-    uint32_t i, nc = pb.mel ? 3u : 4u, nt = pb.song.npart;
+    static const char *const C[][2] = {{"PLAY", "pánico"}, {"OCT", "octava mel."}, {"SAVE", "guarda"}, {"REC", "deshace"},
+                                       {"sostén", "tónica"}};
+    uint32_t i, nc = pb.mel ? 4u : 5u, nt = pb.song.npart;
     uint32_t mover = (pu.scr < PB_NSCR && (pu.scr != PB_HOME || pu.row < nt)) ||
                      (pu.scr == PB_SEQ && !pb.seqnew && pb.csel >= 0 && pb.csel < (int)pb.song.prog[pb.sprog].n);
     cv_rect(0, 158, 240, 49, PB_BAR);
@@ -1847,6 +1848,66 @@ static void pibot_draw(void)
         cv_oy = 0;
         cv_blit(0, b);
     }
+}
+
+/* ------------------------------------------------------------- deshacer --- */
+/* SEL + REC (undoable / undo del prototipo): antes de cada cambio, la canción como estaba. Girar la misma perilla
+ * (o el mismo control) seguido, dentro de 1,5 s, cuenta como un solo cambio. 8 pasos (el prototipo guarda 40: en el
+ * FM-1 cada uno es una canción entera en RAM) */
+#define PB_NUNDO 8u
+static pv_song pb_undo[PB_NUNDO], pb_undo_prev;
+static struct {
+    uint8_t n, top;                               /* cuántos hay; dónde va el próximo */
+    uint16_t tag, ftag, last;                     /* el control de este cuadro / del anterior / del último guardado */
+    uint32_t t;
+} pu_u;
+static void pb_undo_clear(void)
+{
+    pu_u.n = 0;
+    pu_u.last = 0;
+    pb_undo_prev = pb.song;
+}
+/* al empezar cada cuadro: si la canción cambió desde el anterior (por un control o por REC), lo de antes se guarda */
+static void pb_undo_frame(void)
+{
+    if (!memcmp(&pb_undo_prev, &pb.song, sizeof pb.song))
+        return;
+    if (!(pu_u.tag == pu_u.last && fm1_ms - pu_u.t < 1500u)) {
+        pb_undo[pu_u.top] = pb_undo_prev;
+        pu_u.top = (uint8_t)((pu_u.top + 1u) % PB_NUNDO);
+        if (pu_u.n < PB_NUNDO)
+            pu_u.n++;
+    }
+    pu_u.last = pu_u.tag;
+    pu_u.t = fm1_ms;
+    pb_undo_prev = pb.song;
+}
+static void pb_undo_do(void)
+{
+    char t[32] = "deshecho (";
+    if (!pu_u.n) {
+        pb_toast("nada que deshacer");
+        return;
+    }
+    pb_stop_now();
+    pu_u.top = (uint8_t)((pu_u.top + PB_NUNDO - 1u) % PB_NUNDO);
+    pu_u.n--;
+    pb.song = pb_undo[pu_u.top];
+    pb_undo_prev = pb.song;
+    pu_u.last = 0;
+    if (pb.part >= pb.song.npart)
+        pb.part = (uint8_t)(pb.song.npart - 1u);
+    if (pu.row > pb.song.npart)
+        pu.row = pb.song.npart;
+    if (pb.sprog >= pb.song.nprog)
+        pb.sprog = (uint8_t)(pb.song.nprog - 1u);
+    if (pb.csel > (int)pb.song.prog[pb.sprog].n)
+        pb.csel = (int8_t)pb.song.prog[pb.sprog].n;
+    song.g[G_BPM] = pb.song.bpm;
+    pu.kill = pu.ckill = pu.bdup = pu.bkill = 0;
+    pb_num(pu_u.n, t + strlen(t));
+    strcat(t, " más)");
+    pb_toast(t);
 }
 
 /* -------------------------------------------------------------- entrada --- */
@@ -2096,6 +2157,7 @@ static void pb_save_oct(int d)
             pb_toast("no hay canción guardada");
             return;
         }
+        pb_undo_clear();
         pb_snd_apply(0);
         pb_snd_apply(1);
         song.g[G_BPM] = pb.song.bpm;
@@ -2108,6 +2170,7 @@ static void pb_save_oct(int d)
         char t[48] = "canción: ";
         pb_stop_now();
         pv_factory_load(pu.scur - 1u, &pb.song);
+        pb_undo_clear();                          /* otra canción: lo de antes no se deshace */
         song.g[G_BPM] = pb.song.bpm;
         pb.part = 0;
         pu.transp = 0;
@@ -2168,6 +2231,7 @@ static void pb_turn(uint32_t k, int32_t d)
         return;
     if (pb_sel_held())
         pb.shift_used = 1;
+    pu_u.ftag = (uint16_t)k;
     pu.hot = (uint8_t)k;
     pu.hot_until = fm1_ms + PB_HOT_MS;
     if (k == PB_HOT_SELECT) {                     /* SELECT: el grupo de K2–K4 */
@@ -2376,6 +2440,8 @@ static void pibot_input(void)
     uint32_t pressed = fm1_input_edges(0), b, held = (uint32_t)pb_sel_held();
     (void)fm1_input_note_edges();                 /* (las teclas las lee pibot_block) */
     pb.shift = (uint8_t)held;
+    pb_undo_frame();
+    pu_u.ftag = 0;
     if (held && !pu.sel_down) {                   /* SEL: apretado; mantenido es SHIFT */
         pu.sel_down = 1;
         pu.sel_t = fm1_ms;
@@ -2396,6 +2462,7 @@ static void pibot_input(void)
     for (b = 0; b < NB; b++) {
         if (!((pressed >> panel.btn[b]) & 1u))
             continue;
+        pu_u.ftag = (uint16_t)(0x100u + (fm1_ms & 0xFFu) * 16u + b);   /* cada toque de botón, un cambio aparte */
         if (held && b != B_SCL) {                 /* SEL + botón: la función secundaria */
             pb.shift_used = 1;
             if (b == B_PLAY) {
@@ -2409,6 +2476,8 @@ static void pibot_input(void)
                 pb_toast(t);
             } else if (b == B_SAVE) {
                 pb_toast(pb_save_song() ? "no se pudo guardar" : "guardada");
+            } else if (b == B_REC) {
+                pb_undo_do();
             } else {
                 char t[32] = "SEL + ";
                 strcat(t, NAME[b]);
@@ -2515,6 +2584,7 @@ static void pibot_input(void)
     if (pb_gen.on && (pu.scr != PB_SAVE || pu.spage != PB_GEN))   /* fuera del generador, calla */
         pb_gen_stop();
     pb_autosave_tick();
+    pu_u.tag = pu_u.ftag ? pu_u.ftag : 0xFFFFu;   /* (sin control: el teclado, REC) */
     if (pb.full) {
         pb.full = 0;
         pb_toast("máximo 16 acordes");

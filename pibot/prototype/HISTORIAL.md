@@ -372,3 +372,10 @@ Tres reglas: si algo existe, se ve; el mismo gesto hace lo mismo en todas partes
 - (aparato) Borrar un sector de la flash detiene el audio un momento: por eso el autoguardado espera silencio. Falta
   medir en el FM-1 cuánto dura esa pausa.
 - En el simulador la flash vive en el navegador (como Skiff): borrar los datos del sitio borra lo guardado.
+
+## Port 9: deshacer (SEL + REC)
+- SEL + REC deshace el último cambio a la canción, como el prototipo: girar el mismo control seguido (dentro de
+  1,5 s) cuenta como un solo cambio; lo que escribe REC con el teclado también se deshace. Aviso "deshecho (n más)" o
+  "nada que deshacer". Cargar otra canción vacía la lista. El panel de SEL mantenido suma "REC deshace".
+- (técnico) 8 pasos (el prototipo guarda 40): en el FM-1 cada paso es una canción entera en RAM (unos 1,5 KB). A
+  medir en el aparato si caben más. Deshacer no toca los sonidos (el prototipo también los volvía atrás).
