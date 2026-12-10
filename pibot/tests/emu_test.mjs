@@ -261,6 +261,7 @@ turn(0, 1);
 
 // ---- HOME P2 (pivote) y P3 (batería): HOME pasa de página, en loop
 const HOMEB = 6;
+const PB_LOOP_SCR = 3;   // (Port 30) HOME P4; desde aquí SEQ 4, GLO 5, SAVE 6, EDIT 7, PAR 8, ARP 9
 while (ex.web_pb_row() !== 0) turn(EN.K1, 1);
 tap(HOMEB);
 check("HOME: pasa a P2 pivote", ex.web_pb_scr() === 1);
@@ -293,6 +294,8 @@ png("16-p3-play");
 ex.web_buttons(1 << B.PLAY); render(60); ex.web_buttons(0);
 render(300);
 tap(HOMEB);
+check("HOME otra vez: P4 loop", ex.web_pb_scr() === PB_LOOP_SCR, `pantalla ${ex.web_pb_scr()}`);
+tap(HOMEB);
 check("HOME otra vez: vuelve a P1", ex.web_pb_scr() === 0);
 
 // ---- SEQ: la sección de la parte, sus acordes en el tiempo; REC escribe con el teclado
@@ -300,7 +303,7 @@ const SEQB = 9, RECB = 11, SELMASK = 1 << BB.SEL;
 while (ex.web_pb_row() !== 0) turn(EN.K1, 1);
 const sp = ex.web_pb_part_prog(0), sn = ex.web_pb_prog_n(sp);
 tap(SEQB);
-check("SEQ: abre la sección de la parte, en «+»", ex.web_pb_scr() === 3 && ex.web_pb_sprog() === sp && ex.web_pb_csel() === sn, `sección ${ex.web_pb_sprog()}, cursor ${ex.web_pb_csel()}/${sn}`);
+check("SEQ: abre la sección de la parte, en «+»", ex.web_pb_scr() === 4 && ex.web_pb_sprog() === sp && ex.web_pb_csel() === sn, `sección ${ex.web_pb_sprog()}, cursor ${ex.web_pb_csel()}/${sn}`);
 render(1600);
 png("17-seq");
 tap(RECB);
@@ -349,13 +352,13 @@ check("OCT+: crea la sección nueva", ex.web_pb_nprog() === np0 + 1 && ex.web_pb
 tap(HOMEB);
 check("HOME en SEQ: vuelve a la canción", ex.web_pb_scr() === 0 && ex.web_pb_rec() === 0);
 tap(RECB);
-check("REC desde HOME: abre la sección escribiendo", ex.web_pb_scr() === 3 && ex.web_pb_rec() === 1 && ex.web_pb_csel() === 0);
+check("REC desde HOME: abre la sección escribiendo", ex.web_pb_scr() === 4 && ex.web_pb_rec() === 1 && ex.web_pb_csel() === 0);
 tap(HOMEB);
 
 // ---- GLO: la canción (tempo, transponer, final; grupo 2: nombres, métrica) y la interpretación (metrónomo)
 const GLOB = 5;
 tap(GLOB);
-check("GLO: abre la página canción", ex.web_pb_scr() === 4 && ex.web_pb_gpage() === 0);
+check("GLO: abre la página canción", ex.web_pb_scr() === 5 && ex.web_pb_gpage() === 0);
 const bpm0 = ex.web_pb_bpm() & 255;
 turn(EN.K1, 3);
 check("GLO K1: el tempo de πbot y el de Skiff", (ex.web_pb_bpm() & 255) === bpm0 + 3 && (ex.web_pb_bpm() >> 8) === bpm0 + 3, `${bpm0} → ${ex.web_pb_bpm() & 255}`);
@@ -394,7 +397,7 @@ check("HOME en GLO: vuelve a la canción", ex.web_pb_scr() === 0);
 // ---- SAVE: canciones de fábrica, plantillas, generador
 const SAVEB = 7;
 tap(SAVEB);
-check("SAVE: abre canciones", ex.web_pb_scr() === 5 && ex.web_pb_spage() === 0);
+check("SAVE: abre canciones", ex.web_pb_scr() === 6 && ex.web_pb_spage() === 0);
 render(1600);
 turn(EN.K1, 2);
 png("24-canciones");
@@ -453,7 +456,7 @@ check("acordes: la luz de SEL apagada", (ex.web_lit_buttons() >> BB.SEL & 1) ===
 const EDITB = 4, PRESETS = 2, ALGO = 1;
 render(1800);
 tap(EDITB);
-check("EDIT: el sonido de los acordes (Piano, PIANO de SAMPLE)", ex.web_pb_scr() === 6 && ex.web_pb_snd(0) === 0x000 && (ex.web_pb_trk_sound(0) & 0xFFFF) === 0x0004, ex.web_pb_trk_sound(0).toString(16));
+check("EDIT: el sonido de los acordes (Piano, PIANO de SAMPLE)", ex.web_pb_scr() === 7 && ex.web_pb_snd(0) === 0x000 && (ex.web_pb_trk_sound(0) & 0xFFFF) === 0x0004, ex.web_pb_trk_sound(0).toString(16));
 turn(PRESETS, 1);
 check("PRESETS: la familia siguiente (EP: FM6 TINE EP), polifónica", ex.web_pb_snd(0) === 0x100 && (ex.web_pb_trk_sound(0) & 0xFFFF) === 0x000C && cstr(ex.web_pb_toast()) === "acordes: EP · TINE EP", `${ex.web_pb_trk_sound(0).toString(16)} · ${cstr(ex.web_pb_toast())}`);
 turn(ALGO, 1);
@@ -468,7 +471,7 @@ check("EDIT otra vez: la melodía, y el teclado pasa a melodía", ex.web_pb_mel(
 turn(PRESETS, -1); turn(PRESETS, 1);
 check("PRESETS en la melodía: vuelve a Viento (FLUTE de SAMPLE)", ex.web_pb_snd(1) === 0x800 && (ex.web_pb_trk_sound(1) & 0xFFFF) === 0x0204);
 tap(EDITB);
-check("EDIT P3: la batería (kit del estilo)", ex.web_pb_scr() === 6 && ex.web_pb_edit(0) === 0);
+check("EDIT P3: la batería (kit del estilo)", ex.web_pb_scr() === 7 && ex.web_pb_edit(0) === 0);
 turn(EN.K1, 1);
 check("EDIT P3 K1: kit acústica (STD de Skiff) para todas las partes", ex.web_pb_edit(0) === 1 && ex.web_pb_edit(3) === 0 && cstr(ex.web_pb_toast()) === "batería: acústica", cstr(ex.web_pb_toast()));
 turn(PRESETS, 1);
@@ -497,7 +500,7 @@ check("PRESETS y ALGORITHM: Sintético, SQR BASS", ex.web_pb_bass() === (1 << 16
 turn(ALGO, -1); turn(PRESETS, -1);
 check("de vuelta al de fábrica", ex.web_pb_bass() === (1 << 16 | 0x100));
 tap(EDITB);
-check("EDIT P1 otra vez: vuelve el teclado a acordes", ex.web_pb_mel() === 0 && ex.web_pb_scr() === 6);
+check("EDIT P1 otra vez: vuelve el teclado a acordes", ex.web_pb_mel() === 0 && ex.web_pb_scr() === 7);
 const mk0 = ex.web_pb_edit(4);
 turn(EN.K1, -3);
 check("EDIT K1: la macro Brillo (el corte de ANALOG)", ex.web_pb_edit(4) === mk0 - 12, `${mk0} → ${ex.web_pb_edit(4)}`);
@@ -576,7 +579,7 @@ check("SEL + SAVE: guarda", cstr(ex.web_pb_toast()) === "guardada");
 // ---- FX · ENV · LFO: parámetros de Skiff
 const FXB = 0, ENVB = 2, LFOB = 3, PATK = ex.web_pid(0), PLRATE = ex.web_pid(1), PDLY = ex.web_pid(2), GDMIX = ex.web_pid(3);
 tap(FXB);
-check("FX: delay", ex.web_pb_scr() === 7);
+check("FX: delay", ex.web_pb_scr() === 8);
 const dm0 = ex.web_g(GDMIX);
 turn(EN.K4, -2);
 check("FX delay K4: el tono (COLOR) del delay de Skiff", ex.web_g(GDMIX) < dm0, `${dm0} → ${ex.web_g(GDMIX)}`);
@@ -586,12 +589,12 @@ turn(EN.K2, 3);
 check("FX delay, grupo 2 K2: el envío de los acordes", ex.web_tp(0, PDLY) > sd0, `${sd0} → ${ex.web_tp(0, PDLY)}`);
 png("32-fx-delay");
 tap(FXB);
-check("FX otra vez: reverb", ex.web_pb_scr() === 7);
+check("FX otra vez: reverb", ex.web_pb_scr() === 8);
 png("33-fx-reverb");
 tap(FXB);
 png("33b-fx-modulacion");
 tap(FXB);
-check("FX cuarta vez: master (P4/4)", ex.web_pb_scr() === 7 && ex.web_pb_lfo(8) === 3);
+check("FX cuarta vez: master (P4/4)", ex.web_pb_scr() === 8 && ex.web_pb_lfo(8) === 3);
 turn(EN.K1, 5);
 check("FX master K1: filtro DJ = la perilla FILTER de Skiff (perf_k)", ex.web_pb_mst(0) === 20 && ex.web_pb_mst(4) === 40, `${ex.web_pb_mst(0)} ${ex.web_pb_mst(4)}`);
 turn(EN.K2, 10); turn(EN.K3, 10); turn(EN.K4, 5);
@@ -659,7 +662,7 @@ const at0 = ex.web_tp(0, PATK);
 turn(EN.K1, 5);
 check("ENV K1: el ataque del instrumento activo (acordes)", ex.web_tp(0, PATK) === at0 + 20, `${at0} → ${ex.web_tp(0, PATK)}`);
 png("34-env");
-check("ENV P1: la curva (ADSR) en pantalla", ex.web_pb_scr() === 7);
+check("ENV P1: la curva (ADSR) en pantalla", ex.web_pb_scr() === 8);
 tap(ENVB);
 const PEG2A = ex.web_pid(4), PEG2R = ex.web_pid(5), PREL = ex.web_pid(6);
 check("ENV otra vez: P2 filtro, apagado de entrada", ex.web_pb_fenv(0) === 0, `${ex.web_pb_fenv(0)}`);
@@ -679,7 +682,7 @@ turn(EN.K1, -10);
 check("ENV P2 K1 a cero: apagado, la matriz libre", ex.web_pb_fenv(0) === 0 && ex.web_tp(0, ex.web_pid(7)) === 0);
 tap(LFOB);
 const PB1 = 12;
-check("LFO: P1 LFO 1, apagada, sin lugar en la matriz", ex.web_pb_scr() === 7 && ex.web_pb_lfo(8) === 0 && ex.web_pb_lfo(2) === 0 && ex.web_mslot(0, PB1) === -1);
+check("LFO: P1 LFO 1, apagada, sin lugar en la matriz", ex.web_pb_scr() === 8 && ex.web_pb_lfo(8) === 0 && ex.web_pb_lfo(2) === 0 && ex.web_mslot(0, PB1) === -1);
 png("35-lfo-apagada");
 turn(EN.K3, 4); render(50);
 check("LFO K3: profundidad 20 → PB1 → corte (AMT 36) en los acordes", ex.web_pb_lfo(2) === 20 && ex.web_mslot(0, PB1) === (2 * 256 + 36), `${ex.web_mslot(0, PB1)}`);
@@ -707,7 +710,7 @@ turn(EN.K3, -4); render(50);
 check("LFO a 0: apagada, la matriz libre", ex.web_pb_lfo(2) === 0 && ex.web_mslot(1, PB1) === -1);
 const ARPB = 8;
 tap(ARPB);
-check("ARP: patrón, en bloque (el acorde entero)", ex.web_pb_scr() === 8 && ex.web_pb_arp(0) === 0 && ex.web_pb_arp(5) === 0);
+check("ARP: patrón, en bloque (el acorde entero)", ex.web_pb_scr() === 9 && ex.web_pb_arp(0) === 0 && ex.web_pb_arp(5) === 0);
 png("36-arp");
 turn(EN.K1, 2);
 check("ARP K1: arriba", ex.web_pb_arp(0) === 2);
@@ -865,7 +868,7 @@ render(4000);
   check("lead: nota suelta: sin glide y se redispara", mv(1) === mv(2) && mv(3) !== age0, `${mv(1) - mv(2)}`);
   keyUp(16); render(300);
   // EDIT de la melodía: Glide, Modo, Corte, Resonancia
-  while (ex.web_pb_scr() !== 6 || mv(6) !== 1) tap(PB.EDIT);
+  while (ex.web_pb_scr() !== 7 || mv(6) !== 1) tap(PB.EDIT);
   png("lead-edit");
   turn(EN.K1, 30); render(100);
   check("lead: EDIT K1 Glide hasta 500 ms (tope 74 = 497 ms)", mv(4) === 74, `${mv(4)}`);
@@ -903,7 +906,7 @@ render(4000);
   let vmax = 0; for (let i = 0; i < 20; i++) { lvl(20); vmax = Math.max(vmax, ex.web_pb_voices(4)); }
   check("pad vocal: el ataque es lento (a 25–75 ms, menos de la mitad que a ~600)", a50 < a600 / 2 && a600 > 0.01, `${a50.toFixed(3)} / ${a600.toFixed(3)}`);
   check("pad vocal: nunca más de 4 voces (el tope de VOICE)", vmax > 0 && vmax <= 4, `${vmax}`);
-  while (ex.web_pb_scr() !== 6 || ex.web_pb_mv(6) !== 0) tap(PB.EDIT);
+  while (ex.web_pb_scr() !== 7 || ex.web_pb_mv(6) !== 0) tap(PB.EDIT);
   png("pad-vocal-edit");
   keyUp(BLACK[1]); keyUp(BLACK[0]); keyUp(WHITE[0]);
   const t0 = lvl(600), t1 = lvl(600);
@@ -924,7 +927,7 @@ render(4000);
   for (const [dest, fam, v, nm] of [[0, 2, 3, "VOX PAD"], [1, 9, 4, "GLIDE LEAD"], [0, 0, 0, "PIANO"]]) {
     ex.web_pb_snd_set(dest, fam, v); render(100);
     tap(PB.HOME);
-    while (ex.web_pb_scr() !== 6 || ex.web_pb_mv(6) !== dest) tap(PB.EDIT);
+    while (ex.web_pb_scr() !== 7 || ex.web_pb_mv(6) !== dest) tap(PB.EDIT);
     turn(0, 1); render(100);                                         // SELECT: el filtro
     const filt = foot();
     turn(0, 1); render(100);                                         // SELECT otra vez: la principal (el nombre de cada grupo a la vista)
@@ -948,7 +951,7 @@ render(4000);
       for (let v = 0; v < 5; v++) {
         ex.web_pb_snd_set(dest, fam, v); render(30);
         tap(PB.HOME);
-        while (ex.web_pb_scr() !== 6 || ex.web_pb_mv(6) !== dest) tap(PB.EDIT);
+        while (ex.web_pb_scr() !== 7 || ex.web_pb_mv(6) !== dest) tap(PB.EDIT);
         const main = labels(); turn(0, 1); const filt = labels(); turn(0, 1); render(30);
         const both = main.filter((l) => l && filt.includes(l));
         n++;
@@ -956,7 +959,7 @@ render(4000);
       }
   check("EDIT: en ningún sonido la principal y el filtro extra repiten un rótulo", bad.length === 0, `${n} sonidos ${bad.slice(0, 3)}`);
   ex.web_pb_snd_set(1, 9, 4); render(30);
-  while (ex.web_pb_scr() !== 6 || ex.web_pb_mv(6) !== 1) tap(PB.EDIT);
+  while (ex.web_pb_scr() !== 7 || ex.web_pb_mv(6) !== 1) tap(PB.EDIT);
   const lm = labels(); turn(0, 1); const lf = labels(); png("edit-lead-filtro-extra"); turn(0, 1);
   check("EDIT GLIDE LEAD: Brillo y Resonan. (el motor); el filtro extra: Filtro, F. corte, F. reson.", lm.join() === "Glide,Modo,Brillo,Resonan." && lf.join() === "Filtro,F. corte,F. reson.,Drive", `${lm} / ${lf}`);
   ex.web_pb_snd_set(0, 0, 0); ex.web_pb_snd_set(1, 8, 0); ex.web_pb_set_mel(0); tap(PB.HOME);
@@ -967,7 +970,7 @@ render(4000);
   const PB = { EDIT: 4, HOME: 6 }, foot = (k) => cstr(ex.web_pb_foot(k)), id = (k) => ex.web_pb_pid(k);
   keys = 0; ex.web_keys(0); ex.web_pb_set_mel(0); render(200);
   ex.web_pb_snd_set(0, 2, 3); render(50);
-  tap(PB.HOME); while (ex.web_pb_scr() !== 6 || ex.web_pb_mv(6) !== 0) tap(PB.EDIT);
+  tap(PB.HOME); while (ex.web_pb_scr() !== 7 || ex.web_pb_mv(6) !== 0) tap(PB.EDIT);
   check("VOX PAD: K2 Vocal = A, K4 Va hacia = A (sin moverse)", foot(1) === "Vocal=A" && foot(3) === "Va hacia=A", `${foot(1)} ${foot(3)}`);
   const seen = [];
   for (let i = 0; i < 32; i++) { turn(EN.K2, 1); const v = foot(1).split("=")[1]; if (seen[seen.length - 1] !== v) seen.push(v); }
@@ -987,7 +990,7 @@ render(4000);
   check("HOME con el teclado en melodía: MELODÍA", tag() === "MELODÍA", tag());
   tap(PB.LFO); render(100);
   ex.web_pb_lfo_set(0, 40, 0, 0); render(100);
-  check("LFO 1 a los acordes, con el teclado en melodía: la etiqueta dice ACORDES", ex.web_pb_scr() !== 6 && tag() === "ACORDES", tag());
+  check("LFO 1 a los acordes, con el teclado en melodía: la etiqueta dice ACORDES", ex.web_pb_scr() !== 7 && tag() === "ACORDES", tag());
   png("lfo-etiqueta");
   ex.web_pb_lfo_set(0, 40, 0, 3); render(100);
   check("… a todos: TODOS", tag() === "TODOS", tag());
@@ -1013,6 +1016,193 @@ render(4000);
   }
   check("mascota: nunca dibujada encima del texto del encabezado (pasa por detrás)", bad === 0, `${bad}/${tot} ${first}`);
   ex.web_pb_set_mel(0); tap(6);
+}
+
+// ---- (Port 30) LOOP: una melodía grabada encima de la canción (HOME P4) ----
+{
+  const PB = { SEL: 1, HOME: 6, SAVE: 7, SEQ: 9, PLAY: 10, REC: 11, OCTD: 12, OCTU: 13 }, TOMA = 2, GAJO = 1;
+  const pass = () => ex.web_pl(28), lpos = () => ex.web_pl(27), playing = () => (ex.web_pb_click() & 16) !== 0;
+  const waitAt = (part, loop, pos) => { for (let i = 0; i < 6000; i++) { if ((pass() & 0x1FFFF) === (part | loop << 8 | 1 << 16) && lpos() >= pos) return true; render(5); } return false; };
+  const slow = (role, n) => { for (let i = 0; i < Math.abs(n); i++) { ex.web_enc(role, Math.sign(n)); render(120); } };
+  const selTap = (b) => { ex.web_buttons(1 << PB.SEL); render(60); ex.web_buttons(1 << PB.SEL | 1 << b); render(60); ex.web_buttons(1 << PB.SEL); render(60); ex.web_buttons(0); render(60); };
+  const stop = () => { if (playing()) tap(B.PLAY); render(200); };
+  const goScr = (s) => { for (let i = 0; i < 8 && ex.web_pb_scr() !== s; i++) tap(PB.HOME); };
+  const grp = (g) => { for (let i = 0; i < 4 && ex.web_pb_grp() !== g; i++) { ex.web_enc(0, 1); render(80); } };
+  const notes = (ty, a, b) => { const n = ex.web_pl_slot(ty, a, b), r = []; for (let i = 0; i < n; i++) r.push([0, 1, 2, 3].map((f) => ex.web_pl_note(ty, a, b, i, f))); return r; };
+  const log = (k) => Array.from({ length: k }, (_, i) => ex.web_pl_log(k - 1 - i));
+  const ons = () => ex.web_pl(1);
+  const playFrom = (cur) => { stop(); goScr(3); if (ex.web_pl(6)) tap(PB.OCTD); ex.web_pl_set(2, cur); render(150); tap(B.PLAY); };
+  stop(); keys = 0; ex.web_keys(0); ex.web_pb_set_mel(0); render(300);
+  ex.web_pb_factory(0); ex.web_pb_oct_set(0); render(300);                   // la Demo pivote, sin loop, octava 0
+  ex.web_pl_bpm(150);                                                          // la semicorchea: 100 ms
+  check("LOOP: sin loop, nada que guardar ni tocar", ex.web_pl(0) === 0 && ex.web_pl(1) === 0);
+  goScr(3);
+  check("LOOP: HOME P4 es el loop (la rueda)", ex.web_pb_scr() === 3 && ex.web_pl(6) === 0, `pantalla ${ex.web_pb_scr()}`);
+  check("LOOP: el sonido de fábrica es Campana · MUSIC BOX en la pista 5", ex.web_pl(13) === 0x601 && ex.web_pl(23) === 0x604, ex.web_pl(23).toString(16));
+  png("loop-rueda-vacia");
+
+  // grabar una toma de canción: Verso, vuelta 1
+  ex.web_pl_set(2, 0); render(150);
+  tap(PB.REC);
+  check("LOOP: REC pone el teclado en melodía y graba la toma (etiqueta REC)", ex.web_pb_mel() === 1 && (ex.web_pl(5) & 3) === 1 && cstr(ex.web_pb_tag()) === "REC", `${ex.web_pl(5)} ${cstr(ex.web_pb_tag())}`);
+  const u0 = ex.web_pl(15);
+  tap(B.PLAY);
+  waitAt(0, 0, 4); render(50);                                                 // media semicorchea después de la 5ª
+  keyDown(WHITE[7]); render(200); keyUp(WHITE[7]);                             // F4 (65), dos semicorcheas
+  waitAt(0, 0, 20); keyDown(WHITE[9]); render(100); keyUp(WHITE[9]);           // A4 (69)
+  waitAt(0, 0, 30); keyDown(WHITE[0]); keyDown(WHITE[2]); keyDown(WHITE[4]);   // tres a la vez: se graban dos
+  render(150); png("loop-grabando"); keyUp(WHITE[0]); keyUp(WHITE[2]); keyUp(WHITE[4]);
+  waitAt(0, 1, 1); render(100);
+  const T = notes(TOMA, 0, 0);
+  check("LOOP: al terminar la vuelta, la toma queda (4 notas: de las tres juntas, dos)", T.length === 4, JSON.stringify(T));
+  check("LOOP: la nota cae en la semicorchea que sonaba más la fracción (4 + ½ → 108 de 24avos)", T.length && T[0][0] >= 104 && T[0][0] <= 116 && T[0][2] === 65, JSON.stringify(T[0]));
+  check("LOOP: su duración, la que se tuvo apretada (2 semicorcheas = 48)", T.length && T[0][1] >= 44 && T[0][1] <= 52, JSON.stringify(T[0]));
+  check("LOOP: la toma guarda la tónica y el modo de la parte (C mayor)", ex.web_pl_note(TOMA, 0, 0, 0, 4) === 0);
+  check("LOOP: un paso de deshacer por la vuelta grabada", ex.web_pl(15) === u0 + 1, `${u0} → ${ex.web_pl(15)}`);
+  let o = ons(); waitAt(0, 1, 40);
+  check("LOOP: la toma no suena en otra vuelta (Verso 2)", ons() === o, `${ons() - o}`);
+  stop(); tap(PB.REC);
+  check("LOOP: REC otra vez lo apaga", (ex.web_pl(5) & 1) === 0);
+
+  // la toma suena donde se grabó, en su lugar
+  playFrom(0); waitAt(0, 0, 4); o = ons();
+  waitAt(0, 0, 5); render(30);
+  check("LOOP: la toma suena en su vuelta, a su hora (no antes de la 5ª semicorchea)", ons() === o + 1 && ex.web_pl_log(0) === 65, `${ons() - o} ${ex.web_pl_log(0)}`);
+  waitAt(0, 0, 40);
+  check("LOOP: … las 4 notas", ons() === o + 4, `${ons() - o}`);
+  png("loop-rueda-sonando");
+  stop();
+
+  // grabar un gajo: el Coro (en G), desde el rollo de la vuelta
+  ex.web_pl_set(2, 128 * 24); render(150); tap(PB.OCTU);
+  check("LOOP: OCT+ abre la vuelta como rollo (el gajo del Coro)", ex.web_pl(6) === 1 && ex.web_pl(11) === (GAJO | 1 << 8), ex.web_pl(11).toString(16));
+  tap(PB.REC);
+  check("LOOP: REC en el rollo graba por gajo", (ex.web_pl(5) & 3) === 3);
+  tap(B.PLAY); waitAt(1, 0, 8); keyDown(WHITE[1]); render(100); keyUp(WHITE[1]);   // G3 (55)
+  waitAt(1, 0, 16); keyDown(WHITE[3]); render(100); keyUp(WHITE[3]);               // B3 (59)
+  waitAt(1, 1, 1); render(100);
+  const G = notes(GAJO, 1, 0);
+  check("LOOP: el gajo del Coro queda con sus 2 notas, grabado en G mayor", G.length === 2 && G[0][2] === 55 && G[1][2] === 59 && ex.web_pl_note(GAJO, 1, 0, 0, 4) === 7, JSON.stringify(G));
+  o = ons(); waitAt(1, 1, 20);
+  check("LOOP: en la vuelta en que no tocas, queda (y suena) lo que había", ons() === o + 2 && notes(GAJO, 1, 0).length === 2, `${ons() - o}`);
+  png("loop-rollo");
+  stop(); tap(PB.REC); tap(PB.OCTD);
+  check("LOOP: OCT− vuelve a la rueda", ex.web_pl(6) === 0);
+
+  // sigue el tono: el gajo del Coro (G) suena en el Coro en A, una segunda arriba
+  playFrom(3 * 128 * 24); waitAt(3, 0, 9); render(20);
+  const a1 = ex.web_pl_log(0); waitAt(3, 0, 17); render(20); const a2 = ex.web_pl_log(0);
+  check("LOOP: sigue el tono: G3 y B3 grabados en G suenan A3 y C#4 en el Coro en A", a1 === 57 && a2 === 61, `${a1} ${a2}`);
+  stop(); grp(0); slow(EN.K2, -1);
+  check("LOOP: K2 «Sigue»: fijo", ex.web_pl(7) === 0 && cstr(ex.web_pb_foot(1)) === "Sigue=fijo", cstr(ex.web_pb_foot(1)));
+  playFrom(3 * 128 * 24); waitAt(3, 0, 9); render(20);
+  check("LOOP: fijo: suena como se grabó (G3)", ex.web_pl_log(0) === 55, `${ex.web_pl_log(0)}`);
+  stop(); grp(0); slow(EN.K2, 1);
+
+  // donde hay toma, la toma manda sobre el gajo
+  ex.web_pl_put(TOMA, 3, 0, 9, 2 * 24, 24, 81);
+  playFrom(3 * 128 * 24); waitAt(3, 0, 1); o = ons(); waitAt(3, 0, 40);
+  check("LOOP: en el Coro 1 (con toma) suena sólo la toma", ons() === o + 1 && ex.web_pl_log(0) === 81, `${ons() - o} ${ex.web_pl_log(0)}`);
+  o = ons(); waitAt(3, 1, 20);
+  check("LOOP: en el Coro 2 (sin toma) vuelve el gajo", ons() === o + 2 && ex.web_pl_log(0) === 61, `${ons() - o} ${ex.web_pl_log(0)}`);
+  stop();
+
+  // dos voces como mucho; nunca le quita las suyas a la melodía en vivo
+  for (const n of [60, 64, 67, 72]) ex.web_pl_put(TOMA, 2, 1, 4 | 1 << 4, 0, 24 * 12, n);
+  playFrom((2 * 128 + 64) * 24); ex.web_pb_set_mel(1); waitAt(2, 1, 0);           // (PLAY: desde la vuelta 1 de la parte)
+  keyDown(WHITE[1]); keyDown(WHITE[3]); keyDown(WHITE[5]);
+  let vmax = 0, mel = 9;
+  for (let i = 0; i < 40; i++) { render(20); vmax = Math.max(vmax, ex.web_pl_gated(4), ex.web_pl(4)); mel = Math.min(mel, ex.web_pl_gated(1)); }
+  check("LOOP: 4 notas juntas: suenan como mucho 2 (la tercera corta a la más vieja)", vmax === 2 && ex.web_pl(3) <= 2, `${vmax} pico ${ex.web_pl(3)}`);
+  check("LOOP: la melodía en vivo conserva sus 3 voces", mel === 3, `${mel} (perdidas del loop: ${ex.web_pl(2)})`);
+  keyUp(WHITE[1]); keyUp(WHITE[3]); keyUp(WHITE[5]); stop(); ex.web_pb_set_mel(0);
+
+  // editar desde la rueda: K1 llega a la nota y K2–K4 pasan a «nota»
+  goScr(3); ex.web_pl_set(2, 0); render(150); grp(0);
+  slow(EN.K1, 1);
+  check("LOOP: girando K1, al llegar a una nota K2–K4 pasan solos a «nota»", ex.web_pb_grp() === 1 && ex.web_pl(25) >= 0, `grupo ${ex.web_pb_grp()}`);
+  render(600);
+  check("LOOP: a más de una semicorchea, la rueda queda en el foco", ex.web_pl(24) === 24, `${ex.web_pl(24)}`);
+  slow(EN.K1, 3); render(600);
+  const h = ex.web_pl(25), N0 = notes(TOMA, 0, 0)[0];
+  check("LOOP: el imán deja la nota justo bajo la marca", ex.web_pl(24) === N0[0] + Math.min(N0[1], 48) / 2 | 0, `${ex.web_pl(24)} ${JSON.stringify(N0)}`);
+  png("loop-nota");
+  const u1 = ex.web_pl(15);
+  slow(EN.K2, 1); slow(EN.K3, 1); slow(EN.K4, 1);
+  const N1 = notes(TOMA, 0, 0)[0];
+  check("LOOP: K2 altura (un grado: F4 → G4), K3 posición (+1/24), K4 duración (+1/24)", N1[2] === 67 && N1[0] === N0[0] + 1 && N1[1] === N0[1] + 1, `${JSON.stringify(N0)} → ${JSON.stringify(N1)}`);
+  check("LOOP: K3 mueve y la rueda sigue a la nota", ex.web_pl(9) === N1[0], `${ex.web_pl(9)}`);
+  check("LOOP: cada perilla, un paso de deshacer", ex.web_pl(15) === u1 + 3, `${ex.web_pl(15) - u1}`);
+  selTap(PB.REC); selTap(PB.REC); selTap(PB.REC);
+  check("LOOP: SEL + REC deshace las tres ediciones", JSON.stringify(notes(TOMA, 0, 0)[0]) === JSON.stringify(N0), JSON.stringify(notes(TOMA, 0, 0)[0]));
+
+  // cuantizar la vuelta (más · K4 1/16 · OCT+) y borrar una nota
+  ex.web_pl_set(2, 0); render(150); slow(EN.K1, 1); grp(2); slow(EN.K4, 1);
+  check("LOOP: «más» K4 Cuantiza 1/16", cstr(ex.web_pb_foot(3)) === "Cuantiza=1/16", cstr(ex.web_pb_foot(3)));
+  tap(PB.OCTU);
+  const Q = notes(TOMA, 0, 0);
+  check("LOOP: OCT+ cuantiza la vuelta a 1/16 (al 100 %)", Q.every((n) => n[0] % 24 === 0), JSON.stringify(Q.map((n) => n[0])));
+  selTap(PB.REC);
+  check("LOOP: … y se deshace", JSON.stringify(notes(TOMA, 0, 0).map((n) => n[0])) === JSON.stringify(T.map((n) => n[0])), JSON.stringify(notes(TOMA, 0, 0).map((n) => n[0])));
+  ex.web_pl_set(2, 0); render(150); slow(EN.K1, 1); grp(2); slow(EN.K3, 1); tap(PB.OCTU);
+  check("LOOP: «más» K3 Borrar + OCT+ borra la nota", notes(TOMA, 0, 0).length === 3);
+  selTap(PB.REC);
+  check("LOOP: … y se deshace", notes(TOMA, 0, 0).length === 4);
+
+  // guardar y cargar: el bloque del loop va con la canción
+  const before = JSON.stringify([notes(TOMA, 0, 0), notes(GAJO, 1, 0), notes(TOMA, 3, 0), notes(TOMA, 2, 1)]);
+  check("LOOP: guardar la canción con su loop", ex.web_pl_save() === 0 && ex.web_pl(22) > 16, `${ex.web_pl(22)} bytes`);
+  tap(PB.SAVE); for (let i = 0; i < 3 && ex.web_pb_spage() !== 0; i++) tap(PB.SAVE);
+  for (let i = 0; i < 12 && ex.web_pb_scur() !== 2; i++) slow(EN.K1, 1);    // fila 2: la canción de fábrica 2 (0 es guardar)
+  tap(PB.OCTU); render(200);
+  check("LOOP: cargar otra canción de fábrica deja el loop vacío", ex.web_pl_slot(TOMA, 0, 0) < 0 && ex.web_pl_slot(GAJO, 1, 0) < 0, cstr(ex.web_pb_song_name()));
+  check("LOOP: cargar la guardada trae su loop, igual", ex.web_pl_load() === 1 && JSON.stringify([notes(TOMA, 0, 0), notes(GAJO, 1, 0), notes(TOMA, 3, 0), notes(TOMA, 2, 1)]) === before);
+  check("LOOP: … con su tónica y modo (el gajo, G mayor)", ex.web_pl_note(GAJO, 1, 0, 0, 4) === 7);
+  tap(PB.HOME); goScr(3);
+
+  // las tomas siguen a su parte; los gajos, a su sección
+  const t30 = JSON.stringify(notes(TOMA, 3, 0)), t21 = JSON.stringify(notes(TOMA, 2, 1)), t00 = JSON.stringify(notes(TOMA, 0, 0));
+  goScr(0); for (let i = 0; i < 8 && ex.web_pb_row() !== 1; i++) slow(EN.K1, 1);
+  grp(2); slow(EN.K2, 1); tap(PB.OCTU);
+  check("LOOP: borrar la parte 2 (Coro G): las tomas de las partes 3 y 4 bajan una", ex.web_pb_npart() === 3 && JSON.stringify(notes(TOMA, 2, 0)) === t30 && JSON.stringify(notes(TOMA, 1, 1)) === t21 && JSON.stringify(notes(TOMA, 0, 0)) === t00,
+        `${ex.web_pb_npart()} ${ex.web_pl_slot(TOMA, 2, 0)} ${ex.web_pl_slot(TOMA, 1, 1)}`);
+  selTap(PB.REC);
+  check("LOOP: deshacer el borrado devuelve las tomas a su parte", ex.web_pb_npart() === 4 && JSON.stringify(notes(TOMA, 3, 0)) === t30 && JSON.stringify(notes(TOMA, 2, 1)) === t21);
+  goScr(0); for (let i = 0; i < 8 && ex.web_pb_row() !== 0; i++) slow(EN.K1, -1);
+  ex.web_buttons(1 << PB.SEL); render(80); ex.web_enc(EN.K1, 1); render(120); ex.web_buttons(0); render(80);
+  check("LOOP: mover la parte 1 (SEL + K1): su toma va con ella", ex.web_pb_part_prog(1) === 0 && JSON.stringify(notes(TOMA, 1, 0)) === t00 && ex.web_pl_slot(TOMA, 0, 0) < 0, `${ex.web_pb_part_prog(1)} ${ex.web_pl_slot(TOMA, 1, 0)}`);
+  selTap(PB.REC);
+  check("LOOP: … y se deshace", JSON.stringify(notes(TOMA, 0, 0)) === t00);
+  goScr(0); for (let i = 0; i < 8 && ex.web_pb_row() !== 0; i++) slow(EN.K1, -1);
+  tap(PB.SAVE); for (let i = 0; i < 3 && ex.web_pb_spage() !== 2; i++) tap(PB.SAVE);
+  tap(PB.OCTU); render(100);
+  check("LOOP: insertar una parte tras la 1 (generador): las tomas de después suben una", ex.web_pb_npart() === 5 && JSON.stringify(notes(TOMA, 4, 0)) === t30 && JSON.stringify(notes(TOMA, 3, 1)) === t21 && JSON.stringify(notes(TOMA, 0, 0)) === t00,
+        `${ex.web_pb_npart()} ${ex.web_pl_slot(TOMA, 4, 0)} ${ex.web_pl_slot(TOMA, 3, 1)}`);
+  selTap(PB.REC); tap(PB.HOME);
+  check("LOOP: … y se deshace", ex.web_pb_npart() === 4 && JSON.stringify(notes(TOMA, 3, 0)) === t30);
+  ex.web_pl_put(GAJO, 2, 0, 4 | 1 << 4, 0, 24, 64);                       // un gajo en el Puente
+  const g1 = JSON.stringify(notes(GAJO, 1, 0)), g2 = JSON.stringify(notes(GAJO, 2, 0));
+  goScr(0); for (let i = 0; i < 8 && ex.web_pb_row() !== 0; i++) slow(EN.K1, -1);
+  grp(2); slow(EN.K2, 1); tap(PB.OCTU);                                     // borrar la parte 1 (Verso): su sección queda sin uso
+  tap(PB.SEQ); for (let i = 0; i < 6 && ex.web_pb_sprog() !== 0; i++) tap(PB.SEQ);
+  grp(2); slow(EN.K2, 1); tap(PB.OCTU); tap(PB.HOME);
+  check("LOOP: borrar la sección Verso: los gajos del Coro y del Puente siguen a su sección", ex.web_pb_nprog() === 2 && JSON.stringify(notes(GAJO, 0, 0)) === g1 && JSON.stringify(notes(GAJO, 1, 0)) === g2,
+        `${ex.web_pb_nprog()} ${ex.web_pl_slot(GAJO, 0, 0)} ${ex.web_pl_slot(GAJO, 1, 0)}`);
+  selTap(PB.REC); selTap(PB.REC);
+  check("LOOP: … y se deshace (sección y parte)", ex.web_pb_nprog() === 3 && ex.web_pb_npart() === 4 && JSON.stringify(notes(GAJO, 1, 0)) === g1 && JSON.stringify(notes(GAJO, 2, 0)) === g2);
+
+  // la pantalla: costo de dibujarla
+  goScr(3); ex.web_pl_set(2, 0); render(800);
+  let t0 = performance.now(); for (let i = 0; i < 20; i++) ex.web_pb_redraw(); const msW = (performance.now() - t0) / 20, pxW = ex.web_pl(12);
+  playFrom(0); waitAt(0, 0, 6); render(50); png("loop-rueda-play");
+  t0 = performance.now(); for (let i = 0; i < 20; i++) ex.web_pb_redraw(); const msP = (performance.now() - t0) / 20;
+  stop(); tap(PB.OCTU); render(100); png("loop-rollo-toma");
+  t0 = performance.now(); for (let i = 0; i < 20; i++) ex.web_pb_redraw(); const msR = (performance.now() - t0) / 20;
+  tap(PB.OCTD);
+  check("LOOP: dibujar la rueda (medida en el PC, no en el FM-1)", msW > 0, `rueda ${msW.toFixed(2)} ms (${pxW} px de arcos) · sonando ${msP.toFixed(2)} ms · rollo ${msR.toFixed(2)} ms`);
+  console.log(`pibot: LOOP memoria: notas y llaves ${ex.web_pl(17)} B · reproducción y grabación ${ex.web_pl(18)} B · pantalla ${ex.web_pl(19)} B · deshacer +${ex.web_pl(20)} B · bloque en la flash ≤ ${ex.web_pl(21)} B`);
+
+  stop(); ex.web_pl_clear(); ex.web_pl_bpm(90); ex.web_pb_set_mel(0); goScr(0);
 }
 
 // ---- (Port 29) la página: el pie es de πbot (su versión, su autor) y mantiene los créditos de Skiff, Felucca y X0X ----
