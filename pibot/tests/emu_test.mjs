@@ -1235,6 +1235,37 @@ render(4000);
   tap(PB.HOME); render(100);
 }
 
+// ---- (Port 31, v4.61) el idioma: GLO P2, K4; la pantalla en inglés (pibot/i18n/strings.json); va en el autoguardado ----
+{
+  const PB = { ENV: 2, GLO: 5, HOME: 6 };
+  const foot = (k) => cstr(ex.web_pb_foot(k)), footT = (k) => cstr(ex.web_pb_foot_tr(k));
+  const grp = (g) => { for (let i = 0; i < 4 && ex.web_pb_grp() !== g; i++) { ex.web_enc(0, 1); render(80); } };
+  const tr = (s) => { const b = Buffer.from(s + "\0", "utf8"), p = ex.web_pb_scratch(); new Uint8Array(mem.buffer, p, b.length).set(b); return cstr(ex.web_pb_tr(p)); };
+  tap(PB.HOME); tap(PB.GLO); tap(PB.GLO); grp(1); render(100);
+  const k4 = foot(3);
+  turn(EN.K4, 1); render(100);
+  check("v4.61: GLO P2, K4 Idioma: cambia a inglés", k4 === "Idioma=español" && ex.web_pb_lang() === 1 && footT(3) === "Language=English", `${k4} → ${footT(3)}`);
+  png("v461-glo-en");
+  tap(PB.HOME); tap(PB.ENV); render(100);
+  const env = [0, 1, 2, 3].map((k) => footT(k).split("=")[0]);
+  check("v4.61: ENV en inglés: Attack, Decay, Sustain, Release", env.join(",") === "Attack,Decay,Sustain,Release", env.join(","));
+  png("v461-env-en");
+  check("v4.61: plantillas y trozos: «8 compases» → «8 bars», «Coro 2/2» → «Chorus 2/2»", tr("8 compases") === "8 bars" && tr("Coro 2/2") === "Chorus 2/2", `${tr("8 compases")} · ${tr("Coro 2/2")}`);
+  tap(PB.HOME); render(100); png("v461-home-en");
+  render(4000);
+  const nor = new Uint8Array(mem.buffer, ex.web_nor(), ex.web_nor_size()).slice();
+  const { instance: i2 } = await WebAssembly.instantiate(bytes, { wasi_snapshot_preview1: wasi, env: wasi });
+  const e2 = i2.exports;
+  if (e2._initialize) e2._initialize();
+  e2.web_nor_erase();
+  new Uint8Array(e2.memory.buffer, e2.web_nor(), e2.web_nor_size()).set(nor);
+  e2.web_boot();
+  check("v4.61: al encender otra vez sigue en inglés (autoguardado)", e2.web_pb_lang() === 1, `${e2.web_pb_lang()}`);
+  tap(PB.GLO); tap(PB.GLO); grp(1); turn(EN.K4, 1); render(100);
+  check("v4.61: … y vuelve a español; en español no se traduce nada", ex.web_pb_lang() === 0 && tr("8 compases") === "8 compases" && footT(3) === "Idioma=español", footT(3));
+  tap(PB.HOME); render(100);
+}
+
 // ---- (Port 29) la página: el pie es de πbot (su versión, su autor) y mantiene los créditos de Skiff, Felucca y X0X ----
 {
   const page = wasmPath.replace(/felucca\.wasm$/, "index.html");

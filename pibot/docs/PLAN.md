@@ -28,7 +28,7 @@ secuenciador y su interfaz por los de πbot.
    - HOME P1 (lista de partes) dibujada con el sistema de dibujo de Skiff (`gfx.c`, sus fuentes y paletas);
    - PLAY toca la canción; batería de πbot por la pista 4.
 2. **Pantallas de πbot**, en este orden: SEQ (con REC paso a paso), HOME P2 pivote, HOME P3 batería, SAVE generador,
-   GLO, SEL mantenido, HOME P4 loop (Port 30: melodía grabada por gajo o toma, pista 5, 2 voces). Las reglas de diseño están en `prototype/HISTORIAL.md` (v4.50: tres reglas) y en el
+   GLO, SEL mantenido, HOME P4 loop (Port 30: melodía grabada por gajo o toma, pista 5, 2 voces), idioma español/inglés (Port 31, GLO P2). Las reglas de diseño están en `prototype/HISTORIAL.md` (v4.50: tres reglas) y en el
    prototipo mismo, que es la referencia de comportamiento.
 3. **Sonido.** Cada instrumento de πbot a un motor y preset de Skiff (tabla abajo); FX de πbot a los buses de
    Skiff; LFO y ENV a su matriz de modulación donde se pueda; segundo núcleo encendido por defecto.

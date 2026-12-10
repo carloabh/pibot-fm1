@@ -819,3 +819,19 @@ se tocó (177/177).
 - ENV: si dos tramos quedan juntos, un solo rótulo ("A·D").
 - La fuente de πbot trae ahora "›" (código 0x9B).
 - Prueba nueva: dónde sale MELODÍA, el nombre de K1 en HOME, SEQ y SAVE, y las palabras de la ENV.
+
+### 31.2 · v4.61: el idioma
+- GLO P2 (interpretación), K4 Idioma: español o inglés. Cambia a cada paso de la perilla, con un aviso.
+- El código sigue escribiendo en español; la traducción ocurre al dibujar. `pb_txt` (por donde pasan `pb_text`,
+  `pb_w` y `pb_clip`) llama a `pb_tr` (`app/pibot_i18n.c`); en español no hace nada. `pb_clip` traduce una sola vez
+  y recorta lo traducido.
+- El diccionario es el mismo del prototipo (`i18n/strings.json`): `tools/gen_strings.py` lo convierte en un
+  encabezado C al compilar (565 palabras, 80 plantillas, unos 22 KB de constantes). `pb_tr` prueba como el `trTry`
+  del prototipo: entero (con «pantalla|texto» primero: Tono es Key en HOME y Tone en FX), plantillas, trozos, número
+  al final, prefijos, paréntesis, palabra por palabra. La memoria de trabajo es fija (16 niveles de 96 bytes), sin
+  recursión profunda en la pila.
+- En inglés cambian también las abreviaturas de sección (V, Pr, Ch, Br) y la "c" de compás en la rueda del LOOP ("b").
+- El idioma va en el autoguardado (bit 5 del byte de ajustes; el registro no cambia de versión) y sólo se lee de ahí:
+  abrir una canción guardada no cambia el idioma del aparato.
+- Prueba nueva: la perilla, el pie de GLO y de la ENV en inglés, plantillas y trozos, el idioma tras volver a
+  encender, y la vuelta a español.

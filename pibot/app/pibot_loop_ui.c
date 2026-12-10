@@ -653,7 +653,7 @@ static void pl_legend(uint32_t g, pb_slot *L)    /* loopLegend */
         strcpy(gv, F.q.ok ? PB_RABBR[pb.song.prog[F.q.prog].role % PV_NROLES] : "\xE2\x80\x94");
         if (F.q.ok) {
             pb_num(F.q.loop + 1u, gv + strlen(gv));
-            strcat(gv, " c");
+            strcat(gv, pb_lang ? " b" : " c");   /* (Port 31, v4.61) compás: bar */
             pb_num((F.c - F.q.x * PL_LQ) / ((uint32_t)pv_meter_bar(pb.song.meter) * PL_LQ) + 1u, gv + strlen(gv));
         }
         L[0] = (pb_slot){"Gira", gv, 0};

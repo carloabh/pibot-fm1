@@ -141,10 +141,10 @@ static const struct { uint8_t u[3]; char c; } PB_U3[] = {
     {{0xE2, 0x80, 0xBA}, '\x9B'}};                                 /* (Port 31) › */
 static const char *pb_txt(const char *s)
 {
-    static char b[4][64];
+    static char b[4][PB_TRN];
     static uint32_t k;
     char *o = b[k++ & 3u], *e = o + sizeof b[0] - 1;
-    const uint8_t *p = (const uint8_t *)s;
+    const uint8_t *p = (const uint8_t *)pb_tr(s);             /* (Port 31) en el idioma de la pantalla */
     while (*p && o < e) {
         uint32_t i;
         if (*p < 0x80u) {
@@ -177,7 +177,7 @@ static int pb_is_arrow(char c) { return c == '\x88' || c == '\x89'; }
 /* ancho de un texto ya convertido, con las flechas dibujadas */
 static int32_t pb_wc(const aafont_t *f, const char *t)
 {
-    char seg[64];
+    char seg[PB_TRN];
     int32_t w = 0;
     uint32_t n = 0;
     for (;; t++) {
@@ -212,7 +212,7 @@ static int32_t pb_text(int32_t x, int32_t y, const aafont_t *f, const char *s, u
 {
     const char *t = pb_txt(s);
     int32_t w = pb_wc(f, t);
-    char seg[64];
+    char seg[PB_TRN];
     uint32_t n = 0;
     if (al == 'r')
         x -= w;
@@ -237,12 +237,15 @@ static int32_t pb_w(const aafont_t *f, const char *s) { return pb_wc(f, pb_txt(s
 /* recorta con … hasta que quepa en max */
 static void pb_clip(int32_t x, int32_t y, const aafont_t *f, const char *s, uint16_t fg, uint16_t bg, int32_t max)
 {
-    char b[48];
-    size_t n = strlen(s);
+    char b[PB_TRN];
+    size_t n;
+    s = pb_tr(s);                                        /* (Port 31) se traduce una vez y se recorta lo traducido */
+    n = strlen(s);
     if (n >= sizeof b - 4u)
         n = sizeof b - 4u;
     memcpy(b, s, n);
     b[n] = 0;
+    pb_tr_raw = 1;
     while (n > 1u && pb_w(f, b) > max) {
         do
             n--;
@@ -250,6 +253,20 @@ static void pb_clip(int32_t x, int32_t y, const aafont_t *f, const char *s, uint
         memcpy(b + n, "\xE2\x80\xA6", 4);
     }
     pb_text(x, y, f, b, fg, bg, 'l');
+    pb_tr_raw = 0;
+}
+/* (Port 31) la pantalla, para las palabras que cambian según dónde están (pibot_i18n.c): como st.screen del prototipo */
+static const char *pb_tr_ctx(void)
+{
+    if (pu.scr == PB_PAR && pu.pfam == PB_FX)
+        return pu.ppage == 0u ? "dly" : pu.ppage == 1u ? "rvb" : "";
+    if (pu.scr == PB_EDIT && pu.epage == 2u)
+        return "sndd";
+    if (pu.scr == PB_GLO)
+        return "glo";
+    if (pu.scr == PB_SAVE && pu.spage == PB_GEN)
+        return "gen";
+    return "";
 }
 
 static void pb_tri(int32_t x, int32_t y, int32_t h, uint16_t c)     /* ▶ (la fuente no lo trae): alto h, punta a la derecha */
@@ -1423,6 +1440,8 @@ static uint32_t pb_glo_rows(uint32_t page, pb_grow *R)
         pb_snum(pb.oct, R[n++].v);
         R[n] = (pb_grow){"Arte al tocar", "", 3, 1};
         strcpy(R[n++].v, PB_ART_MODES[pb.art % 3u]);
+        R[n] = (pb_grow){"Idioma", "", 4, 1};            /* (Port 31, v4.61) */
+        strcpy(R[n++].v, pb_lang ? "English" : "español");
     }
     return n;
 }
@@ -1496,7 +1515,9 @@ static void pb_draw_glo(void)
 /* P1 canciones (las de fábrica; guardar llega con el hito 4), P2 plantillas de estructura, P3 generador */
 static const char *const PB_GEN_SHORT[] = {"pop", "rock", "altern.", "shoegaze", "dream", "pedal", "mediant.", "neoclás.",
                                            "jazz", "neo soul", "rap"};
-static const char *const PB_RABBR[PV_NROLES] = {"In", "V", "P", "C", "Pt", "S", "O"};
+static const char *const PB_RABBR_ES[PV_NROLES] = {"In", "V", "P", "C", "Pt", "S", "O"},
+                         *const PB_RABBR_EN[PV_NROLES] = {"In", "V", "Pr", "Ch", "Br", "S", "O"};   /* (Port 31, v4.61) */
+#define PB_RABBR (pb_lang ? PB_RABBR_EN : PB_RABBR_ES)   /* la abreviatura de cada sección, según el idioma */
 static pv_song pb_tmp_song;                       /* para leer el nombre de una canción de fábrica */
 /* pibot_store.c (incluido después de storage.c): guardar y leer la canción en la flash */
 static int pb_save_song(void);
@@ -3167,6 +3188,7 @@ static void pb_legend(uint32_t g, pb_slot *L)
             if (g == 1u) {
                 L[1] = (pb_slot){"Octava", tr, 0};
                 L[2] = (pb_slot){"Arte", PB_ART_MODES[pb.art % 3u], 0};
+                L[3] = (pb_slot){"Idioma", pb_lang ? "English" : "español", 0};
             }
             else {
                 L[0] = (pb_slot){"Metro", pb.metro ? "sí" : "no", 0};
@@ -4448,6 +4470,10 @@ static void pb_glo_turn(uint32_t k, int32_t d, uint32_t g)
             pb.oct = (int8_t)(o < -2 ? -2 : o > 2 ? 2 : o);
         } else if (g == 1u && k == 3u)            /* arte al tocar: nunca, en vivo, siempre */
             pb.art = (uint8_t)((pb.art + 3u + (d > 0 ? 1u : 2u)) % 3u);
+        else if (g == 1u && k == 4u) {            /* (Port 31, v4.61) el idioma de la pantalla: cambia a cada paso */
+            pb_lang = !pb_lang;
+            pb_toast(pb_lang ? "language: English" : "idioma: español");
+        }
         return;
     }
     if (g == 0u && k == 4u) {                     /* la cuenta de entrada: sin, 1 o 2 compases */
