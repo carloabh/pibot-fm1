@@ -64,7 +64,7 @@ static struct {
     uint8_t spage, scur, tsel;               /* SAVE: la página, la canción y la plantilla elegidas */
     uint8_t sel_down;                        /* SEL apretado: desde sel_t; al soltar sin usarlo, cambia el teclado */
     uint32_t sel_t;
-    uint8_t gpage;                           /* GLO: 0 canción, 1 interpretación */
+    uint8_t gpage;                           /* GLO: 0 canción, 1 interpretación, 2 acerca de */
     int8_t transp;                           /* GLO: cuánto se transpuso la canción (sólo para mostrarlo) */
     uint32_t flash_until;                    /* al cambiar de página, el encabezado muestra las páginas un momento */
     uint8_t kill;                            /* borrar: "sí" puesto, OCT+ confirma */
@@ -569,8 +569,8 @@ static uint32_t pb_grp_count(void)
         return pu.epage < 2u ? 2u : 1u;          /* (P4, el bajo: sólo macros) */
     if (pu.scr == PB_PAR)
         return pb_pp()->ng;
-    if (pu.scr == PB_GLO)                       /* canción: 2 grupos; interpretación: uno */
-        return 2u;
+    if (pu.scr == PB_GLO)                       /* canción e interpretación: 2 grupos; acerca de: uno */
+        return pu.gpage == 2u ? 1u : 2u;
     if (pu.scr == PB_SEQ)                       /* la sección y cada acorde: 3 grupos; "+" y la nueva, uno */
         return pb.seqnew ? 1u : pb.csel < (int)pb.song.prog[pb.sprog].n ? 3u : 1u;
     if (pu.scr == PB_PIVOT)
@@ -664,8 +664,10 @@ static void pb_head(const char *name, const char *ctx, const char *right, uint16
     if (pu.scr != PB_SEQ) {                              /* la página, sólo donde hay más de una */
         pg[1] = (char)('1' + (pu.scr == PB_GLO ? pu.gpage : pu.scr == PB_SAVE ? pu.spage : pu.scr == PB_EDIT ? pu.epage
                               : pu.scr == PB_PAR ? pu.ppage : pu.scr == PB_ARP ? pu.apage : pu.scr));
-        if (pu.scr == PB_GLO || pu.scr == PB_ARP)
+        if (pu.scr == PB_ARP)
             pg[3] = '2';
+        if (pu.scr == PB_GLO)                            /* (v4.64) */
+            pg[3] = '3';
         if (pu.scr == PB_EDIT)
             pg[3] = '4';
         if (pu.scr == PB_PAR)
@@ -1453,11 +1455,26 @@ static void pb_draw_seq(void)
     pb_text(230, 197, &AF_S, b, PB_INK, PB_BG, 'r');
 }
 
+static const uint8_t PB_BIG[4][7] = {           /* π b o t, 5 x 7 (bit 4 a la izquierda) */
+    {0x00, 0x1F, 0x0A, 0x0A, 0x0A, 0x0A, 0x13},
+    {0x10, 0x10, 0x1E, 0x11, 0x11, 0x11, 0x1E},
+    {0x00, 0x00, 0x0E, 0x11, 0x11, 0x11, 0x0E},
+    {0x08, 0x08, 0x1E, 0x08, 0x08, 0x09, 0x06}};
 /* ------------------------------------------------------------------ GLO --- */
-/* los ajustes de la canción y de la interpretación (drawGlo del prototipo): dos páginas, la otra plegada en su título.
- * Cada fila dice su perilla si está en el grupo de abajo; la girada, en verde */
+/* (Port 33, v4.64–v4.65) los ajustes de la canción, de la interpretación y "acerca de" (drawGlo del prototipo): tres
+ * páginas; la página va en el encabezado, como en las demás. Las filas salen de pb_glo_rows (GLO_ROWS del prototipo), y
+ * de ahí también el pie y la línea de ayuda, así los tres dicen lo mismo. K1 es fijo en la página: el tempo en P1, el
+ * metrónomo en P2, en los dos grupos */
 static const char *const PB_NAMINGS[2] = {"pop", "clásico"};
-typedef struct { const char *l; char v[28]; uint8_t k, g; } pb_grow;
+#define PB_GBOTH 0xFFu                               /* la fila está en los dos grupos */
+typedef struct {
+    const char *l;                                   /* el rótulo de la lista */
+    char v[28];                                      /* su valor */
+    uint8_t k, g;                                    /* la perilla y el grupo (PB_GBOTH: los dos) */
+    const char *fl;                                  /* el rótulo corto del pie */
+    char fv[16];                                     /* el valor del pie */
+    const char *h;                                   /* qué hace (la línea de ayuda, al girarla) */
+} pb_grow;
 static void pb_snum(int32_t v, char *b)            /* +3, -2, 0 */
 {
     if (v > 0)
@@ -1466,41 +1483,80 @@ static void pb_snum(int32_t v, char *b)            /* +3, -2, 0 */
         *b++ = '-';
     pb_num((uint32_t)(v < 0 ? -v : v), b);
 }
-
+static const char *pb_semis(int32_t n, char *b)     /* "+1 semitono", "-2 semitonos" */
+{
+    int32_t a = n < 0 ? -n : n;
+    b[0] = 0;
+    if (n > 0)
+        strcat(b, "+");
+    else if (n < 0)
+        strcat(b, "-");
+    pb_num((uint32_t)a, b + strlen(b));
+    strcat(b, a == 1 ? " semitono" : " semitonos");
+    return b;
+}
 static uint32_t pb_glo_rows(uint32_t page, pb_grow *R)
 {
     uint32_t n = 0;
+#define PB_GROW(L, K, G, FL, H) (R[n] = (pb_grow){L, "", K, G, FL, "", H})
     if (page == 0u) {
-        R[n] = (pb_grow){"Tempo", "", 1, 0};
-        pb_num(pb.song.bpm, R[n].v);
+        PB_GROW("Tempo", 1, PB_GBOTH, "Tempo", "pulsos por minuto de toda la canción");
+        pb_num(pb.song.bpm, R[n].fv);
+        strcpy(R[n].v, R[n].fv);
         strcat(R[n++].v, " BPM");
-        R[n] = (pb_grow){"Transponer", "", 2, 0};
-        pb_snum(pu.transp, R[n].v);
-        strcat(R[n++].v, " semitonos");
-        R[n] = (pb_grow){"Al terminar", "", 3, 0};
-        strcpy(R[n++].v, pb.song.end_stop ? "se detiene" : "repite");
-        R[n] = (pb_grow){"Entrada", "", 4, 0};
-        strcpy(R[n++].v, pb.countin == 2u ? "2 compases" : pb.countin ? "1 compás" : "sin cuenta");
-        R[n] = (pb_grow){"Nombres", "", 2, 1};
-        strcpy(R[n++].v, PB_NAMINGS[pb.song.naming & 1u]);
-        R[n] = (pb_grow){"Métrica", "", 3, 1};
+        PB_GROW("Transponer", 2, 0, "Transp", "sube o baja toda la canción");
+        pb_semis(pu.transp, R[n].v);
+        pb_snum(pu.transp, R[n++].fv);
+        PB_GROW("Al terminar", 3, 0, "Final", "repite: vuelve al inicio · detiene: para");
+        strcpy(R[n].v, pb.song.end_stop ? "detiene" : "repite");
+        strcpy(R[n].fv, R[n].v);
+        n++;
+        PB_GROW("Cuenta", 4, 0, "Cuenta", "compases de cuenta antes de sonar");
+        strcpy(R[n].v, pb.countin == 2u ? "2 compases" : pb.countin ? "1 compás" : "no");
+        strcpy(R[n++].fv, pb.countin == 2u ? "2 comp." : pb.countin ? "1 comp." : "no");
+        PB_GROW("Nombres", 2, 1, "Nombre", "cómo se escriben los acordes");
+        strcpy(R[n].v, PB_NAMINGS[pb.song.naming & 1u]);
+        strcpy(R[n].fv, R[n].v);
+        n++;
+        PB_GROW("Compás", 3, 1, "Compás", "pulsos por compás de la canción");
         strcpy(R[n].v, pv_meter_name(pb.song.meter));
+        strcpy(R[n].fv, R[n].v);
         if (pb.song.meter == 2)
             strcat(R[n].v, " (dos pulsos)");
         n++;
-    } else {
-        R[n] = (pb_grow){"Metrónomo", "", 1, 0};
-        strcpy(R[n++].v, pb.metro ? "sí" : "no");
-        R[n] = (pb_grow){"Escala fija", "", 2, 0};
-        strcpy(R[n++].v, pb.lock ? "sí" : "no");
-        R[n] = (pb_grow){"Octava melodía", "", 2, 1};
-        pb_snum(pb.oct, R[n++].v);
-        R[n] = (pb_grow){"Arte al tocar", "", 3, 1};
-        strcpy(R[n++].v, PB_ART_MODES[pb.art % 3u]);
-        R[n] = (pb_grow){"Idioma", "", 4, 1};            /* (Port 31, v4.61) */
-        strcpy(R[n++].v, pb_lang ? "English" : "español");
+    } else if (page == 1u) {
+        PB_GROW("Metrónomo", 1, PB_GBOTH, "Metro", "clic en cada pulso");
+        strcpy(R[n].v, pb.metro ? "sí" : "no");
+        strcpy(R[n].fv, R[n].v);
+        n++;
+        PB_GROW("Escala fija", 2, 0, "Escala", "la melodía no sale de la escala");
+        strcpy(R[n].v, pb.lock ? "sí" : "no");
+        strcpy(R[n].fv, R[n].v);
+        n++;
+        PB_GROW("Octava melodía", 2, 1, "Octava", "corre el teclado de la melodía");
+        pb_snum(pb.oct, R[n].v);
+        strcpy(R[n].fv, R[n].v);
+        n++;
+        PB_GROW("Arte al tocar", 3, 1, "Arte", "dibujo en pantalla mientras suena");
+        strcpy(R[n].v, PB_ART_MODES[pb.art % 3u]);
+        strcpy(R[n].fv, R[n].v);
+        n++;
+        PB_GROW("Idioma de pantalla", 4, 1, "Idioma", "idioma de la pantalla");   /* (Port 31, v4.61) */
+        strcpy(R[n].v, pb_lang ? "English" : "español");
+        strcpy(R[n].fv, R[n].v);
+        n++;
     }
+#undef PB_GROW
     return n;
+}
+/* el pie de GLO: las filas del grupo g (y las de los dos) */
+static void pb_glo_legend(uint32_t g, pb_slot *L)
+{
+    static pb_grow R[8];
+    uint32_t i, n = pb_glo_rows(pu.gpage, R);
+    for (i = 0; i < n; i++)
+        if ((R[i].g == g || R[i].g == PB_GBOTH) && R[i].k >= 1u && R[i].k <= 4u)
+            L[R[i].k - 1u] = (pb_slot){R[i].fl, R[i].fv, 0};
 }
 
 /* las baterías que no existen en la métrica: callan (meterSet del prototipo). b: "6/8: jazz, rock no existe · 2 partes callan" */
@@ -1534,38 +1590,60 @@ static uint32_t pb_meter_mute(char *b, uint32_t full)
     return mute;
 }
 
+/* (Port 33, v4.65) la línea de ayuda: siempre en el mismo lugar, gris, «BOTÓN acción · BOTÓN acción» (hint del
+ * prototipo) */
+static void pb_hint(const char *s, uint16_t c) { pb_clip(8, 200, &AF_S, s, c, PB_BG, 224); }
+#ifndef PIBOT_VERSION
+#define PIBOT_VERSION "?"
+#endif
 static void pb_draw_glo(void)
 {
-    static const char *const TITLE[2] = {"CANCIÓN", "INTERPRETACIÓN"};
+    static const char *const NAME[3] = {"canción", "interpretación", "acerca de"};
     pb_grow R[8];
-    uint32_t page, i, n, G = pb_grp();
-    int32_t y = 32;
+    uint32_t i, n, G = pb_grp();
+    int32_t y = 40;
+    const char *help = 0;
     char b[64];
-    pb_head("GLO", pu.gpage ? "interpretación" : "canción", 0, PB_GRAY);
-    for (page = 0; page < 2u; page++) {
-        uint32_t on = page == pu.gpage;
-        if (on)
-            cv_rect(0, y - 12, 240, 16, PB_SELBG);
-        pb_text(8, y + 1, &AF_S, TITLE[page], on ? PB_INK : PB_GRAY, on ? PB_SELBG : PB_BG, 'l');
-        if (!on)
-            pb_text(232, y + 1, &AF_S, "GLO ›", PB_GRAY, PB_BG, 'r');
-        y += 17;
-        if (!on)
-            continue;
-        n = pb_glo_rows(page, R);
-        for (i = 0; i < n; i++) {
-            uint32_t inf = R[i].g == G || (page == 0u && R[i].k == 1u), hot = inf && pb_hot(R[i].k);
-            uint16_t c = hot ? PB_ACC : inf ? PB_INK : PB_GRAY;
-            char kk[4] = "K1";
-            kk[1] = (char)('0' + R[i].k);
-            pb_text(16, y, &AF_S, R[i].l, c, PB_BG, 'l');
-            pb_text(212, y, &AF_S, R[i].v, c, PB_BG, 'r');
-            pb_text(232, y, &AF_S, inf ? kk : "·", hot ? PB_ACC : PB_GRAY, PB_BG, 'r');
-            y += 15;
+    pb_head("GLO", NAME[pu.gpage % 3u], 0, PB_GRAY);
+    if (pu.gpage == 2u) {                         /* (v4.64) acerca de: la firma, la versión y los créditos */
+        static const char *const ROW[5][2] = {{"Versión", ""}, {"Base", "Skiff (fork)"}, {"Autor", "Carlo Alarcón"},
+                                             {"Código", "carloabh/pibot-fm1"}, {"Gracias", "Skiff · JAZZY"}};
+        uint32_t k, r, j;
+        for (k = 0; k < 4u; k++)                  /* πbot: las letras de píxel del arranque, de 2 px */
+            for (r = 0; r < 7u; r++)
+                for (j = 0; j < 5u; j++)
+                    if (PB_BIG[k][r] >> (4u - j) & 1u)
+                        cv_rect(74 + (int32_t)(k * 24u + j * 4u), 34 + (int32_t)r * 3, 4, 3, PB_ACC);
+        pb_text(120, 71, &AF_S, "Modular Formulaic Song Builder", PB_INK, PB_BG, 'c');
+        pb_text(120, 84, &AF_S, "by CCMUTE", PB_GRAY, PB_BG, 'c');
+        y = 104;
+        for (i = 0; i < 5u; i++) {
+            pb_text(16, y, &AF_S, ROW[i][0], PB_GRAY, PB_BG, 'l');
+            if (i == 0u) {
+                strcpy(b, "v" PIBOT_VERSION " · M-VAVE FM-1");
+                pb_text(224, y, &AF_S, b, PB_INK, PB_BG, 'r');
+            } else
+                pb_text(224, y, &AF_S, ROW[i][1], PB_INK, PB_BG, 'r');
+            y += 16;
         }
+        return;
+    }
+    n = pb_glo_rows(pu.gpage, R);
+    for (i = 0; i < n; i++) {
+        uint32_t inf = R[i].g == G || R[i].g == PB_GBOTH, hot = inf && pb_hot(R[i].k);
+        uint16_t c = hot ? PB_ACC : inf ? PB_INK : PB_GRAY;
+        char kk[4] = "K1";
+        kk[1] = (char)('0' + R[i].k);
+        if (hot)
+            help = R[i].h;
+        pb_text(12, y, &AF_S, R[i].l, c, PB_BG, 'l');
+        pb_text(212, y, &AF_S, R[i].v, c, PB_BG, 'r');
+        pb_text(232, y, &AF_S, inf ? kk : "·", hot ? PB_ACC : PB_GRAY, PB_BG, 'r');
+        y += 17;
     }
     if (pu.gpage == 0u && pb_meter_mute(b, 1))
-        pb_clip(8, 196, &AF_S, b, PB_ORNG, PB_BG, 224);
+        pb_clip(8, 184, &AF_S, b, PB_ORNG, PB_BG, 224);
+    pb_hint(help ? help : "GLO otra vez: siguiente página", help ? PB_INK : PB_GRAY);
 }
 
 /* ----------------------------------------------------------------- SAVE --- */
@@ -3237,33 +3315,9 @@ static void pb_legend(uint32_t g, pb_slot *L)
         L[0].l = "Elige";
         return;
     }
-    if (pu.scr == PB_GLO) {                                  /* el tempo en los dos grupos (en el prototipo sólo se ve en el 2) */
-        static char bp[8], tr[8];
+    if (pu.scr == PB_GLO) {                                  /* (Port 33, v4.65) de las mismas filas que la lista */
         L[0].l = "";
-        if (pu.gpage) {
-            pb_snum(pb.oct, tr);
-            if (g == 1u) {
-                L[1] = (pb_slot){"Octava", tr, 0};
-                L[2] = (pb_slot){"Arte", PB_ART_MODES[pb.art % 3u], 0};
-                L[3] = (pb_slot){"Idioma", pb_lang ? "English" : "español", 0};
-            }
-            else {
-                L[0] = (pb_slot){"Metro", pb.metro ? "sí" : "no", 0};
-                L[1] = (pb_slot){"Escala", pb.lock ? "sí" : "no", 0};
-            }
-            return;
-        }
-        pb_num(pb.song.bpm, bp);
-        L[0] = (pb_slot){"Tempo", bp, 0};
-        if (g == 1u) {
-            L[1] = (pb_slot){"Nombres", PB_NAMINGS[pb.song.naming & 1u], 0};
-            L[2] = (pb_slot){"Métrica", pv_meter_name(pb.song.meter), 0};
-        } else {
-            pb_snum(pu.transp, tr);
-            L[1] = (pb_slot){"Transp", tr, 0};
-            L[2] = (pb_slot){"Final", pb.song.end_stop ? "detiene" : "repite", 0};
-            L[3] = (pb_slot){"Entrada", pb.countin == 2u ? "2 comp." : pb.countin ? "1 comp." : "no", 0};
-        }
+        pb_glo_legend(g, L);
         return;
     }
     if (pu.scr == PB_SEQ) {                                  /* la sección, un acorde o "+" */
@@ -3424,6 +3478,10 @@ static uint32_t pb_footer_legend(pb_slot *L, char (*nm)[16])
     pb_legend(pb_grp(), L);
     return gn;
 }
+static int pb_no_knobs(const pb_slot *L, uint32_t gn)   /* (Port 33, v4.65) la página no tiene perillas: sin pie */
+{
+    return gn <= 1u && !L[0].l[0] && !L[1].l[0] && !L[2].l[0] && !L[3].l[0];
+}
 static void pb_footer(void)
 {
     pb_slot L[4];
@@ -3432,7 +3490,8 @@ static void pb_footer(void)
     if (pb_shift_view()) {
         pb_shift_panel(L);
         gn = 1;
-    }
+    } else if (pb_no_knobs(L, gn))
+        return;
     if (gn > 1u) {
         int32_t x0 = 64, w = 172, gap = 4, sw = (w - gap * ((int32_t)gn - 1)) / (int32_t)gn;
         for (i = 0; i < gn; i++)
@@ -4021,11 +4080,6 @@ static void pb_draw_art(void)
 #define PB_BOOT_MS 2600u
 static struct { uint8_t on; } pb_boot = {1};
 static const char *const PB_LOGO[6] = {"      .", "   ___|___", " [=(o)=(o)=]", "    |   |", "    |   |", "   _|   |_"};
-static const uint8_t PB_BIG[4][7] = {           /* π b o t, 5 x 7 (bit 4 a la izquierda) */
-    {0x00, 0x1F, 0x0A, 0x0A, 0x0A, 0x0A, 0x13},
-    {0x10, 0x10, 0x1E, 0x11, 0x11, 0x11, 0x1E},
-    {0x00, 0x00, 0x0E, 0x11, 0x11, 0x11, 0x0E},
-    {0x08, 0x08, 0x1E, 0x08, 0x08, 0x09, 0x06}};
 #define PB_BOOT_INK PB_RGB(0x7C, 0xFF, 0xB2)
 #define PB_BOOT_GLOW PB_RGB(0x1E, 0x4A, 0x32)
 #define PB_BOOT_BG PB_RGB(0x0a, 0x12, 0x0d)
@@ -4043,6 +4097,12 @@ static void pb_boot_text(int32_t x, int32_t y, const char *s)   /* con su brillo
     pb_text(x - 1, y, &AF_S, s, PB_BOOT_GLOW, PB_BOOT_BG, 'l');
     pb_text(x + 1, y, &AF_S, s, PB_BOOT_GLOW, PB_BOOT_BG, 'l');
     pb_text(x, y, &AF_S, s, PB_BOOT_INK, PB_BOOT_BG, 'l');
+}
+static void pb_boot_ctext(int32_t x, int32_t y, const char *s)   /* centrado */
+{
+    pb_tr_raw = 1;                               /* (no se traduce) */
+    pb_boot_text(x - pb_w(&AF_S, s) / 2, y, s);
+    pb_tr_raw = 0;
 }
 static void pb_draw_boot(void)
 {
@@ -4080,10 +4140,12 @@ static void pb_draw_boot(void)
                                 cv_rect(x - 1, yy - 1, 6, 6, PB_BOOT_GLOW);
                         }
     }
-    if (t > 1100u)
-        pb_boot_text(50, 192, "firmware de acordes · FM-1");
-    if (t > 1400u)
-        pb_boot_text(50, 214, (t * 5u / 2000u) % 2u ? "> listo_" : "> listo");
+    if (t > 1100u)                               /* (Port 33, v4.64) la firma: igual en los dos idiomas */
+        pb_boot_ctext(120, 192, "Modular Formulaic Song Builder");
+    if (t > 1250u)
+        pb_boot_ctext(120, 205, "by CCMUTE");
+    if (t > 1500u)
+        pb_boot_text(50, 226, (t * 5u / 2000u) % 2u ? "> listo_" : "> listo");
 }
 
 static void pb_page(void)
@@ -4517,8 +4579,10 @@ static void pb_seq_oct(int d)
 /* GLO: canción K1 tempo · K2 transponer · K3 al terminar; grupo 2: K2 nombres · K3 métrica. Interpretación: K1 metrónomo */
 static void pb_glo_turn(uint32_t k, int32_t d, uint32_t g)
 {
+    if (pu.gpage == 2u)                           /* (v4.64) acerca de: sin perillas */
+        return;
     if (pu.gpage == 1u) {
-        if (g == 0u && k == 1u)                   /* el metrónomo (pb_tick, con el clic de Skiff) */
+        if (k == 1u)                              /* el metrónomo (pb_tick, con el clic de Skiff); K1 en los dos grupos */
             pb.metro = !pb.metro;
         else if (g == 0u && k == 2u)              /* escala fija: la melodía, a la escala de la tonalidad */
             pb.lock = !pb.lock;
@@ -5097,7 +5161,7 @@ static void pibot_input(void)
         }
         else if (b == B_GLO) {                    /* GLO: canción ↔ interpretación */
             if (pu.scr == PB_GLO)
-                pu.gpage = (uint8_t)!pu.gpage;
+                pu.gpage = (uint8_t)((pu.gpage + 1u) % 3u);   /* (v4.64) canción › interpretación › acerca de */
             else {
                 pb.seq = pb.rec = 0;
                 pu.scr = PB_GLO;

@@ -1278,6 +1278,25 @@ render(4000);
   tap(PB.HOME); render(100);
 }
 
+// ---- (Port 33, v4.64–v4.65) GLO: tres páginas (canción, interpretación, acerca de); la lista, el pie y la ayuda salen
+// de las mismas filas; K1 fijo en la página; acerca de, sin pie ----
+{
+  const PB = { GLO: 5, HOME: 6 };
+  const foot = (k) => cstr(ex.web_pb_foot(k));
+  const grp = (g) => { for (let i = 0; i < 4 && ex.web_pb_grp() !== g; i++) { ex.web_enc(0, 1); render(80); } };
+  tap(PB.HOME); tap(PB.GLO); render(100);
+  const p = [ex.web_pb_gpage()]; png("glo-p1");
+  const t0 = foot(0); grp(1); const t1 = foot(0); png("glo-p1-g2"); grp(0);
+  tap(PB.GLO); p.push(ex.web_pb_gpage()); const m0 = foot(0); grp(1); const m1 = foot(0); turn(EN.K3, 1); render(60); png("glo-p2-ayuda"); turn(EN.K3, -1); grp(0);
+  tap(PB.GLO); p.push(ex.web_pb_gpage()); render(100); png("glo-p3");
+  const empty = [0, 1, 2, 3].every((k) => foot(k) === "=");
+  tap(PB.GLO); p.push(ex.web_pb_gpage());
+  check("v4.64: GLO canción › interpretación › acerca de › canción", p.join() === "0,1,2,0", p.join());
+  check("v4.65: K1 fijo en la página: Tempo en P1 y Metro en P2, en los dos grupos", t0.startsWith("Tempo=") && t1 === t0 && m0.startsWith("Metro=") && m1 === m0, `${t0} ${t1} ${m0} ${m1}`);
+  check("v4.65: GLO acerca de no tiene perillas (sin pie)", empty);
+  tap(PB.HOME); render(100);
+}
+
 // ---- (Port 29) la página: el pie es de πbot (su versión, su autor) y mantiene los créditos de Skiff, Felucca y X0X ----
 {
   const page = wasmPath.replace(/felucca\.wasm$/, "index.html");
