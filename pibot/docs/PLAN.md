@@ -1,6 +1,6 @@
 # πbot en el FM-1: plan del port
 
-πbot existe hoy como prototipo de navegador (`prototype/pibot.html`, v4.59). El núcleo musical está en C99 sin memoria
+πbot existe hoy como prototipo de navegador (`prototype/pibot.html`, v4.61). El núcleo musical está en C99 sin memoria
 dinámica (`core/`, 177 pruebas). El firmware se construye sobre **Skiff** (fork de Felucca, GPL-3.0-only):
 de Skiff se toma lo resuelto en el aparato (hardware, cargador, motores, efectos, flash, simulador) y se reemplaza su
 secuenciador y su interfaz por los de πbot.

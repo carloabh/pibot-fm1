@@ -11,9 +11,11 @@ progresiones por estilo, batería curada por estilo y métrica, melodía encima.
 - `core/`: el núcleo musical en C99, sin malloc ni libc (acordes, voicing, partes, modulación, generador,
   batería, métrica). Es la fuente de verdad musical. Pruebas: `cc -std=c99 -Wall -O1 -o /tmp/tc tests/test_core.c
   core/pivot_core.c core/pivot_gen.c core/pivot_drum.c && /tmp/tc` (177 pruebas, deben pasar todas).
-- `prototype/`: el prototipo de navegador (v4.59). `pibot.html` se abre directo; `index.src.html` es su interfaz
+- `prototype/`: el prototipo de navegador (v4.61). `pibot.html` se abre directo; `index.src.html` es su interfaz
   (JS) y `wasm_api.c` el puente al núcleo. Es la referencia de comportamiento y diseño de cada pantalla.
   `HISTORIAL.md` explica cada versión y por qué.
+- `i18n/`: los textos de pantalla en español e inglés (`strings.json`, generado por `build_strings.py`; se edita ahí).
+  Lo usan el prototipo y el firmware, para que los idiomas no se separen.
 - `port/pibot_skiff.c`: la primera prueba del núcleo tocando con los motores de Skiff.
 - `docs/PLAN.md`: el plan del port, hitos y decisiones abiertas.
 - `tools/build_emu_wasi.sh`: compila el simulador de Skiff sin Emscripten.

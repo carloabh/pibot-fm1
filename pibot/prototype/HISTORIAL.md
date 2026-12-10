@@ -256,6 +256,31 @@ Tres reglas: si algo existe, se ve; el mismo gesto hace lo mismo en todas partes
 - Las tomas siguen a su parte al borrar, mover o insertar partes; los gajos siguen a su sección al borrar secciones. Cargar una canción de fábrica o aplicar una plantilla limpia el loop.
 - Para el port: la capa es independiente del núcleo (en el prototipo vive en JS). Nota = posición y duración en 1/24 de semicorchea, altura, fuerza, tonalidad y modo de grabación. Dos voces y una pista del FM-1.
 
+## Pulido de pantallas (v4.60)
+
+Viene de la revisión de diseño de todas las pantallas. Sólo presentación: no cambia sonido, funcionamiento ni formato de canción. Toma lo que el firmware ya hizo en Port 29.
+- Etiqueta del encabezado: MELODÍA sólo donde el modo del teclado importa (HOME y sus páginas, SEQ, LOOP). En las pantallas de sonido (EDIT, FX, ENV, ARP) ya no sale, y eso además evita los encabezados cortados con "…". En la LFO la etiqueta dice a qué se aplica (ACORDES, MELODÍA, BATERÍA, TODOS) y el título queda "LFO 1" / "LFO 2" (como Port 29). REC sigue mandando.
+- K1 siempre con nombre: Parte (HOME P1–P3), Acorde o Sección (SEQ), Elige (canciones y plantillas), Gira (LOOP), Nota (rollo). Un K1 sin valor se escribe en grande, como antes la flecha.
+- Vocabulario en español: Decay → Caída (también en las macros de Pluck y Campana), Sust. → Sostén, Rel. → Final, Gate → Largo, Rate → Paso, Veloc. → Rapidez (LFO, modulación y rasgueo), Pre → Pre-ret., hall → salón, chorus → coro, Esc. fija → Escala, Martillo → Martil. (sin achicar la letra), Nº → Idea. Swing queda (es el término de uso). Los nombres de preset no se tocan.
+- Filtro extra de EDIT como en Port 29: "Filtro", "F. corte", "F. reson.", "Drive"; los grupos de SELECT se llaman "sonido" y "filtro extra".
+- Textos: SEQ en el "+" dice "agregar al final"; HOME P2 "pivote Am D7 · al final"; HOME P3 dice "sin batería" en cada parte y la ayuda va en dos líneas; EDIT batería: "K1 o PRESETS: kit · ritmo: HOME P3" abajo, sin apretarse junto a los deslizadores; generador "OCT+ a la canción, tras parte N"; GLO "GLO ›" para la otra página; LOOP "fuerza 100" en vez de "f100", una vuelta vacía dice "vacía · REC y PLAY graban", el rollo dice "OCT− rueda", avisos de REC más cortos.
+- Gris tenue (#5f5e5a) fuera de los textos que informan: la tira de páginas, "SELECT", las perillas de GLO y los rótulos de frecuencia pasan a #888780. El tenue queda para líneas y para perillas sin uso. (Contraste medido en pantalla de computador; confirmar en el FM-1.)
+- ENV: si dos tramos quedan juntos (ataque y caída en 0 ms) se escribe "A·D" una sola vez.
+- No cambió: la pestaña de SEQ en blanco (es el foco del cursor, como la nota blanca del LOOP; el morado es "elegido" en listas); la vista previa de ARP P2 ya muestra acento, bajo y swing (con los valores de fábrica se ve igual que P1).
+
+## Idioma: español e inglés (v4.61)
+
+- GLO P2, grupo 2, K4 «Idioma»: español / English. Se guarda en el navegador (no en la canción) y vale para toda la pantalla del aparato. La página web alrededor del aparato sigue en español.
+- Cómo funciona: el código sigue escribiendo en español y la traducción ocurre al dibujar. `txt`, `clipTxt`, `fitTxt`, el pie y `measureText` pasan por `TT()`, así los anchos se miden ya traducidos. En español `TT` no hace nada: las pantallas en español quedan idénticas (comprobado comparando capturas).
+- El diccionario es `i18n/strings.json`, generado por `i18n/build_strings.py` (se edita ahí) y metido en la página por `build.sh`. Es el mismo archivo que debe usar el firmware, para que los dos idiomas no se separen.
+  - `words`: texto español entero → inglés. Una clave «pantalla|texto» gana sobre la general, para palabras que cambian según la pantalla: Tono es Key en HOME, Tone en FX (`dly|Tono`, `rvb|Tono`) y Tune en el kit (`sndd|Tono`); Final es Release en ENV y At end en GLO (`glo|Final`); Largo es Gate en ARP y Length en el generador (`gen|Largo`).
+  - `templates`: [español, inglés] con `{}` para cada parte variable, que a su vez se traduce («{} compases» → «{} bars», «pivote {}» → «pivot {}», «¿borrar {}?» → «delete {}?»).
+  - Si un texto no está entero ni calza con una plantilla, se prueba por trozos: separados por « · », «: », « — » o «, »; con un número al final («Coro 2/2»); con un prefijo de perilla o botón («K2 …», «SEL + …», «OCT+ …»); y al final palabra por palabra.
+- Las abreviaturas de sección cambian con el idioma (V, Pr, Ch, Br…) y en la rueda del LOOP el compás se escribe «b» (bar) en vez de «c».
+- Términos propios: gajo → slice, vuelta → pass, toma → take, sigue el tono → follow, la perilla de la rueda → Wheel. Se cambian en `build_strings.py`.
+- Revisión: se recorrieron todas las pantallas, grupos y perillas en inglés, y miles de acciones al azar, anotando todo texto que no se traducía. Lo que queda sin traducir son nombres que valen igual en los dos idiomas (acordes, grados, HOME, LFO, «post punk»).
+- Para el port: el núcleo no cambia (los nombres de sección también se traducen al dibujar). En el firmware conviene generar desde `strings.json` un encabezado C con los pares ordenados (para buscar por bisección) y las plantillas, y aplicar el mismo orden de búsqueda en la función que dibuja texto. El idioma va en las preferencias del aparato.
+
 ## Port 1: πbot suena en el simulador de Skiff
 
 - Con `PIBOT=1`, el simulador de Skiff toca πbot (`pibot/app/pibot_app.c`, compilado por `pibot/tools/build_emu.sh`): las
