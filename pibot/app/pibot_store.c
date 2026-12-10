@@ -4,12 +4,15 @@
  * Con PIBOT la interfaz de proyectos de Skiff no existe, así que sus cuatro espacios de proyecto son de πbot:
  *   OBJ_PROJECT0      la canción guardada (SAVE > canciones > guardar, SEL + SAVE)
  *   OBJ_PROJECT0 + 1  el autoguardado: lo último, para volver a encender donde se dejó
+ *   OBJ_PROJECT0 + 2  (Port 30) el LOOP de la guardada (pibot_loop.c pl_pack: atado a la canción por su firma)
+ *   OBJ_PROJECT0 + 3  (Port 30) el LOOP del autoguardado
  * El registro: "PIB1", la versión, el tamaño de pv_song, la canción, los sonidos y el teclado. */
 #define PB_ST_MAGIC 0x31424950u                  /* "PIB1" */
 #define PB_ST_VER 5u                             /* 2: con el ARP (la 1 se lee sin él); 3: con las LFO; 4: los tipos de FX;
                                                   * 5: el bajo */
 #define PB_ST_SAVED (OBJ_PROJECT0)
 #define PB_ST_AUTO (OBJ_PROJECT0 + 1u)
+#define PB_ST_LOOP(obj) ((obj) + 2u)            /* (Port 30) el bloque del loop de cada canción */
 #define PB_AUTO_IDLE_MS 3000u                    /* el autoguardado espera 3 s sin cambios (y sin nada sonando) */
 
 typedef struct {
@@ -38,6 +41,9 @@ static const uint8_t PB_ST_G[11] = {G_DTIME, G_DFDBK, G_DCOLOR, G_DMIX, G_RSIZE,
 _Static_assert(sizeof(pb_strec_t) <= ST_PAYLOAD_MAX, "la canción de πbot cabe en un objeto del almacén");
 
 static pb_strec_t pb_strec;
+static uint8_t pl_st_buf[PL_ST_MAX] __attribute__((aligned(4), section(".pool")));   /* (Port 30) */
+_Static_assert(PL_ST_MAX <= ST_PAYLOAD_MAX, "el loop de una canción cabe en un objeto del almacén");
+static uint32_t pb_st_obj;                       /* el último leído (pb_store_get) */
 static struct {
     uint32_t sig, seen, since;                   /* lo guardado / lo visto / desde cuándo no cambia */
 } pb_auto;
@@ -105,6 +111,7 @@ static uint32_t pb_song_sig(void)                /* FNV de la canción y de los 
     }
     for (i = 0; i < sizeof PB_ST_G; i++)
         h = (h ^ (uint16_t)song.g[PB_ST_G[i]]) * 16777619u;
+    h = (h ^ pl_data_hash()) * 16777619u;        /* (Port 30) el loop */
     return (h ^ (uint32_t)(uint8_t)pb.oct ^ pb.lock << 8 ^ (uint32_t)pb_kit << 9 ^ (uint32_t)(pb.metro | pb.countin << 1 | pb.art << 3) << 13) * 16777619u;
 }
 
@@ -146,7 +153,12 @@ static int pb_store_put(uint32_t obj)
             if (PB_ST_G[i] == G_RSIZE)
                 pb_strec.gp[i] = pb_frz.size;
     }
-    return st_save(obj, &pb_strec, sizeof pb_strec);
+    {
+        int r = st_save(obj, &pb_strec, sizeof pb_strec);
+        if (r)
+            return r;
+    }
+    return st_save(PB_ST_LOOP(obj), pl_st_buf, pl_pack(pl_st_buf, pl_song_hash(&pb.song)));   /* (Port 30) */
 }
 /* leer: 1 si hay una canción válida (queda en pb_strec), 0 si no */
 static int pb_store_get(uint32_t obj)
@@ -154,6 +166,7 @@ static int pb_store_get(uint32_t obj)
     int n;
     if (!flash_ok)
         return 0;
+    pb_st_obj = obj;
     n = st_load(obj, &pb_strec, sizeof pb_strec);
     if (n == (int)PB_ST_V1_SIZE && pb_strec.ver == 1u) {   /* la versión 1: sin ARP, el de siempre */
         pb_strec.arp = PB_ARP0;
@@ -174,6 +187,11 @@ static void pb_store_use(void)                   /* lo leído pasa a ser la canc
 {
     uint32_t d;
     pb.song = pb_strec.song;
+    {                                            /* (Port 30) su loop; sin bloque (o de otra canción), vacío */
+        int n = st_load(PB_ST_LOOP(pb_st_obj), pl_st_buf, sizeof pl_st_buf);
+        pl_unpack(pl_st_buf, n > 0 ? (uint32_t)n : 0u, pl_song_hash(&pb.song));
+        pl_fit_song();
+    }
     for (d = 0; d < 2u; d++) {
         uint32_t f = pb_strec.snd[2u * d] % PB_NFAM;
         pb_snd[d].fam = (uint8_t)f;
@@ -277,6 +295,7 @@ static void pb_store_sounds(void)
     pb_snd_apply(0);
     pb_snd_apply(1);
     pb_bass_apply();
+    pl_snd_apply();                              /* (Port 30) el sonido del loop */
     for (i = 0; i < 3u; i++) {
         track_t *t = &trk[PB_ST_TRK[i]];
         for (j = 0; j < P_COUNT; j++)            /* dentro de los rangos de Skiff (params.c TP) */

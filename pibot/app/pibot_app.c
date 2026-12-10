@@ -14,6 +14,7 @@
 #define PB_MEL_TRK 1u
 #define PB_DRUM_TRK 3u
 #define PB_BASS_TRK 2u                       /* (Port 22) el bajo, en su pista (si EDIT P4 no lo deja con los acordes) */
+#define PB_LOOP_TRK 4u                       /* (Port 30) el LOOP (pibot_loop.c), en la pista 5 (liviana) */
 #define PB_VEL_MEL 100u                      /* prototipo: noteOn(n, 100) en la melodía */
 #define PB_VEL_LIVE 85u                      /* prototipo: noteOn(x, 85) al tocar, 90 al reproducir */
 #define PB_VEL_PLAY 90u
@@ -723,7 +724,10 @@ static void pb_keys_time(uint32_t n)
     }
 }
 
-/* melodía: cada tecla, su nota (F3 + semitonos, por la octava); con la escala fija, a la escala de la tonalidad */
+/* melodía: cada tecla, su nota (F3 + semitonos, por la octava); con la escala fija, a la escala de la tonalidad.
+ * (Port 30) Con REC en LOOP, además se graba (pibot_loop.c) */
+static void pl_rec_on(uint32_t k, uint32_t note);
+static void pl_rec_off(uint32_t k);
 static void pb_mel_keys(uint32_t cur, uint32_t ch)
 {
     uint32_t k;
@@ -745,6 +749,7 @@ static void pb_mel_keys(uint32_t cur, uint32_t ch)
                 pb.lastname[strlen(pb.lastname)] = (char)('0' + (o < 0 ? 0 : o > 9 ? 9 : o));
             }
             pb_on(PB_MEL_TRK, (uint32_t)n, PB_VEL_MEL);
+            pl_rec_on(k, (uint32_t)n);
             pb_lfo_retrig(1);
             pb.ons++;
             pb.last[0] = 1;
@@ -752,6 +757,7 @@ static void pb_mel_keys(uint32_t cur, uint32_t ch)
         } else if (pb.melnote[k]) {
             pb_off(PB_MEL_TRK, pb.melnote[k]);
             pb.melnote[k] = 0;
+            pl_rec_off(k);
         }
     }
 }
@@ -769,6 +775,7 @@ static void pb_keys_off(void)
         if (pb.melnote[k]) {
             pb_off(PB_MEL_TRK, pb.melnote[k]);
             pb.melnote[k] = 0;
+            pl_rec_off(k);
         }
     }
 }
@@ -826,9 +833,15 @@ static void pb_drum_kit(uint32_t style)      /* antes de tocar la batería de es
 }
 
 /* ------------------------------------------------------------ la canción --- */
+/* (Port 30) el LOOP: pibot_loop.c, incluido después */
+static void pl_tick(void);
+static void pl_stop(void);
+static void pl_block(uint32_t n);
+static void pl_boot(void);
 static void pb_song_off(void)
 {
     uint32_t i;
+    pl_stop();
     pb_dyn = 100u;
     if (!pa.live)
         pa_stop();
@@ -855,6 +868,7 @@ static void pb_tick(void)
         transport_req = 2;
         return;
     }
+    pl_tick();                               /* (Port 30) el LOOP: sus notas de esta semicorchea */
     if (ev & PV_EV_CHORD) {                  /* acorde nuevo: suelta el anterior, el ARP toca el nuevo */
         static const uint8_t EN[4] = {100, 84, 114, 100};   /* (Port 22) media, suave, fuerte */
         uint32_t e = (pb.song.part[pb.pl.part % PV_MAX_PARTS].drum & PV_DRUM_ENERGY) >> PV_DRUM_ESHIFT;
@@ -1362,7 +1376,7 @@ static struct {
 static int pb_lfo_on(uint32_t i, uint32_t ti)    /* la LFO i mueve la pista ti */
 {
     const pb_lfoset *L = &pb_lfo[i];
-    uint32_t d = ti == PB_CHORD_TRK ? 0u : ti == PB_MEL_TRK ? 1u : 2u;
+    uint32_t d = ti == PB_CHORD_TRK ? 0u : ti == PB_MEL_TRK || ti == PB_LOOP_TRK ? 1u : 2u;   /* (el loop: con la melodía) */
     if (!L->depth || !(L->tgt == 3u || L->tgt == d))
         return 0;
     return !(d == 2u && L->dest == PB_LD_PIT);  /* la batería no tiene afinación */
@@ -1446,9 +1460,9 @@ static void pb_lfo_block(uint32_t n)
 /* (fuera del audio) la matriz de cada pista: un lugar por LFO que la mueve, con su destino; si no la mueve, libre */
 static void pb_lfo_slots(void)
 {
-    static const uint8_t T[3] = {PB_CHORD_TRK, PB_MEL_TRK, PB_DRUM_TRK};
+    static const uint8_t T[4] = {PB_CHORD_TRK, PB_MEL_TRK, PB_DRUM_TRK, PB_LOOP_TRK};
     uint32_t i, j, k;
-    for (j = 0; j < 3u; j++) {
+    for (j = 0; j < 4u; j++) {
         int16_t *p = trk[T[j]].p;
         for (i = 0; i < 2u; i++) {
             int16_t src = (int16_t)(MS_PB1 + i);
@@ -1474,6 +1488,7 @@ static void pb_lfo_slots(void)
 static void pibot_block(uint32_t n)
 {
     pb_transport(n);
+    pl_block(n);                             /* (Port 30) */
     pb_aud_block(n);
     pb_gen_block(n);
     pb_keys();
@@ -1488,6 +1503,7 @@ static uint32_t pb_boot_t0;
 static void pb_snd_apply(uint32_t dest);   /* (pibot_ui.c) */
 static void pb_snd_sends(uint32_t dest);
 static void pb_bass_apply(void);
+static void pl_snd_apply(void);
 static void pibot_boot(void)
 {
     uint32_t i, k;
@@ -1505,12 +1521,14 @@ static void pibot_boot(void)
         pb.idx[PB_BLACK_NOTE[i]] = (int8_t)i;
     }
     pv_factory_load(0, &pb.song);
+    pl_boot();                               /* (Port 30) el LOOP, vacío */
     host_tracks_init();                      /* pistas vacías: el secuenciador de Skiff no toca nada propio */
     pb_snd_apply(0);                         /* (Port 21) los sonidos de fábrica (pibot_ui.c pb_snd: Piano y Viento), */
     pb_snd_apply(1);                         /* con su volumen */
     pb_snd_sends(0);
     pb_snd_sends(1);
     pb_bass_apply();                         /* (Port 22) el bajo en su pista */
+    pl_snd_apply();                          /* (Port 30) el sonido del LOOP (pibot_loop_ui.c) */
     host_drums(&trk[PB_DRUM_TRK]);
     trk[PB_DRUM_TRK].p[P_LEVEL] = PB_LV_DRUM;
     song.g[G_BPM] = pb.song.bpm;

@@ -64,6 +64,7 @@ static uint8_t smk_ut_w, smk_ut_r;
 #undef main
 #if PIBOT
 #include "../../pibot/app/pibot_app.c"   /* (πbot) las teclas y la canción de πbot (pibot/tools/build_emu.sh) */
+#include "../../pibot/app/pibot_loop.c"  /* (πbot, Port 30) el LOOP: la melodía grabada encima */
 #endif
 
 /* ------------------------------------------------------------ the clock --- */
@@ -205,6 +206,7 @@ static int smk_trim_load(const uint8_t *rec) { (void)rec; return 0; }
 #include "../../firmware/src/ui_layer.c"
 #if PIBOT
 #include "../../pibot/app/pibot_ui.c"     /* (πbot) la pantalla y los controles de πbot */
+#include "../../pibot/app/pibot_loop_ui.c"   /* (πbot, Port 30) HOME P4: el LOOP */
 #define ui_input pibot_input              /* (πbot) en vez de la interfaz de Skiff (web_frame, web_ms) */
 #define ui_draw pibot_draw
 #endif
@@ -702,6 +704,7 @@ EXPORT uint32_t web_pb_gen_seed(void) { return pb_gen.seed; }
 EXPORT const char *web_pb_song_name(void) { return pb.song.name; }
 EXPORT uint32_t web_pb_mel(void) { return pb.mel; }   /* (πbot) SEL */
 EXPORT int32_t web_pb_oct(void) { return pb.oct; }
+EXPORT void web_pb_oct_set(int32_t o) { pb.oct = (int8_t)o; }   /* (πbot, Port 30) las pruebas: octava del teclado */
 EXPORT uint32_t web_pb_snd(uint32_t d) { return (uint32_t)pb_snd[d & 1u].fam << 8 | pb_snd[d & 1u].var; }   /* (πbot) EDIT */
 EXPORT uint32_t web_pb_trk_sound(uint32_t t) { return trk[t].eng_req | (uint32_t)trk[t].preset << 8 | (uint32_t)trk[t].p[P_VOICE] << 16; }
 EXPORT uint32_t web_pb_auto_ok(void) { return (uint32_t)pb_store_get(PB_ST_AUTO); }   /* (πbot) las pruebas */
@@ -771,6 +774,7 @@ EXPORT uint32_t web_pb_factory(uint32_t i)   /* (πbot) las pruebas: carga la ca
         return 0;
     pb_stop_now();
     pv_factory_load((int)i, &pb.song);
+    pl_clear();                                  /* (Port 30) como SAVE: sin loop */
     song.g[G_BPM] = pb.song.bpm;
     pb.part = 0;
     return 1;
@@ -851,6 +855,79 @@ EXPORT int32_t web_lim(uint32_t f) { return f == 1u ? (int32_t)song.master_q12 :
 EXPORT uint32_t web_pb_nfam(uint32_t f) { return f < PB_NFAM ? PB_FAMS[f].n : (uint32_t)PB_NFAM; }
 EXPORT void web_pb_set_mel(uint32_t on) { pb_set_mel(on); }
 EXPORT void web_pb_cut(uint32_t m) { perf_cut = (uint8_t)m; }   /* (πbot) las pruebas: las pistas mudas (bits) */
+/* (πbot, Port 30) el LOOP, para las pruebas */
+EXPORT int32_t web_pl(uint32_t f)
+{
+    switch (f) {
+    case 0: return pl.used;                       /* notas guardadas */
+    case 1: return (int32_t)pls.ons;              /* notas que sonaron */
+    case 2: return (int32_t)pls.drops;            /* perdidas por falta de voces */
+    case 3: return (int32_t)pls.peak;             /* máximo a la vez */
+    case 4: return (int32_t)pls.nv;               /* sonando ahora */
+    case 5: return pls.rec | pls.gajo << 1;
+    case 6: return lu.view;
+    case 7: return pl.follow;
+    case 8: return pl.vol;
+    case 9: return lu.cur;
+    case 10: return lu.note;
+    case 11: return lu.tgt.ty | lu.tgt.a << 8 | lu.tgt.b << 16;
+    case 12: return (int32_t)lu.px;               /* píxeles de arcos del último cuadro */
+    case 13: return pl.snd.fam << 8 | pl.snd.var;
+    case 14: return (int32_t)pls.logi;
+    case 15: return pu_u.n;                       /* pasos de deshacer */
+    case 16: return pl.qs | pl.qg << 8;
+    case 17: return (int32_t)sizeof pl;           /* la RAM del loop */
+    case 18: return (int32_t)sizeof pls;
+    case 19: return (int32_t)sizeof lu;
+    case 20: return (int32_t)(sizeof pb_undo - PB_NUNDO * sizeof(pv_song));   /* lo que el loop suma al deshacer */
+    case 21: return (int32_t)PL_ST_MAX;           /* el bloque en la flash, a lo más */
+    case 22: return (int32_t)pl_pack(pl_st_buf, 0);   /* el bloque de lo que hay */
+    case 23: return trk[PB_LOOP_TRK].eng_req | trk[PB_LOOP_TRK].preset << 8;
+    case 24: return lu.rot;
+    case 25: { pl_focus_t F; pl_focus(&F); return F.hit ? (int32_t)(F.hn | (uint32_t)F.hs << 8 | F.dist << 16) : -1; }
+    case 26: { pl_focus_t F; pl_focus(&F); return (int32_t)F.tot; }
+    case 27: return pls.lpos;
+    case 28: return pls.part | pls.loop << 8 | pls.have << 16;
+    case 29: return (int32_t)pl_tot();
+    }
+    return 0;
+}
+EXPORT int32_t web_pl_log(uint32_t i) { return pls.log[(pls.logi - 1u - i) & 63u]; }   /* las últimas que sonaron (0 la última) */
+EXPORT int32_t web_pl_slot(uint32_t ty, uint32_t a, uint32_t b) { int s = pl_find(ty, a, b); return s < 0 ? -1 : pl.n[s]; }
+EXPORT int32_t web_pl_note(uint32_t ty, uint32_t a, uint32_t b, uint32_t i, uint32_t f)   /* t, d, altura, fuerza, km */
+{
+    int s = pl_find(ty, a, b);
+    const pl_note *N;
+    if (s < 0 || i >= pl.n[s]) return -1;
+    N = &pl_notes((uint32_t)s)[i];
+    return f == 0u ? N->t : f == 1u ? N->d : f == 2u ? N->n : f == 3u ? N->v : pl.km[s];
+}
+EXPORT int32_t web_pl_put(uint32_t ty, uint32_t a, uint32_t b, uint32_t km, uint32_t t, uint32_t d, uint32_t n)   /* una nota */
+{
+    int s = pl_slot(ty, a, b, 1);
+    pl_note N = {(uint16_t)t, (uint16_t)d, (uint8_t)n, 100};
+    if (s < 0 || !pl_resize((uint32_t)s, pl.n[s] + 1u)) return -1;
+    pl_notes((uint32_t)s)[pl.n[s] - 1u] = N;
+    pl_sort(pl_notes((uint32_t)s), pl.n[s]);
+    pl.km[s] = (uint8_t)km;
+    pl_keys_sync();
+    pb_undo_prev = pb.song;
+    return pl.n[s];
+}
+EXPORT uint32_t web_pl_gated(uint32_t t)   /* las voces apretadas de la pista t */
+{
+    uint32_t i, n = 0;
+    for (i = 0; i < NVOICE; i++)
+        n += trk[t % NTRK].v[i].active && trk[t % NTRK].v[i].gate && trk[t % NTRK].v[i].stage != 4u;
+    return n;
+}
+EXPORT void web_pl_bpm(uint32_t b) { pb.song.bpm = (uint8_t)b; song.g[G_BPM] = (int16_t)b; pb_undo_prev = pb.song; }
+EXPORT void web_pl_clear(void) { pl_clear(); pl_keys_sync(); }
+EXPORT void web_pl_set(uint32_t f, int32_t v) { if (f == 0u) pl.follow = (uint8_t)v; if (f == 1u) pl.vol = (uint8_t)v; if (f == 2u) lu.cur = v; }
+EXPORT uint32_t web_pl_save(void) { return (uint32_t)pb_save_song(); }
+EXPORT uint32_t web_pl_load(void) { uint32_t r = (uint32_t)pb_load_saved(); pb_undo_clear(); return r; }
+EXPORT const char *web_pl_prog_name(uint32_t p) { return pb.song.prog[p % PV_MAX_PROGS].name; }
+EXPORT uint32_t web_pl_part_role(uint32_t i) { return pb.song.prog[pb.song.part[i].prog].role; }
 EXPORT uint32_t web_pb_arpn(void) { return pa.lastnote; }   /* (πbot) ARP: la última nota que encendió */
 EXPORT uint32_t web_pb_arp(uint32_t f) { const uint8_t *a = &pb_as.mode; return f < 5u ? a[f] : pu.apage; }   /* (πbot) */
 EXPORT int32_t web_tp(uint32_t t, uint32_t id) { return trk[t % NTRK].p[id % P_COUNT]; }   /* (πbot) FX ENV LFO */

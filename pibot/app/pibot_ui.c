@@ -35,10 +35,10 @@ static const char *const PB_NOTE[12] = {"C", "Db", "D", "Eb", "E", "F", "F#", "G
 static const char *const PB_MSHORT[PV_NMODES] = {"mayor", "menor", "dórico", "frigio", "lidio", "mixol."};
 
 /* las páginas de HOME (FAMILY.home del prototipo): canción, pivote, batería; HOME pasa a la siguiente, en loop */
-enum { PB_HOME, PB_PIVOT, PB_DRUM, PB_NSCR, PB_SEQ = PB_NSCR, PB_GLO, PB_SAVE, PB_EDIT, PB_PAR, PB_ARP };   /* fuera del loop de HOME */
+enum { PB_HOME, PB_PIVOT, PB_DRUM, PB_LOOP, PB_NSCR, PB_SEQ = PB_NSCR, PB_GLO, PB_SAVE, PB_EDIT, PB_PAR, PB_ARP };   /* fuera del loop de HOME */
 enum { PB_SONGS, PB_TPL, PB_GEN };                    /* las páginas de SAVE */
 static const char *const PB_SAVE_NAME[3] = {"canciones", "plantillas", "generador"};
-static const char *const PB_PAGE_NAME[PB_NSCR] = {"canción", "pivote", "batería"};
+static const char *const PB_PAGE_NAME[PB_NSCR] = {"canción", "pivote", "batería", "loop"};   /* (Port 30) P4 LOOP */
 static const char *const PB_MOD_SHORT[PV_NTR] = {"directa", "pivote", "domin.", "ii–V", "pedal"};
 static const char *const PB_PLACE_SHORT[PV_NPL] = {"antes", "repart.", "después"};
 static const char *const PB_MSTYLE_SHORT[PV_NMS] = {"personal", "pop", "clásico", "jazz", "dream", "shoegaze", "cine"};
@@ -75,6 +75,18 @@ static struct {
     uint32_t sig;                            /* lo dibujado: si no cambia, no se dibuja otra vez */
     uint8_t drawn;
 } pu;
+/* (Port 30) el LOOP en HOME P4: pibot_loop_ui.c, incluido después */
+typedef struct { const char *l, *v; uint8_t lock; } pb_slot;
+static void pb_draw_loop(void);
+static uint32_t pl_sig(void);
+static void pl_legend(uint32_t g, pb_slot *L);
+static const char *pl_grp_label(uint32_t g);
+static void pl_turn(uint32_t k, int32_t d, uint32_t g);
+static void pl_oct(int d);
+static void pl_rec_toggle(void);
+static void pl_frame(void);
+static void pl_snd_turn(uint32_t fam, int32_t d);
+static void pl_grp_reset(void);
 
 /* ------------------------------------------------------- FX · ENV · LFO --- */
 /* los efectos, la envolvente y el LFO: parámetros de Skiff, con sus rangos y su forma de mostrarse (params.c TP / GP,
@@ -498,6 +510,8 @@ static uint32_t pb_grp_count(void)
         return pb_mod_active(sp) && pv_mod_spec(&pb.song, (int)sp).trans == PV_TR_PIVOT ? 2u : 1u;
     if (pu.scr == PB_DRUM)
         return (pb.song.part[sp].drum & PV_DRUM_STYLE) ? 2u : 1u;
+    if (pu.scr == PB_LOOP)                      /* (Port 30) vuelta · nota · más; en el rollo, nota · más · cuantiza */
+        return 3u;
     return pb_on_part() ? 3u : 1u;
 }
 static uint32_t pb_grp(void) { return pu.grps[pu.scr] < pb_grp_count() ? pu.grps[pu.scr] : pb_grp_count() - 1u; }
@@ -567,7 +581,7 @@ static const char *pb_head_tag(uint16_t *c)
 {
     static const char *const T[4] = {"ACORDES", "MELODÍA", "BATERÍA", "TODOS"};
     *c = PB_RGB(0x2E, 0x7D, 0x6B);
-    if (pb.rec) {
+    if (pb.rec || (pls.rec && pu.scr == PB_LOOP)) {    /* (Port 30) también REC del loop */
         *c = PB_RGB(0xE2, 0x4B, 0x4A);
         return "REC";
     }
@@ -589,6 +603,8 @@ static void pb_head(const char *name, const char *ctx, const char *right, uint16
             pg[3] = '4';
         if (pu.scr == PB_PAR)
             pg[3] = (char)('0' + PB_PF_N[pu.pfam]);
+        if (pu.scr < PB_NSCR)                            /* (Port 30) HOME: canción, pivote, batería, loop */
+            pg[3] = (char)('0' + PB_NSCR);
         w = pb_w(&AF_S, pg) + 8;
         cv_rect(x - 2, 4, w, 13, PB_SELBG);
         pb_text(x - 2 + w / 2, 14, &AF_S, pg, PB_INK, PB_SELBG, 'c');
@@ -615,19 +631,19 @@ static void pb_head(const char *name, const char *ctx, const char *right, uint16
     }
     pu.pet_x0 = (int16_t)(x + 2);                       /* (la mascota camina de aquí a la derecha) */
     if ((int32_t)(pu.flash_until - fm1_ms) > 0 && (pu.scr < PB_NSCR || pu.scr == PB_SAVE)) {   /* las páginas del botón */
-        uint32_t i, cur = pu.scr == PB_SAVE ? pu.spage : pu.scr;
+        uint32_t i, cur = pu.scr == PB_SAVE ? pu.spage : pu.scr, nn = pu.scr == PB_SAVE ? 3u : PB_NSCR;
         const char *const *nm = pu.scr == PB_SAVE ? PB_SAVE_NAME : PB_PAGE_NAME;
-        int32_t tw = 2 * pb_w(&AF_S, " · ");
-        for (i = 0; i < 3u; i++)
+        int32_t tw = (int32_t)(nn - 1u) * pb_w(&AF_S, " · ");
+        for (i = 0; i < nn; i++)
             tw += pb_w(i == cur ? &AF_M : &AF_S, nm[i]);
         if (x + tw > 218) {                              /* no cabe (con REC o MELODÍA): sólo la actual */
             int32_t cw = pb_w(&AF_M, nm[cur]);
             pb_clip(x, 14, &AF_M, nm[cur], PB_INK, PB_BG, 218 - x);
             x += cw < 218 - x ? cw : 218 - x;            /* (Port 29: la mascota pasa por detrás de ella también) */
         } else
-        for (i = 0; i < 3u; i++) {
+        for (i = 0; i < nn; i++) {
             x += pb_text(x, 14, i == cur ? &AF_M : &AF_S, nm[i], i == cur ? PB_INK : PB_RGB(0x5f, 0x5e, 0x5a), PB_BG, 'l');
-            if (i + 1u < 3u)
+            if (i + 1u < nn)
                 x += pb_text(x, 14, &AF_S, " · ", PB_RGB(0x5f, 0x5e, 0x5a), PB_BG, 'l');
         }
         pu.pet_hide[0][0] = pu.pet_x0;
@@ -1876,6 +1892,10 @@ static void pb_snd_turn(uint32_t fam, int32_t d)   /* PRESETS (fam) y ALGORITHM:
     char t[48];
     if (!d)
         return;
+    if (pu.scr == PB_LOOP) {                     /* (Port 30) en LOOP: el sonido del loop */
+        pl_snd_turn(fam, d > 0 ? 1 : -1);
+        return;
+    }
     if (dest == 2u) {                            /* EDIT P3: PRESETS cambia el kit; ALGORITHM, nada */
         if (fam)
             pb_kit_step(d > 0 ? 1 : -1);
@@ -1903,7 +1923,6 @@ static void pb_snd_turn(uint32_t fam, int32_t d)   /* PRESETS (fam) y ALGORITHM:
 /* el pie: lo que hace cada perilla (K1–K4) y su valor; la girada se ilumina, la bloqueada lleva candado (legendFor y
  * footer2 del prototipo). Sobre K2–K4, si hay grupos, una barra corta por grupo (SELECT) con el activo en verde; al girar
  * SELECT, el nombre de cada grupo encima */
-typedef struct { const char *l, *v; uint8_t lock; } pb_slot;
 static int16_t *pb_ps_ref(const pb_ps *P, const param_desc_t **d)
 {
     uint32_t t;
@@ -3098,6 +3117,10 @@ static void pb_legend(uint32_t g, pb_slot *L)
     for (i = 0; i < 4u; i++)
         L[i] = (pb_slot){"", "", 0};
     L[0].l = "\xE2\x86\x95";                                 /* ↕ */
+    if (pu.scr == PB_LOOP) {                                 /* (Port 30) */
+        pl_legend(g, L);
+        return;
+    }
     if (pu.scr == PB_PAR) {
         pb_par_legend(g, L);
         return;
@@ -3259,8 +3282,8 @@ static void pb_grp_name(uint32_t g, char *b, uint32_t n)
     pb_slot L[4];
     const char *s = "";
     uint32_t i, k = 0;
-    if (pu.scr == PB_EDIT && pu.epage < 2u) {           /* (Port 29) EDIT: lo que es cada grupo, no su K2 */
-        s = g ? "filtro extra" : "sonido";
+    if ((pu.scr == PB_EDIT && pu.epage < 2u) || pu.scr == PB_LOOP) {   /* (Port 29) EDIT: lo que es cada grupo, no su K2 */
+        s = pu.scr == PB_LOOP ? pl_grp_label(g) : g ? "filtro extra" : "sonido";
         for (; *s && k + 1u < n; s++)
             b[k++] = *s;
         b[k] = 0;
@@ -3282,7 +3305,7 @@ static void pb_shift_panel(pb_slot *L)
     static const char *const C[][2] = {{"PLAY", "pánico"}, {"OCT", "octava mel."}, {"SAVE", "guarda"}, {"REC", "deshace"},
                                        {"SEQ", "silencio"}, {"FX", "congela"}, {"sostén", "tónica"}};
     uint32_t i, nc = pb.mel ? 6u : 7u, nt = pb.song.npart;
-    uint32_t mover = (pu.scr < PB_NSCR && (pu.scr != PB_HOME || pu.row < nt)) ||
+    uint32_t mover = (pu.scr < PB_NSCR && pu.scr != PB_LOOP && (pu.scr != PB_HOME || pu.row < nt)) ||
                      (pu.scr == PB_SEQ && !pb.seqnew && pb.csel >= 0 && pb.csel < (int)pb.song.prog[pb.sprog].n);
     cv_rect(0, 158, 240, 49, PB_BAR);
     cv_rect(0, 158, 240, 1, PB_RGB(0x2E, 0x7D, 0x6B));
@@ -4004,6 +4027,8 @@ static void pb_page(void)
         pb_draw_pivot();
     else if (pu.scr == PB_DRUM)
         pb_draw_drum();
+    else if (pu.scr == PB_LOOP)
+        pb_draw_loop();
     else {
         pb_head_home();
         pb_list();
@@ -4092,6 +4117,8 @@ static uint32_t pb_signature(void)
         PB_MIX(pb_gen.i);
     PB_MIX(pu.gpage | (uint32_t)(uint8_t)pu.transp << 1 | (uint32_t)pb.metro << 9 | (uint32_t)pb.countin << 10);
     PB_MIX(pb_hot(PB_HOT_SELECT));
+    if (pu.scr == PB_LOOP)                                /* (Port 30) */
+        PB_MIX(pl_sig());
     if ((int32_t)(pu.toast_until - fm1_ms) > 0)
         for (i = 0; pu.toast[i]; i++)
             PB_MIX(pu.toast[i]);
@@ -4136,7 +4163,17 @@ static void pibot_draw(void)
  * (o el mismo control) seguido, dentro de 1,5 s, cuenta como un solo cambio. 8 pasos (el prototipo guarda 40: en el
  * FM-1 cada uno es una canción entera en RAM) */
 #define PB_NUNDO 8u
-static pv_song pb_undo[PB_NUNDO], pb_undo_prev;
+/* (Port 30) un paso es la canción como estaba o, si fue el LOOP (una vuelta grabada, una edición), ese gajo o esa toma
+ * como estaba; los dos guardan además las llaves del loop (qué gajo o toma está en qué lugar: al borrar o mover partes
+ * cambian con la canción). Ocupan lo mismo: el gajo cabe donde va la canción */
+typedef struct { uint8_t km, n; pl_note notes[PL_SMAX]; } pb_undo_lp;
+typedef struct {
+    uint8_t kind, slot;                           /* 0 la canción, 1 un gajo o toma (slot) */
+    pl_key keys[PL_NSLOT];
+    union { pv_song song; pb_undo_lp lp; } u;
+} pb_undo_t;
+static pb_undo_t pb_undo[PB_NUNDO];
+static pv_song pb_undo_prev;
 static struct {
     uint8_t n, top;                               /* cuántos hay; dónde va el próximo */
     uint16_t tag, ftag, last;                     /* el control de este cuadro / del anterior / del último guardado */
@@ -4147,21 +4184,58 @@ static void pb_undo_clear(void)
     pu_u.n = 0;
     pu_u.last = 0;
     pb_undo_prev = pb.song;
+    pl_keys_sync();
+    pl_gc();
 }
-/* al empezar cada cuadro: si la canción cambió desde el anterior (por un control o por REC), lo de antes se guarda */
+static pb_undo_t *pb_undo_push(uint32_t kind)
+{
+    pb_undo_t *E = &pb_undo[pu_u.top];
+    pu_u.top = (uint8_t)((pu_u.top + 1u) % PB_NUNDO);
+    if (pu_u.n < PB_NUNDO)
+        pu_u.n++;
+    E->kind = (uint8_t)kind;
+    memcpy(E->keys, pl.kprev, sizeof E->keys);
+    return E;
+}
+static pb_undo_t *pb_undo_top(void) { return pu_u.n ? &pb_undo[(pu_u.top + PB_NUNDO - 1u) % PB_NUNDO] : 0; }
+/* (Port 30) el deshacer guarda el lugar s del loop: no se recoge ni se usa para otra cosa */
+static int pb_undo_uses(uint32_t s)
+{
+    uint32_t i;
+    for (i = 0; i < pu_u.n; i++) {
+        const pb_undo_t *E = &pb_undo[(pu_u.top + PB_NUNDO - 1u - i) % PB_NUNDO];
+        if (E->keys[s].ty != PL_FREE || (E->kind && E->slot == s))
+            return 1;
+    }
+    return 0;
+}
+/* al empezar cada cuadro: si la canción (o las llaves del loop, que la siguen) cambió desde el anterior (por un control o
+ * por REC), lo de antes se guarda */
 static void pb_undo_frame(void)
 {
-    if (!memcmp(&pb_undo_prev, &pb.song, sizeof pb.song))
+    if (!memcmp(&pb_undo_prev, &pb.song, sizeof pb.song) && !pl_keys_changed())
         return;
-    if (!(pu_u.tag == pu_u.last && fm1_ms - pu_u.t < 1500u)) {
-        pb_undo[pu_u.top] = pb_undo_prev;
-        pu_u.top = (uint8_t)((pu_u.top + 1u) % PB_NUNDO);
-        if (pu_u.n < PB_NUNDO)
-            pu_u.n++;
-    }
+    if (!(pu_u.tag == pu_u.last && fm1_ms - pu_u.t < 1500u))
+        pb_undo_push(0)->u.song = pb_undo_prev;
     pu_u.last = pu_u.tag;
     pu_u.t = fm1_ms;
     pb_undo_prev = pb.song;
+    pl_keys_sync();
+}
+/* (Port 30) antes de cambiar un gajo o una toma del loop: cómo estaba. La misma perilla sobre lo mismo, seguida (1,5 s),
+ * es un solo paso; cada vuelta grabada, uno */
+static void pb_undo_loop(uint32_t s, uint16_t tag)
+{
+    pb_undo_t *E = pb_undo_top();
+    if (!(E && E->kind && E->slot == s && tag == pu_u.last && fm1_ms - pu_u.t < 1500u)) {
+        E = pb_undo_push(1);
+        E->slot = (uint8_t)s;
+        E->u.lp.km = pl.km[s];
+        E->u.lp.n = pl.n[s];
+        memcpy(E->u.lp.notes, pl_notes(s), pl.n[s] * sizeof(pl_note));
+    }
+    pu_u.last = tag;
+    pu_u.t = fm1_ms;
 }
 static void pb_undo_do(void)
 {
@@ -4173,7 +4247,16 @@ static void pb_undo_do(void)
     pb_stop_now();
     pu_u.top = (uint8_t)((pu_u.top + PB_NUNDO - 1u) % PB_NUNDO);
     pu_u.n--;
-    pb.song = pb_undo[pu_u.top];
+    {
+        const pb_undo_t *E = &pb_undo[pu_u.top];
+        memcpy(pl.key, E->keys, sizeof pl.key);  /* (Port 30) las llaves del loop, como estaban */
+        if (E->kind) {                           /* un gajo o una toma */
+            pl_set(E->slot, E->u.lp.notes, E->u.lp.n);
+            pl.km[E->slot] = E->u.lp.km;
+        } else
+            pb.song = E->u.song;
+        pl_keys_sync();
+    }
     pb_undo_prev = pb.song;
     pu_u.last = 0;
     if (pb.part >= pb.song.npart)
@@ -4321,8 +4404,10 @@ static void pb_seq_oct(int d)
                 pb_toast("detén la audición para borrar");
             else if (pv_prog_delete(&pb.song, pb.sprog) < 0)
                 pb_toast("está en la canción");
-            else
+            else {
+                pl_prog_gone(pb.sprog);           /* (Port 30) los gajos siguen a su sección */
                 pb.sprog = (uint8_t)(pb.sprog ? pb.sprog - 1u : 0u);
+            }
         }
         pu.bdup = pu.bkill = 0;
         return;
@@ -4454,6 +4539,7 @@ static void pb_save_oct(int d)
         char t[48] = "canción: ";
         pb_stop_now();
         pv_factory_load(pu.scur - 1u, &pb.song);
+        pl_clear();                               /* (Port 30) otra canción: el loop, vacío */
         pb_undo_clear();                          /* otra canción: lo de antes no se deshace */
         song.g[G_BPM] = pb.song.bpm;
         pb.part = 0;
@@ -4469,6 +4555,7 @@ static void pb_save_oct(int d)
             pb_toast("el banco no tiene espacio para las progresiones nuevas");
         else {
             char t[48] = "plantilla ";
+            pl_clear();                           /* (Port 30) */
             pb.part = 0;
             pb_seq_close();
             strncat(t, pv_template_name(pu.tsel), sizeof t - strlen(t) - 12u);
@@ -4490,6 +4577,8 @@ static void pb_save_oct(int d)
             pb.song.prog[p].ch[i] = pb_gen.ch[i];
         pb.song.prog[p].n = pb_gen.n;
         a = pv_part_add(&pb.song, p, pb.song.part[pb.part].key, pb.part + 1);
+        if (a >= 0)
+            pl_part_ins((uint32_t)a);             /* (Port 30) las tomas siguen a su parte */
         if (a < 0) {
             pb_seq_open((uint32_t)p, -1, 0);
             pb_toast("máximo 24 partes: quedó sólo en SEQ");
@@ -4525,6 +4614,11 @@ static void pb_turn(uint32_t k, int32_t d)
         if (n > 1u)
             pu.grps[pu.scr] = (uint8_t)((((int32_t)g + d) % (int32_t)n + (int32_t)n) % (int32_t)n);
         pu.kill = pu.ckill = pu.bdup = pu.bkill = 0;
+        pl_grp_reset();
+        return;
+    }
+    if (pu.scr == PB_LOOP) {                      /* (Port 30) */
+        pl_turn(k, d, g);
         return;
     }
     if (pu.scr == PB_SEQ) {
@@ -4639,7 +4733,9 @@ move:
         if (pb.playing)
             pb_toast("detén la canción para mover");
         else {
-            int j = pv_part_move(&pb.song, pu.scr == PB_HOME ? pu.row : pb.part, d > 0 ? 1 : -1);
+            int i0 = pu.scr == PB_HOME ? pu.row : pb.part, j = pv_part_move(&pb.song, i0, d > 0 ? 1 : -1);
+            if (j != i0)
+                pl_part_swap((uint32_t)i0, (uint32_t)j);   /* (Port 30) */
             if (j >= 0)
                 pb_row((uint32_t)j);
             pb_toast("parte movida");
@@ -4697,6 +4793,10 @@ static void pb_oct(int d)
         pb_save_oct(d);
         return;
     }
+    if (pu.scr == PB_LOOP) {                      /* (Port 30) */
+        pl_oct(d);
+        return;
+    }
     if (pu.scr == PB_DRUM) {                      /* OCT+: esta batería en todas las partes */
         uint32_t i, sp = pb.part;
         if (d <= 0)
@@ -4723,6 +4823,8 @@ static void pb_oct(int d)
             }
         }
         a = pv_part_add(&pb.song, p, pb.song.part[nt - 1u].key, -1);
+        if (a >= 0)
+            pl_part_ins((uint32_t)a);             /* (Port 30; al final: nada que correr) */
         if (a < 0) {
             pb_toast("máximo 24 partes");
             return;
@@ -4737,6 +4839,7 @@ static void pb_oct(int d)
             else {
                 if (pb.playing)
                     transport_req = 2;
+                pl_part_gone(pu.row);             /* (Port 30) */
                 pv_part_delete(&pb.song, pu.row);
                 pb_row(pu.row < nt - 1u ? pu.row : nt - 2u);
             }
@@ -4766,6 +4869,7 @@ static void pibot_input(void)
     pb_lfo_slots();                               /* las LFO de πbot en la matriz de cada pista */
     pb.shift = (uint8_t)held;
     pb_undo_frame();
+    pl_frame();                                   /* (Port 30) el LOOP: guarda lo grabado, el foco */
     pu_u.ftag = 0;
     if (held && !pu.sel_down) {                   /* SEL: apretado; mantenido es SHIFT */
         pu.sel_down = 1;
@@ -4925,7 +5029,9 @@ static void pibot_input(void)
             uint32_t p = pb.song.part[pb.part].prog;
             pb_seq_open(p, pb.song.prog[p].n, 0);
         } else if (b == B_REC) {                  /* REC: escribir acordes con el teclado en la sección */
-            if (pu.scr == PB_SEQ && pb.seqnew)
+            if (pu.scr == PB_LOOP)                /* (Port 30) en LOOP: grabar la melodía encima */
+                pl_rec_toggle();
+            else if (pu.scr == PB_SEQ && pb.seqnew)
                 pb_toast("primero crea la sección: OCT+");
             else if (pu.scr == PB_SEQ) {
                 pb.rec = !pb.rec;
