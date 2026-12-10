@@ -1205,6 +1205,36 @@ render(4000);
   stop(); ex.web_pl_clear(); ex.web_pl_bpm(90); ex.web_pb_set_mel(0); goScr(0);
 }
 
+// ---- (Port 31, v4.60) pulido: MELODÍA sólo donde el teclado importa, K1 siempre con nombre, palabras en español ----
+{
+  const PB = { FX: 0, ENV: 2, EDIT: 4, GLO: 5, HOME: 6, SAVE: 7, ARP: 8, SEQ: 9 };
+  const tag = () => cstr(ex.web_pb_tag()), foot = (k) => cstr(ex.web_pb_foot(k));
+  keys = 0; ex.web_keys(0); render(200);
+  const where = [];
+  for (const [n, b] of [["FX", PB.FX], ["ENV", PB.ENV], ["ARP", PB.ARP], ["GLO", PB.GLO], ["SAVE", PB.SAVE]]) {
+    tap(PB.HOME); ex.web_pb_set_mel(1); tap(b); render(100);
+    if (tag() !== "") where.push(`${n} ${tag()}`);
+  }
+  tap(PB.HOME); tap(PB.EDIT); tap(PB.EDIT); render(100);
+  if (ex.web_pb_mel() === 1 && tag() !== "") where.push(`EDIT P2 ${tag()}`);
+  check("v4.60: con el teclado en melodía, EDIT, FX, ENV, ARP, GLO y SAVE no muestran MELODÍA", where.length === 0, where.join(", "));
+  tap(PB.HOME); ex.web_pb_set_mel(1); render(100);
+  const h = tag(); tap(PB.SEQ); render(100);
+  check("v4.60: HOME y SEQ sí la muestran", h === "MELODÍA" && tag() === "MELODÍA", `${h} / ${tag()}`);
+  ex.web_pb_set_mel(0); tap(PB.HOME); render(100);
+  const k1 = [foot(0)];
+  tap(PB.HOME); k1.push(foot(0)); tap(PB.HOME); k1.push(foot(0)); tap(PB.HOME); tap(PB.HOME);
+  tap(PB.SEQ); render(100); k1.push(foot(0)); turn(EN.K1, 1); k1.push(foot(0)); tap(PB.HOME);
+  tap(PB.SAVE); render(100); k1.push(foot(0)); tap(PB.HOME);
+  check("v4.60: K1 con nombre: Parte (HOME P1–P3), Sección y Acorde (SEQ), Elige (canciones)",
+    JSON.stringify([...k1.slice(0, 3), ...k1.slice(3, 5).sort(), k1[5]]) === JSON.stringify(["Parte=", "Parte=", "Parte=", "Acorde=", "Sección=", "Elige="]), JSON.stringify(k1));
+  png("v460-pie-parte");
+  tap(PB.ENV); render(100);
+  const env = [0, 1, 2, 3].map((k) => foot(k).split("=")[0]);
+  check("v4.60: ENV en español: Ataque, Caída, Sostén, Final", env.join(",") === "Ataque,Caída,Sostén,Final", env.join(","));
+  tap(PB.HOME); render(100);
+}
+
 // ---- (Port 29) la página: el pie es de πbot (su versión, su autor) y mantiene los créditos de Skiff, Felucca y X0X ----
 {
   const page = wasmPath.replace(/felucca\.wasm$/, "index.html");

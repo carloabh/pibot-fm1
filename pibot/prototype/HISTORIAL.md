@@ -800,3 +800,22 @@ se tocó (177/177).
   cargar, cambios en la canción, tiempo de dibujo.
 - Con la página loop, las pantallas fuera de HOME cambiaron de número interno (SEQ 4, GLO 5, SAVE 6, EDIT 7, FX/ENV/
   LFO 8, ARP 9); las pruebas viejas se ajustaron. Toda la suite del simulador: 302 pruebas, todas pasan.
+
+## Port 31: pulido de pantallas (v4.60) e idioma (v4.61)
+### 31.1 · v4.60
+- La etiqueta MELODÍA sólo en HOME (sus cuatro páginas) y SEQ; la LFO ya decía a qué se aplica (Port 29).
+- K1 con nombre: Parte (HOME P1–P3), Sección o Acorde (SEQ), Elige (canciones y plantillas); Gira y Nota en el LOOP
+  ya estaban. Un K1 sin valor se escribe en grande, en lugar de la flecha ↕ (que ya no se dibuja). En la sección nueva
+  de SEQ, K1 sigue sin nombre: en el firmware no hace nada ahí (en el prototipo mueve el cursor).
+- Palabras: Caída, Sostén, Final (ENV y filtro), Rapidez (LFO, modulación, rasgueo), Paso y Largo (ARP), Pre-ret.,
+  salón, coro, Escala (GLO), Idea (generador, sin #). "resorte" y "phaser" (tipos de Skiff que el prototipo no tiene)
+  quedan como estaban. Las macros "Martillo" y "Decay" del prototipo no existen en el firmware (usa los parámetros de
+  Skiff), así que no hubo nada que cambiar ahí.
+- Textos: "agregar al final" (SEQ), "pivote Am D7 · al final" (HOME P2), "sin batería" en cada fila y la ayuda en dos
+  líneas (HOME P3), "K1 o PRESETS: kit · ritmo: HOME P3" (EDIT batería), "OCT+ a la canción, tras parte N"
+  (generador), "GLO ›", y en el LOOP "fuerza 100", "vacía · REC y PLAY graban" y avisos de REC más cortos.
+- Gris: la tira de páginas, "SELECT", las perillas de GLO y FX y la duración del generador pasan al gris legible
+  (#888780); las perillas sin uso, de #444441 a #5f5e5a. Falta confirmarlo en el FM-1.
+- ENV: si dos tramos quedan juntos, un solo rótulo ("A·D").
+- La fuente de πbot trae ahora "›" (código 0x9B).
+- Prueba nueva: dónde sale MELODÍA, el nombre de K1 en HOME, SEQ y SAVE, y las palabras de la ENV.

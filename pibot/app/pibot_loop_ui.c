@@ -580,7 +580,7 @@ static void pl_rec_toggle(void)              /* REC en LOOP: el teclado pasa a m
     pl_rec_set(1, lu.view);
     if (!pb.mel)
         pb_set_mel(1);
-    pb_toast(lu.view ? "REC: por gajo · se repite en esa sección" : "REC: toma de canción · toca sobre la canción");
+    pb_toast(lu.view ? "REC: por gajo (se repite)" : "REC: toma de canción");   /* (Port 31, v4.60) cortos */
 }
 /* al entrar a la página: la rueda, en la parte elegida */
 static void pl_enter(void)
@@ -1031,7 +1031,7 @@ static void pl_draw_info(void)
             pl_off_txt(N->t, b + strlen(b));
             strcat(b, " · ");
             pl_dur_txt(N->d, b + strlen(b));
-            strcat(b, " · f");
+            strcat(b, " · fuerza ");   /* (Port 31, v4.60) */
             pb_num(N->v, b + strlen(b));
         } else
             strcpy(b, "ninguna nota cerca · gira K1");
@@ -1064,10 +1064,9 @@ static void pl_draw_info(void)
             strcat(b, pl.key[s].ty == PL_TOMA ? "toma " : "gajo ");
             pb_num(pl.n[s], t);
             strcat(b, t);
-            strcat(b, " notas");
+            strcat(b, " notas · OCT+ abre");
         } else
-            strcat(b, "sin melodía");
-        strcat(b, " · OCT+ abre");
+            strcat(b, "vacía · REC y PLAY graban");   /* (Port 31, v4.60) */
     }
     if (b[0])
         pb_clip(8, 196, &AF_S, b, c, PB_BG, 224);
@@ -1079,7 +1078,7 @@ static void pl_draw_roll(void)
     uint32_t part, prog, llen, n = s >= 0 ? pl.n[s] : 0u, i, len16;
     int song = lu.tgt.ty == PL_TOMA, lo = 127, hi = 0, nn;
     const int32_t x0 = 8, w = 224, y0 = 26, h = 146;
-    char b[48], r[16];
+    char b[64], r[16];
     const pl_note *A = s >= 0 ? pl_notes((uint32_t)s) : 0, *N;
     uint16_t c = PB_GRAY;
     uint32_t g = pb_grp();
@@ -1185,11 +1184,11 @@ static void pl_draw_roll(void)
         pl_off_txt(N->t, b + strlen(b));
         strcat(b, " · ");
         pl_dur_txt(N->d, b + strlen(b));
-        strcat(b, " · f");
+        strcat(b, " · fuerza ");
         pb_num(N->v, b + strlen(b));
     }
-    pb_clip(8, 188, &AF_S, b, c, PB_BG, 170);
-    pb_text(232, 188, &AF_S, "OCT\xE2\x88\x92 rueda", PB_RGB(0x5f, 0x5e, 0x5a), PB_BG, 'r');
+    pb_clip(8, 188, &AF_S, b, c, PB_BG, 166);
+    pb_text(232, 188, &AF_S, "OCT\xE2\x88\x92 rueda", PB_GRAY, PB_BG, 'r');
 }
 static void pb_draw_loop(void)
 {

@@ -14,6 +14,7 @@
 #define PB_GRAY PB_RGB(0x88, 0x87, 0x80)
 #define PB_LINE PB_RGB(0x2c, 0x2c, 0x2a)
 #define PB_OFF PB_RGB(0x44, 0x44, 0x41)
+#define PB_UNUSED PB_RGB(0x5f, 0x5e, 0x5a)                  /* (Port 31, v4.60) perilla sin uso: el gris tenue */
 #define PB_SELBG PB_RGB(0x3C, 0x34, 0x89)
 #define PB_ACC PB_RGB(0x5D, 0xCA, 0xA5)
 #define PB_PINK PB_RGB(0xED, 0x93, 0xB1)
@@ -102,15 +103,15 @@ static const char *const PB_PF_BTN[PB_NPF] = {"FX", "ENV", "LFO"};
 static const pb_ppage PB_PP_FX[4] = {            /* (πbot) como el prototipo; se dibujan en pb_draw_fx */
     {"delay", 2, {{{"Tipo", PB_W_FXT, 0}, {"Tiempo", PB_W_G, G_DTIME}, {"Repet.", PB_W_G, G_DFDBK}, {"Tono", PB_W_G, G_DCOLOR}},
                   {{"", 0, 0}, {"Acordes", PB_W_CH, P_DLY}, {"Melodía", PB_W_MEL, P_DLY}, {"Batería", PB_W_DR, P_DLY}}}},
-    {"reverb", 2, {{{"Tipo", PB_W_FXT, 1}, {"Tamaño", PB_W_G, G_RSIZE}, {"Pre", PB_W_FXT, 3}, {"Tono", PB_W_GINV, G_RDAMP}},
+    {"reverb", 2, {{{"Tipo", PB_W_FXT, 1}, {"Tamaño", PB_W_G, G_RSIZE}, {"Pre-ret.", PB_W_FXT, 3}, {"Tono", PB_W_GINV, G_RDAMP}},
                    {{"", 0, 0}, {"Acordes", PB_W_CH, P_REV}, {"Melodía", PB_W_MEL, P_REV}, {"Batería", PB_W_DR, P_REV}}}},
-    {"modulación", 2, {{{"Tipo", PB_W_FXT, 2}, {"Veloc.", PB_W_G, G_CRATE}, {"Prof.", PB_W_G, G_CDEPTH}, {"Realim.", PB_W_G, G_CFDBK}},
+    {"modulación", 2, {{{"Tipo", PB_W_FXT, 2}, {"Rapidez", PB_W_G, G_CRATE}, {"Prof.", PB_W_G, G_CDEPTH}, {"Realim.", PB_W_G, G_CFDBK}},
                        {{"", 0, 0}, {"Acordes", PB_W_CH, P_CHOR}, {"Melodía", PB_W_MEL, P_CHOR}, {"Batería", PB_W_DR, P_CHOR}}}},
     {"master", 1, {{{"Filtro", PB_W_MST, 0}, {"Satur.", PB_W_MST, 1}, {"Compr.", PB_W_MST, 2}, {"Brillo", PB_W_MST, 3}}}},
 };
 static const pb_ppage PB_PP_ENV[2] = {           /* (πbot) ENV se dibuja aparte: pb_draw_env */
-    {"amplitud", 1, {{{"Ataque", PB_W_INS, P_ATK}, {"Decay", PB_W_INS, P_DEC}, {"Sust.", PB_W_INS, P_SUS}, {"Rel.", PB_W_INS, P_REL}}}},
-    {"filtro", 1, {{{"", 0, 0}, {"Ataque", PB_W_INS, P_EG2_ATK}, {"Decay", PB_W_INS, P_EG2_DEC}, {"Sust.", PB_W_INS, P_EG2_SUS}}}},
+    {"amplitud", 1, {{{"Ataque", PB_W_INS, P_ATK}, {"Caída", PB_W_INS, P_DEC}, {"Sostén", PB_W_INS, P_SUS}, {"Final", PB_W_INS, P_REL}}}},
+    {"filtro", 1, {{{"", 0, 0}, {"Ataque", PB_W_INS, P_EG2_ATK}, {"Caída", PB_W_INS, P_EG2_DEC}, {"Sostén", PB_W_INS, P_EG2_SUS}}}},
 };
 static const pb_ppage PB_PP_LFO[2] = {           /* (πbot) las LFO de πbot: se dibujan aparte (pb_draw_lfo) */
     {"LFO 1", 2, {{{"", 0, 0}}}},
@@ -136,7 +137,8 @@ static void pb_toast(const char *s)
  * que la fuente no trae, como 0x88 y 0x89, que pb_text dibuja; el resto, '?' */
 static const struct { uint8_t u[3]; char c; } PB_U3[] = {
     {{0xE2, 0x88, 0x9E}, '\x87'}, {{0xE2, 0x80, 0xA6}, '\x85'}, {{0xE2, 0x80, 0x94}, '\x97'}, {{0xE2, 0x80, 0x93}, '\x96'},
-    {{0xE2, 0x88, 0x92}, '\x95'}, {{0xE2, 0x86, 0x92}, '\x88'}, {{0xE2, 0xA4, 0xB5}, '\x89'}};
+    {{0xE2, 0x88, 0x92}, '\x95'}, {{0xE2, 0x86, 0x92}, '\x88'}, {{0xE2, 0xA4, 0xB5}, '\x89'},
+    {{0xE2, 0x80, 0xBA}, '\x9B'}};                                 /* (Port 31) › */
 static const char *pb_txt(const char *s)
 {
     static char b[4][64];
@@ -257,15 +259,6 @@ static void pb_tri(int32_t x, int32_t y, int32_t h, uint16_t c)     /* ▶ (la f
         int32_t d = i < h / 2 ? i : h - 1 - i;
         cv_rect(x, y + i, d + 1, 1, c);
     }
-}
-static void pb_updown(int32_t cx, int32_t y, uint16_t c)             /* ↕ */
-{
-    int32_t i;
-    for (i = 0; i < 3; i++) {
-        cv_rect(cx - i, y + i, 2 * i + 1, 1, c);
-        cv_rect(cx - i, y + 9 - i, 2 * i + 1, 1, c);
-    }
-    cv_rect(cx, y + 3, 1, 4, c);
 }
 static void pb_lock(int32_t x, int32_t y, uint16_t c)                /* candado: y es la línea base */
 {
@@ -587,7 +580,7 @@ static const char *pb_head_tag(uint16_t *c)
     }
     if (pu.scr == PB_PAR && pu.pfam == PB_LFO)
         return T[pb_lfo[pu.ppage & 1u].tgt % 4u];
-    return pb.mel ? "MELODÍA" : 0;
+    return pb.mel && (pu.scr < PB_NSCR || pu.scr == PB_SEQ) ? "MELODÍA" : 0;   /* (Port 31, v4.60) sólo donde el teclado importa */
 }
 static void pb_head(const char *name, const char *ctx, const char *right, uint16_t rc)
 {
@@ -642,9 +635,9 @@ static void pb_head(const char *name, const char *ctx, const char *right, uint16
             x += cw < 218 - x ? cw : 218 - x;            /* (Port 29: la mascota pasa por detrás de ella también) */
         } else
         for (i = 0; i < nn; i++) {
-            x += pb_text(x, 14, i == cur ? &AF_M : &AF_S, nm[i], i == cur ? PB_INK : PB_RGB(0x5f, 0x5e, 0x5a), PB_BG, 'l');
+            x += pb_text(x, 14, i == cur ? &AF_M : &AF_S, nm[i], i == cur ? PB_INK : PB_GRAY, PB_BG, 'l');   /* (Port 31, v4.60) gris legible */
             if (i + 1u < nn)
-                x += pb_text(x, 14, &AF_S, " · ", PB_RGB(0x5f, 0x5e, 0x5a), PB_BG, 'l');
+                x += pb_text(x, 14, &AF_S, " · ", PB_GRAY, PB_BG, 'l');
         }
         pu.pet_hide[0][0] = pu.pet_x0;
         pu.pet_hide[0][1] = (int16_t)(x + 1);
@@ -1029,7 +1022,7 @@ static void pb_draw_pivot(void)
             pv_key brk[3];
             int tr = pv_mod_spec(&pb.song, (int)sp).trans, nb = pv_modulation(&pb.song, (int)sp, brc, brk),
                 pdx = pv_mod_pedal(&pb.song, (int)sp), bfx = pv_mod_before(&pb.song, (int)sp, nb), q;
-            char mt[48], nm[12];
+            char mt[64], nm[12];
             int32_t w;
             strcpy(b, k1);
             strcat(b, "→");
@@ -1051,10 +1044,11 @@ static void pb_draw_pivot(void)
                     pv_chord_name(brk[q], &brc[q], nm);
                     strcat(mt, nm);
                 }
-                if (bfx == nb)
-                    strcat(mt, " al final");
-                else if (bfx == 0)
-                    strcat(mt, " al inicio");
+                if (bfx == nb || bfx == 0) {            /* (Port 31, v4.60) «pivote Am D7 · al final» */
+                    memmove(mt + 7, mt, strlen(mt) + 1u);
+                    memcpy(mt, "pivote ", 7);
+                    strcat(mt, bfx == nb ? " · al final" : " · al inicio");
+                }
             }
             pb_clip(230 - pb_w(&AF_S, mt) < 8 + w + 8 ? 8 + w + 8 : 230 - pb_w(&AF_S, mt), 197, &AF_S, mt,
                     tr ? PB_VIOL : PB_ORNG, PB_BG, 222 - w - 8);
@@ -1109,7 +1103,7 @@ static void pb_draw_drum(void)
         pb_text(30, y, on ? &AF_M : &AF_S, pb.song.prog[pb.song.part[i].prog].name, on ? PB_RGB(0xff, 0xff, 0xff) : PB_INK, bg,
                 'l');
         if (!d2) {
-            pb_text(226, y, &AF_S, "—", PB_GRAY, bg, 'r');
+            pb_text(226, y, &AF_S, "sin batería", PB_GRAY, bg, 'r');
             continue;
         }
         hot = on && (pb_hot(2) || pb_hot(3) || pb_hot(4));
@@ -1130,9 +1124,10 @@ static void pb_draw_drum(void)
     pb_scroll(top, nt);
     cv_rect(8, 182, 224, 1, PB_LINE);
     ds = pb_dstyle(sp);
-    if (!ds)
-        pb_text(8, 198, &AF_S, "sin batería · K2 elige un estilo · OCT+ a todas", PB_GRAY, PB_BG, 'l');
-    else {
+    if (!ds) {                                            /* (Port 31, v4.60) en dos líneas: cabe */
+        pb_text(8, 194, &AF_S, "sin batería · K2 elige un estilo", PB_GRAY, PB_BG, 'l');
+        pb_text(8, 207, &AF_S, "OCT+ lo copia a todas las partes", PB_GRAY, PB_BG, 'l');
+    } else {
         uint32_t on2 = pb.playing && pb.pl.part == sp, bar = (uint32_t)pv_meter_bar(pb.song.meter);
         int32_t cur = on2 ? (int32_t)(pb.pl.lpos % bar) : -1;
         uint32_t which = on2 ? (pb.pl.lpos / bar) & 1u : 0u;
@@ -1347,7 +1342,7 @@ static void pb_draw_seq(void)
             pb_text(8, 162, &AF_S, b, PB_GRAY, PB_BG, 'l');
         }
     } else if (sel >= (int32_t)n) {
-        pb_text(8, 128, &AF_M, n ? "al final" : "sección vacía", PB_INK, PB_BG, 'l');
+        pb_text(8, 128, &AF_M, n ? "agregar al final" : "sección vacía", PB_INK, PB_BG, 'l');
         pb_text(8, 146, &AF_S, pb.rec ? "blanca: agrega" : "REC: escribir con el teclado", pb.rec ? PB_RED : PB_GRAY,
                 PB_BG, 'l');
     } else if (pu.ckill) {
@@ -1477,7 +1472,7 @@ static void pb_draw_glo(void)
             cv_rect(0, y - 12, 240, 16, PB_SELBG);
         pb_text(8, y + 1, &AF_S, TITLE[page], on ? PB_INK : PB_GRAY, on ? PB_SELBG : PB_BG, 'l');
         if (!on)
-            pb_text(232, y + 1, &AF_S, "GLO", PB_GRAY, PB_BG, 'r');
+            pb_text(232, y + 1, &AF_S, "GLO ›", PB_GRAY, PB_BG, 'r');
         y += 17;
         if (!on)
             continue;
@@ -1489,7 +1484,7 @@ static void pb_draw_glo(void)
             kk[1] = (char)('0' + R[i].k);
             pb_text(16, y, &AF_S, R[i].l, c, PB_BG, 'l');
             pb_text(212, y, &AF_S, R[i].v, c, PB_BG, 'r');
-            pb_text(232, y, &AF_S, inf ? kk : "·", hot ? PB_ACC : PB_RGB(0x5f, 0x5e, 0x5a), PB_BG, 'r');
+            pb_text(232, y, &AF_S, inf ? kk : "·", hot ? PB_ACC : PB_GRAY, PB_BG, 'r');
             y += 15;
         }
     }
@@ -1517,14 +1512,13 @@ static const char *pb_factory_name(uint32_t i)
     pv_factory_load((int)i, &pb_tmp_song);
     return pb_tmp_song.name;
 }
-static void pb_seed_txt(uint32_t v, char *b)      /* #0042 */
+static void pb_seed_txt(uint32_t v, char *b)      /* 0042 ((Port 31, v4.60) «Idea 0042», sin #) */
 {
-    b[0] = '#';
-    b[1] = (char)('0' + v / 1000u % 10u);
-    b[2] = (char)('0' + v / 100u % 10u);
-    b[3] = (char)('0' + v / 10u % 10u);
-    b[4] = (char)('0' + v % 10u);
-    b[5] = 0;
+    b[0] = (char)('0' + v / 1000u % 10u);
+    b[1] = (char)('0' + v / 100u % 10u);
+    b[2] = (char)('0' + v / 10u % 10u);
+    b[3] = (char)('0' + v % 10u);
+    b[4] = 0;
 }
 static const char *pb_gen_short(uint32_t s)
 {
@@ -1657,7 +1651,7 @@ static void pb_draw_gen(void)
         pb_clip(x + 4, y0 + 52, &AF_S, b, on ? PB_INK : PB_GRAY, bg, w - 5);
         pb_dur(steps, b);
         if (pb_w(&AF_S, b) <= w - 6)
-            pb_text(x + 4, y0 + 72, &AF_S, b, on ? PB_GRAY : PB_RGB(0x5f, 0x5e, 0x5a), bg, 'l');
+            pb_text(x + 4, y0 + 72, &AF_S, b, PB_GRAY, bg, 'l');
         x += w + 3;
     }
     if (gi != 255u) {
@@ -1683,7 +1677,7 @@ static void pb_draw_gen(void)
     pb_clip(8, 151, &AF_S, b, PB_GRAY, PB_BG, 224);
     cv_rect(8, 160, 224, 1, PB_LINE);
     pb_text(8, 177, &AF_S, "K1: otra (atrás: las anteriores)", PB_ACC, PB_BG, 'l');
-    strcpy(b, "OCT+ a la canción, tras la parte ");
+    strcpy(b, "OCT+ a la canción, tras parte ");
     pb_num(pb.part + 1u, b + strlen(b));
     pb_clip(8, 195, &AF_S, b, PB_GRAY, PB_BG, 224);
 }
@@ -1952,8 +1946,8 @@ static void pb_ps_text(const pb_ps *P, char *b)       /* el valor como lo escrib
     const param_desc_t *d;
     const char *u;
     static const char *const DM[4] = {"mono", "estéreo", "ping-pong", "cinta"},
-                             *const RT[4] = {"sala", "resorte", "hall", "shimmer"},
-                             *const CM[4] = {"chorus", "flanger", "phaser", "ensamble"};
+                             *const RT[4] = {"sala", "resorte", "salón", "shimmer"},
+                             *const CM[4] = {"coro", "flanger", "phaser", "ensamble"};
     int16_t *v = pb_ps_ref(P, &d);
     if (P->who == PB_W_FXT) {
         if (P->id == 3u) {
@@ -2058,7 +2052,7 @@ static void pb_draw_par(void)
             pb_ps_text(P, b);
             pb_text(16, y, &AF_S, P->l, c, PB_BG, 'l');
             pb_text(212, y, &AF_S, b, c, PB_BG, 'r');
-            pb_text(232, y, &AF_S, inf ? kk : "·", hot ? PB_ACC : PB_RGB(0x5f, 0x5e, 0x5a), PB_BG, 'r');
+            pb_text(232, y, &AF_S, inf ? kk : "·", hot ? PB_ACC : PB_GRAY, PB_BG, 'r');
             y += 15;
         }
         y += 4;
@@ -2130,7 +2124,7 @@ enum { PB_AXF_PCT, PB_AXF_ACC, PB_AXF_BASS, PB_AXF_MS, PB_AXF_DIR, PB_AXF_HUM };
 #define PB_AX_HUM {"Humano", 0, 100, 10, PB_AXF_HUM}
 static const pb_ax PB_AX[6][4] = {
     {PB_AX_ACC, PB_AX_BASS, PB_AX_SWG, PB_AX_HUM},
-    {{"Veloc.", 5, 150, 5, PB_AXF_MS}, {"Direcc.", 0, 2, 1, PB_AXF_DIR}, PB_AX_SWG, PB_AX_HUM},
+    {{"Rapidez", 5, 150, 5, PB_AXF_MS}, {"Direcc.", 0, 2, 1, PB_AXF_DIR}, PB_AX_SWG, PB_AX_HUM},
     {PB_AX_ACC, PB_AX_BASS, PB_AX_SWG, PB_AX_HUM},
     {PB_AX_ACC, PB_AX_BASS, PB_AX_SWG, PB_AX_HUM},
     {PB_AX_ACC, PB_AX_BASS, PB_AX_SWG, PB_AX_HUM},
@@ -2296,7 +2290,7 @@ static void pb_arp_legend(pb_slot *L)
     }
     L[0] = (pb_slot){"Modo", PB_ARP_MODES[m], 0};
     if (m >= 2u)
-        L[1] = (pb_slot){"Rate", PB_ARP_RATES[pb_as.rate % 6u], 0};
+        L[1] = (pb_slot){"Paso", PB_ARP_RATES[pb_as.rate % 6u], 0};
     else
         L[1] = (pb_slot){"Repite", pb_as.rep ? PB_ARP_RATES[(pb_as.rep - 1u) % 6u] : "acorde", 0};
     pb_num(pb_as.range, v[2]);
@@ -2307,7 +2301,7 @@ static void pb_arp_legend(pb_slot *L)
         strcat(v[3], "%");
     } else
         strcpy(v[3], "—");
-    L[3] = (pb_slot){"Gate", v[3], 0};
+    L[3] = (pb_slot){"Largo", v[3], 0};
 }
 static void pb_arp_turn(uint32_t k, int32_t d)
 {
@@ -2477,7 +2471,7 @@ static void pb_tp_turn(uint32_t ti, uint32_t id, int32_t d)     /* los rangos la
 #define PB_MS_ENV2 9                             /* N_MSRC: ENV2 */
 #define PB_MD_CUT 2                              /* N_MDST: CUT */
 static const uint8_t PB_ENV_ID[2][4] = {{P_ATK, P_DEC, P_SUS, P_REL}, {0, P_EG2_ATK, P_EG2_DEC, P_EG2_SUS}};
-static const char *const PB_ENV_L[2][4] = {{"Ataque", "Decay", "Sust.", "Rel."}, {"Cantidad", "Ataque", "Decay", "Sust."}};
+static const char *const PB_ENV_L[2][4] = {{"Ataque", "Caída", "Sostén", "Final"}, {"Cantidad", "Ataque", "Caída", "Sostén"}};
 static struct { uint8_t ok; int16_t v[9]; } pb_envmem[2][PB_NFAM];   /* por instrumento y familia */
 static const uint8_t PB_ENVMEM_ID[8] = {P_ATK, P_DEC, P_SUS, P_REL, P_EG2_ATK, P_EG2_DEC, P_EG2_SUS, P_EG2_REL};
 
@@ -2561,10 +2555,25 @@ static void pb_draw_env(void)
         pb_line2(xa, y0 - h, xd, ys, pb_hot(2) ? PB_INK : PB_ACC);
         pb_line2(xd, ys, xs, ys, pb_hot(3) ? PB_INK : PB_ACC);
         pb_line2(xs, ys, x0 + w - 2, y0 - 1, pb_hot(4) ? PB_INK : PB_ACC);
-        pb_text((x0 + xa) / 2, y0 + 13, &AF_S, "A", PB_GRAY, PB_BG, 'c');
-        pb_text((xa + xd) / 2, y0 + 13, &AF_S, "D", PB_GRAY, PB_BG, 'c');
-        pb_text((xd + xs) / 2, y0 + 13, &AF_S, "S", PB_GRAY, PB_BG, 'c');
-        pb_text((xs + x0 + w) / 2, y0 + 13, &AF_S, "R", PB_GRAY, PB_BG, 'c');
+        {                                        /* (Port 31, v4.60) si dos tramos quedan juntos, un rótulo: «A·D» */
+            static const char *const LT[4] = {"A", "D", "S", "R"};
+            int32_t px[4], lx[4], j, nl = 0;
+            char ls[4][12];
+            px[0] = (x0 + xa) / 2, px[1] = (xa + xd) / 2, px[2] = (xd + xs) / 2, px[3] = (xs + x0 + w) / 2;
+            for (j = 0; j < 4; j++) {
+                if (nl && px[j] - lx[nl - 1] < 12) {
+                    strcat(ls[nl - 1], "·");
+                    strcat(ls[nl - 1], LT[j]);
+                    if (px[j] - 4 > lx[nl - 1])
+                        lx[nl - 1] = px[j] - 4;
+                } else {
+                    strcpy(ls[nl], LT[j]);
+                    lx[nl++] = px[j];
+                }
+            }
+            for (j = 0; j < nl; j++)
+                pb_text(lx[j] < x0 + 6 ? x0 + 6 : lx[j], y0 + 13, &AF_S, ls[j], PB_GRAY, PB_BG, 'c');
+        }
         pb_text(8, 186, &AF_S, "nota sin soltar: tramo S", PB_GRAY, PB_BG, 'l');
         return;
     }
@@ -2720,7 +2729,7 @@ static void pb_lfo_legend(uint32_t g, pb_slot *L)
     else
         strcpy(dp, "off");
     L[0] = (pb_slot){"Forma", PB_LSHAPE[F->shape % 5u], 0};
-    L[1] = (pb_slot){"Veloc.", PB_LRATE[F->rate % PB_NLRATE], 0};
+    L[1] = (pb_slot){"Rapidez", PB_LRATE[F->rate % PB_NLRATE], 0};
     L[2] = (pb_slot){"Prof.", dp, 0};
     L[3] = (pb_slot){"Dest.", pb_ldest_name(F), 0};
 }
@@ -2987,9 +2996,7 @@ static void pb_draw_drumsnd(void)
     pb_clip(8, 72, &AF_S, b, PB_ACC, PB_BG, 224);
     for (i = 0; i < 3u; i++)
         pb_vbar(90 + (int32_t)i * 58, pb_tp_pct(PB_DRUM_TRK, PB_DRUM_ID[i]), PB_DRUM_L[i], pb_hot(i + 2u));
-    pb_text(8, 110, &AF_S, "K1 / PRESETS", PB_GRAY, PB_BG, 'l');
-    pb_text(8, 124, &AF_S, "cambian el kit", PB_GRAY, PB_BG, 'l');
-    pb_text(8, 198, &AF_S, "el ritmo de cada parte: HOME P3", PB_GRAY, PB_BG, 'l');
+    pb_text(8, 198, &AF_S, "K1 o PRESETS: kit · ritmo: HOME P3", PB_GRAY, PB_BG, 'l');   /* (Port 31, v4.60) */
 }
 /* (Port 22) EDIT P4: el sonido del bajo, como P1 y P2 (sin filtro propio) */
 static void pb_draw_basssnd(void)
@@ -3116,7 +3123,7 @@ static void pb_legend(uint32_t g, pb_slot *L)
     uint32_t i, nt = pb.song.npart;
     for (i = 0; i < 4u; i++)
         L[i] = (pb_slot){"", "", 0};
-    L[0].l = "\xE2\x86\x95";                                 /* ↕ */
+    L[0].l = "Parte";                                        /* (Port 31, v4.60) K1 con nombre: recorre las partes */
     if (pu.scr == PB_LOOP) {                                 /* (Port 30) */
         pl_legend(g, L);
         return;
@@ -3142,14 +3149,16 @@ static void pb_legend(uint32_t g, pb_slot *L)
             strcat(lg, " comp.");
         } else
             strcpy(lg, "estilo");
-        L[0] = (pb_slot){"Nº", sd, 0};
+        L[0] = (pb_slot){"Idea", sd, 0};
         L[1] = (pb_slot){"Estilo", pb_gen_short(pb_gen.style), 0};
         L[2] = (pb_slot){"Largo", lg, 0};
         L[3] = (pb_slot){"Batería", pb_gen.drums ? "sí" : "no", 0};
         return;
     }
-    if (pu.scr == PB_SAVE)                                   /* canciones, plantillas: K1 recorre */
+    if (pu.scr == PB_SAVE) {                                 /* canciones, plantillas: K1 recorre */
+        L[0].l = "Elige";
         return;
+    }
     if (pu.scr == PB_GLO) {                                  /* el tempo en los dos grupos (en el prototipo sólo se ve en el 2) */
         static char bp[8], tr[8];
         L[0].l = "";
@@ -3161,7 +3170,7 @@ static void pb_legend(uint32_t g, pb_slot *L)
             }
             else {
                 L[0] = (pb_slot){"Metro", pb.metro ? "sí" : "no", 0};
-                L[1] = (pb_slot){"Esc. fija", pb.lock ? "sí" : "no", 0};
+                L[1] = (pb_slot){"Escala", pb.lock ? "sí" : "no", 0};
             }
             return;
         }
@@ -3186,6 +3195,7 @@ static void pb_legend(uint32_t g, pb_slot *L)
             L[1] = (pb_slot){"Rol", pv_role_label(pb.song.naming, pu.addrole), 0};
             return;
         }
+        L[0].l = c == -1 ? "Sección" : "Acorde";
         if (c == -1) {
             uint32_t u = pb_uses(pb.sprog);
             if (g == 1u)
@@ -3351,7 +3361,7 @@ static void pb_footer(void)
                     i == gi ? PB_ACC : fl ? PB_RGB(0x5f, 0x5e, 0x5a) : PB_RGB(0x3a, 0x3a, 0x37));
         if (fl) {
             cv_rect(0, 184, 240, 19, PB_BAR);
-            pb_text(8, 200, &AF_S, "SELECT", PB_RGB(0x5f, 0x5e, 0x5a), PB_BAR, 'l');
+            pb_text(8, 200, &AF_S, "SELECT", PB_GRAY, PB_BAR, 'l');
             for (i = 0; i < gn && i < PB_NGRP; i++) {
                 pb_text(x0 + (int32_t)i * (sw + gap) + sw / 2, 200, i == gi ? &AF_M : &AF_S, nm[i],
                         i == gi ? PB_ACC : PB_GRAY, PB_BAR, 'c');
@@ -3384,16 +3394,16 @@ static void pb_footer(void)
             bg = PB_ACC;
         }
         if (i == 0u && !L[0].l[0]) {                      /* K1 sin uso (SEQ "+ nueva") */
-            pb_text(cx, 219, &AF_S, "K1", PB_OFF, bg, 'c');
+            pb_text(cx, 219, &AF_S, "K1", PB_UNUSED, bg, 'c');
             continue;
         }
-        if (i == 0u && !strcmp(L[0].l, "\xE2\x86\x95")) {   /* K1 ↕: recorre las filas */
-            pb_text(cx - 4, 227, &AF_M, "K1", hot ? PB_DARK : PB_GRAY, bg, 'c');
-            pb_updown(cx + 12, 216, hot ? PB_DARK : PB_GRAY);
+        if (i == 0u && !L[0].v[0]) {                      /* (Port 31, v4.60) K1 que recorre: su nombre, solo y en grande */
+            strcat(kn, L[0].l);
+            pb_text(cx, 227, pb_w(&AF_M, kn) <= 55 ? &AF_M : &AF_S, kn, hot ? PB_DARK : PB_GRAY, bg, 'c');
             continue;
         }
         if (!L[i].l[0]) {
-            pb_text(cx, 219, &AF_S, kn, PB_OFF, bg, 'c');
+            pb_text(cx, 219, &AF_S, kn, PB_UNUSED, bg, 'c');
             continue;
         }
         strcat(kn, L[i].l);
