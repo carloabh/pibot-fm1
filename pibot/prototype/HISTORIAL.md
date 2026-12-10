@@ -932,3 +932,32 @@ Normalización de todas las pantallas. Estas reglas valen para el prototipo y pa
 14. **Ayuda HTML** al día: Metales, Metal FM, EDIT P3 loop, filtro/drive, envíos, LFO loop, GLO P3 y las reglas de K1, tag y línea de ayuda.
 
 Verificado: 177/177 pruebas del núcleo; recorrido de las 27 pantallas con sus grupos, en es y en (sin rótulos encogidos ni texto sin traducir); grabación y prioridad del loop; persistencia del idioma; y una prueba funcional del loop en EDIT (macros, filtro, drive, restaurar a fábrica, envío de FX, destino de LFO y K1 fijo en GLO).
+
+## Port 33: firma de arranque y GLO «acerca de» (v4.64); GLO de una sola tabla (v4.65)
+- Arranque: bajo el πbot grande, «Modular Formulaic Song Builder» y «by CCMUTE»; «> listo» baja a y 226.
+- GLO tiene tres páginas: canción (tempo, transponer, al terminar, cuenta, nombres, compás), interpretación
+  (metrónomo, escala fija, octava de la melodía, arte al tocar, idioma de pantalla) y acerca de (πbot en grande,
+  créditos y la versión del firmware, que sale de `pibot/VERSION`).
+- Las filas, el pie y la línea de ayuda salen de la misma tabla (`pb_glo_rows`), como `GLO_ROWS()` del prototipo.
+- Falta a propósito: las filas de canal MIDI del prototipo; el firmware no las tiene todavía.
+
+## Port 34: sistema de pantallas (v4.65)
+Las 14 reglas de v4.65, con estas decisiones propias del firmware:
+- EDIT tiene 5 páginas: acordes · melodía · loop · batería · bajo (Carlo eligió el bajo al final). El color del tag
+  BAJO (`#4F6B2C`) lo elegí yo; el prototipo no tiene bajo.
+- EDIT P3 (loop) toca la melodía con el sonido de la pista del loop; al salir de EDIT, PAR y ARP se vuelve a la
+  melodía normal.
+- El nombre del motor que se muestra es el del motor de Skiff (ANALOG, FM6, SAMPLE…).
+- Pendiente: el sonido del loop (macros, envío de FX y ENV) todavía no se guarda en la flash; vuelve al de fábrica al
+  reiniciar.
+- Después del commit del Port 34 se agregó:
+  - en el pie, la flecha «←» ahora se dibuja (la fuente no la tenía y salía «?»);
+  - el blanco de lo que se mueve (`PB_HOTC`) también en la curva del filtro;
+  - los nombres de las páginas parpadean al entrar a cualquier familia;
+  - Tono (batería) crece desde el centro, y Caída y Volumen marcan el valor de partida de Skiff;
+  - el traductor ahora maneja la regla del «*» de variante editada y los textos en minúscula («copiar» igual que
+    «Copiar»), y tiene 16 palabras nuevas (rótulos de macros, modos de delay y reverb, BAJO).
+- Prueba nueva: en inglés recorre todas las pantallas, páginas, grupos y perillas, y el simulador anota cada texto
+  que el traductor no supo traducir (solo en el simulador; el aparato no carga esa lista). Se ignoran los datos
+  (acordes, grados, números con unidad, nombres de sonidos de Skiff). Hoy no falta ninguno.
+- Verificado: pruebas del simulador «todo ok» y 177/177 del núcleo. No verificado: cómo se ve y suena en el FM-1.

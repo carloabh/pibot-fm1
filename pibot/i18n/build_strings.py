@@ -109,6 +109,12 @@ add({'guardar la canción actual':'save the current song','guardada en el navega
 'detalle · bloque':'detail · block','nota (empieza con cada nota)':'note (restarts each note)','acorde (empieza con cada acorde)':'chord (restarts each chord)',
 'compás (alineada a la canción)':'bar (aligned to the song)','las anteriores':'previous ones','los acordes':'the chords','la melodía':'the melody',
 'sostén':'sustain','−8va':'−8va','REC':'REC','PLAY':'PLAY','SAVE':'SAVE','SEQ':'SEQ','FX':'FX','OCT':'OCT','SEL +':'SEL +','SEL + K1 lo mueve':'SEL + K1 moves it','sección':'section','todos':'all','fuerza {}':'velocity {}','justo':'on beat','gen|Largo':'Length','Entrada':'Count-in','glo|Entrada':'Count','Pre-ret.':'Pre-dly','cuantiza':'quantize','1 parte':'1 part'})
+add({  # (Port 34, v4.65) lo que el recorrido en inglés encontró sin traducir
+'Resonan.':'Reson.','Grosor':'Body','Ruido':'Noise','Ratio':'Ratio','Saturac.':'Saturat.','Barrido':'Sweep','Vocal':'Vowel',
+'Va hacia':'Morph to','Posición':'Position','Glide':'Glide','mono':'mono','estéreo':'stereo','resorte':'spring','phaser':'phaser',
+'bajo':'bass','BAJO':'BASS','sala':'room','salón':'hall','shimmer':'shimmer','coro':'chorus','flanger':'flanger','ensamble':'ensemble',
+'ping-pong':'ping-pong','cinta':'tape','Leslie':'Leslie','Vibrato':'Vibrato','Lo-fi':'Lo-fi','Drive':'Drive','loop':'loop',
+})
 T = [
 ['{} semitonos','{} semitones'],['{} compases','{} bars'],['1 compás','1 bar'],['{} comp','{} bar'],['{} comp.','{} bar'],['{} tiempos','{} beats'],['1 tiempo','1 beat'],
 ['{} ms a {} BPM','{} ms at {} BPM'],['cola {}','tail {}'],['{}× en la canción','{}× in the song'],['está {} veces en la canción','{} times in the song'],

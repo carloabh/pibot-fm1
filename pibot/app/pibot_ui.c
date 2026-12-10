@@ -17,6 +17,7 @@
 #define PB_UNUSED PB_RGB(0x5f, 0x5e, 0x5a)                  /* (Port 31, v4.60) perilla sin uso: el gris tenue */
 #define PB_SELBG PB_RGB(0x3C, 0x34, 0x89)
 #define PB_ACC PB_RGB(0x5D, 0xCA, 0xA5)
+#define PB_HOTC 0xFFFFu                             /* (Port 34, v4.65) lo que se mueve, sobre algo que ya es verde */
 #define PB_PINK PB_RGB(0xED, 0x93, 0xB1)
 #define PB_VIOL PB_RGB(0xAF, 0xA9, 0xEC)
 #define PB_ORNG PB_RGB(0xEF, 0x9F, 0x27)
@@ -139,7 +140,7 @@ static void pb_toast(const char *s)
 static const struct { uint8_t u[3]; char c; } PB_U3[] = {
     {{0xE2, 0x88, 0x9E}, '\x87'}, {{0xE2, 0x80, 0xA6}, '\x85'}, {{0xE2, 0x80, 0x94}, '\x97'}, {{0xE2, 0x80, 0x93}, '\x96'},
     {{0xE2, 0x88, 0x92}, '\x95'}, {{0xE2, 0x86, 0x92}, '\x88'}, {{0xE2, 0xA4, 0xB5}, '\x89'},
-    {{0xE2, 0x80, 0xBA}, '\x9B'}};                                 /* (Port 31) › */
+    {{0xE2, 0x80, 0xBA}, '\x9B'}, {{0xE2, 0x86, 0x90}, '\x8A'}};   /* (Port 31) › · (Port 34) ← */
 static const char *pb_txt(const char *s)
 {
     static char b[4][PB_TRN];
@@ -174,7 +175,7 @@ static const char *pb_txt(const char *s)
 }
 
 #define PB_ARROW_W 9                                      /* → y ⤵ dibujadas */
-static int pb_is_arrow(char c) { return c == '\x88' || c == '\x89'; }
+static int pb_is_arrow(char c) { return c == '\x88' || c == '\x89' || c == '\x8A'; }
 /* ancho de un texto ya convertido, con las flechas dibujadas */
 static int32_t pb_wc(const aafont_t *f, const char *t)
 {
@@ -200,6 +201,10 @@ static void pb_arrow(int32_t x, int32_t y, char c, uint16_t fg)       /* y: lín
         cv_rect(x + 1, y - 5, 6, 1, fg);
         cv_rect(x + 5, y - 7, 1, 5, fg);
         cv_rect(x + 6, y - 6, 1, 3, fg);
+    } else if (c == '\x8A') {                            /* ← (Port 34) */
+        cv_rect(x + 1, y - 5, 6, 1, fg);
+        cv_rect(x + 2, y - 7, 1, 5, fg);
+        cv_rect(x + 1, y - 6, 1, 3, fg);
     } else {                                              /* ⤵: baja a la derecha */
         cv_rect(x + 1, y - 9, 4, 1, fg);
         cv_rect(x + 5, y - 8, 1, 6, fg);
@@ -679,6 +684,30 @@ static const char *pb_head_tag(uint16_t *c)
         return pb_itag(PB_I_CHORD, c);
     return pb.mel && (pu.scr < PB_NSCR || pu.scr == PB_SEQ) ? "MELODÍA" : 0;   /* (Port 31, v4.60) sólo donde el teclado importa */
 }
+/* (Port 34, v4.65) las páginas de cada botón, para mostrarlas al llegar (en todas las familias, en minúscula) */
+static int pb_fam_pages(const char *const **nm, uint32_t *nn, uint32_t *cur)
+{
+    static const char *const EDIT[5] = {"acordes", "melodía", "loop", "batería", "bajo"},
+                             *const FX[4] = {"delay", "reverb", "mod.", "master"}, *const ENV[2] = {"amplitud", "filtro"},
+                             *const LFO[2] = {"LFO 1", "LFO 2"}, *const ARP[2] = {"patrón", "detalle"},
+                             *const GLO[3] = {"canción", "interpret.", "acerca de"};
+    if (pu.scr < PB_NSCR)
+        *nm = PB_PAGE_NAME, *nn = PB_NSCR, *cur = pu.scr;
+    else if (pu.scr == PB_SAVE)
+        *nm = PB_SAVE_NAME, *nn = 3u, *cur = pu.spage;
+    else if (pu.scr == PB_EDIT)
+        *nm = EDIT, *nn = 5u, *cur = pu.epage;
+    else if (pu.scr == PB_PAR)
+        *nm = pu.pfam == PB_FX ? FX : pu.pfam == PB_ENV ? ENV : LFO, *nn = PB_PF_N[pu.pfam], *cur = pu.ppage;
+    else if (pu.scr == PB_ARP)
+        *nm = ARP, *nn = 2u, *cur = pu.apage;
+    else if (pu.scr == PB_GLO)
+        *nm = GLO, *nn = 3u, *cur = pu.gpage;
+    else
+        return 0;
+    *cur %= *nn;
+    return 1;
+}
 static void pb_head(const char *name, const char *ctx, const char *right, uint16_t rc)
 {
     int32_t x = 8 + pb_text(8, 14, &AF_M, name, PB_INK, PB_BG, 'l') + 6, rw = right ? pb_w(&AF_S, right) + 8 : 0;
@@ -722,9 +751,10 @@ static void pb_head(const char *name, const char *ctx, const char *right, uint16
         x += w + 4;
     }
     pu.pet_x0 = (int16_t)(x + 2);                       /* (la mascota camina de aquí a la derecha) */
-    if ((int32_t)(pu.flash_until - fm1_ms) > 0 && (pu.scr < PB_NSCR || pu.scr == PB_SAVE)) {   /* las páginas del botón */
-        uint32_t i, cur = pu.scr == PB_SAVE ? pu.spage : pu.scr, nn = pu.scr == PB_SAVE ? 3u : PB_NSCR;
-        const char *const *nm = pu.scr == PB_SAVE ? PB_SAVE_NAME : PB_PAGE_NAME;
+    const char *const *nm = 0;
+    uint32_t nn = 0, cur = 0;
+    if ((int32_t)(pu.flash_until - fm1_ms) > 0 && pb_fam_pages(&nm, &nn, &cur)) {   /* las páginas del botón */
+        uint32_t i;
         int32_t tw = (int32_t)(nn - 1u) * pb_w(&AF_S, " · ");
         for (i = 0; i < nn; i++)
             tw += pb_w(i == cur ? &AF_M : &AF_S, nm[i]);
@@ -2766,10 +2796,10 @@ static void pb_draw_env(void)
         float hold = (A + D) * 0.4f > 0.6f ? (A + D) * 0.4f : 0.6f, tot = A + D + hold + R;
         int32_t xa = x0 + (int32_t)(A / tot * w), xd = x0 + (int32_t)((A + D) / tot * w), xs = x0 + (int32_t)((A + D + hold) / tot * w);
         int32_t ys = y0 - (int32_t)(S * h);
-        pb_line2(x0, y0 - 1, xa, y0 - h, pb_hot(1) ? PB_INK : PB_ACC);
-        pb_line2(xa, y0 - h, xd, ys, pb_hot(2) ? PB_INK : PB_ACC);
-        pb_line2(xd, ys, xs, ys, pb_hot(3) ? PB_INK : PB_ACC);
-        pb_line2(xs, ys, x0 + w - 2, y0 - 1, pb_hot(4) ? PB_INK : PB_ACC);
+        pb_line2(x0, y0 - 1, xa, y0 - h, pb_hot(1) ? PB_HOTC : PB_ACC);
+        pb_line2(xa, y0 - h, xd, ys, pb_hot(2) ? PB_HOTC : PB_ACC);
+        pb_line2(xd, ys, xs, ys, pb_hot(3) ? PB_HOTC : PB_ACC);
+        pb_line2(xs, ys, x0 + w - 2, y0 - 1, pb_hot(4) ? PB_HOTC : PB_ACC);
         {                                        /* (Port 31, v4.60) si dos tramos quedan juntos, un rótulo: «A·D» */
             static const char *const LT[4] = {"A", "D", "S", "R"};
             int32_t px[4], lx[4], j, nl = 0;
@@ -2804,9 +2834,9 @@ static void pb_draw_env(void)
         int32_t amt = pb_fenv_amt(ti), yc = y0 - 8 - (h - 16) * (63 - amt) / 63 / 2, yt = y0 - h + 4;   /* cerrado / abierto */
         int32_t xa = x0 + (int32_t)(A / tot * w), xd = x0 + (int32_t)((A + D) / tot * w), xs = x0 + (int32_t)((A + D + hold) / tot * w);
         int32_t ys = yc - (int32_t)(S * (float)(yc - yt));
-        pb_line2(x0, yc, xa, yt, pb_hot(2) ? PB_INK : PB_ACC);
-        pb_line2(xa, yt, xd, ys, pb_hot(3) ? PB_INK : PB_ACC);
-        pb_line2(xd, ys, xs, ys, pb_hot(4) ? PB_INK : PB_ACC);
+        pb_line2(x0, yc, xa, yt, pb_hot(2) ? PB_HOTC : PB_ACC);
+        pb_line2(xa, yt, xd, ys, pb_hot(3) ? PB_HOTC : PB_ACC);
+        pb_line2(xd, ys, xs, ys, pb_hot(4) ? PB_HOTC : PB_ACC);
         pb_line2(xs, ys, x0 + w - 2, yc, PB_ACC);
         cv_rect(x0, yc, w, 1, pb_hot(1) ? PB_INK : PB_RGB(0x5f, 0x5e, 0x5a));
     }
@@ -2889,7 +2919,7 @@ static void pb_draw_lfo(void)
         base = (float)(int32_t)(xnow / cyc) * cyc;
     }
     amp = (float)(h / 2 - 8) * (L->depth ? (float)L->depth / 100.0f : 0.15f);
-    c = L->depth ? (pb_hot(1) || pb_hot(2) || pb_hot(3) ? PB_INK : PB_ACC) : PB_RGB(0x5f, 0x5e, 0x5a);
+    c = L->depth ? (pb_hot(1) || pb_hot(2) || pb_hot(3) ? PB_HOTC : PB_ACC) : PB_RGB(0x5f, 0x5e, 0x5a);
     for (k = 0; k <= w - 2; k++) {
         float x = base + (float)k / (float)w * cyc;
         uint32_t cc = (uint32_t)x, ph = (uint32_t)((x - (float)cc) * 4294967295.0f);
@@ -3084,7 +3114,7 @@ static void pb_draw_fx(void)
             float x = (float)i / (float)w * cyc;
             int32_t y = y0 + h / 2 - (int32_t)((float)sine_i((uint32_t)((x - (float)(int32_t)x) * 4294967295.0f)) / 32767.0f * amp);
             if (i)
-                pb_line2(x0 + i - 1, py, x0 + i, y, pb_hot(2) || pb_hot(3) ? PB_INK : PB_ACC);
+                pb_line2(x0 + i - 1, py, x0 + i, y, pb_hot(2) || pb_hot(3) ? PB_HOTC : PB_ACC);
             py = y;
         }
         if (pb_fxs[2] == 3)                      /* ensamble: otra voz, a un tercio */
@@ -3115,7 +3145,7 @@ static void pb_draw_fx(void)
             db = db < -36.0f ? -36.0f : db > 18.0f ? 18.0f : db;
             y = (float)(y0 + 6) + (18.0f - db) / 54.0f * (float)(h - 12);
             if (i)
-                pb_line2(x0 + i - 1, py, x0 + i, (int32_t)y, pb_hot(1) ? PB_INK : PB_ACC);
+                pb_line2(x0 + i - 1, py, x0 + i, (int32_t)y, pb_hot(1) ? PB_HOTC : PB_ACC);
             py = (int32_t)y;
         }
         pb_text(8, 140, &AF_S, "a toda la mezcla, al final", PB_GRAY, PB_BG, 'l');
@@ -3123,7 +3153,7 @@ static void pb_draw_fx(void)
             int32_t x = 8 + i * 114, v = pb_mst[1 + i];
             pb_text(x, 160, &AF_S, i ? "compresión" : "saturación", pb_hot((uint32_t)i + 2u) ? PB_ACC : PB_GRAY, PB_BG, 'l');
             cv_rect(x, 164, 108, 4, PB_LINE);
-            cv_rect(x, 164, 108 * v / 100, 4, pb_hot((uint32_t)i + 2u) ? PB_INK : PB_ACC);
+            cv_rect(x, 164, 108 * v / 100, 4, pb_hot((uint32_t)i + 2u) ? PB_HOTC : PB_ACC);
         }
         pb_hint("K1 ← pasa bajos · pasa altos →", PB_GRAY);
     }
@@ -3191,10 +3221,12 @@ static void pb_filt_plot(uint32_t ti, int32_t x0, int32_t y0, int32_t w, int32_t
         y = y0 + 6 + (18 * 256 - db) * (h - 12) / (54 * 256);
         if (py < 0)
             py = y;
-        cv_rect(x0 + x, y < py ? y : py, 1, (y < py ? py - y : y - py) + 2, PB_ACC);
+        cv_rect(x0 + x, y < py ? y : py, 1, (y < py ? py - y : y - py) + 2,
+                pu.scr == PB_EDIT && pb_grp() == 1u && (pb_hot(2u) || pb_hot(3u) || pb_hot(4u)) ? PB_HOTC : PB_ACC);   /* (v4.65) */
         py = y;
     }
 }
+static int32_t pb_fac_pct(uint32_t ti, uint32_t id, int16_t v);
 static void pb_draw_drumsnd(void)
 {
     uint32_t ds = pb.song.part[pb.part].drum & PV_DRUM_STYLE, i;
@@ -3212,8 +3244,21 @@ static void pb_draw_drumsnd(void)
         }
     }
     pb_clip(8, 72, &AF_S, b, PB_ACC, PB_BG, 224);
-    for (i = 0; i < 3u; i++)
-        pb_vbar(90 + (int32_t)i * 58, pb_tp_pct(PB_DRUM_TRK, PB_DRUM_ID[i]), -1, pb_hot(i + 2u));
+    /* (Port 34, v4.65) Tono crece desde el centro (tiene signo); Caída y Volumen, con una marca gris en su valor de partida
+     * (el def de Skiff) */
+    {
+        int32_t cx = 90, top = 88, bot = 166, mid = (top + bot) / 2, y = bot - (int32_t)pb_tp_pct(PB_DRUM_TRK, PB_DRUM_ID[0]) * (bot - top) / 100;
+        uint16_t c = pb_hot(2u) ? PB_HOTC : PB_ACC;
+        cv_rect(cx - 1, top, 2, bot - top, PB_RGB(0x2c, 0x2c, 0x2a));
+        cv_rect(cx - 8, mid, 16, 1, PB_RGB(0x3a, 0x3a, 0x37));
+        cv_rect(cx - 5, y < mid ? y : mid, 10, y < mid ? mid - y : y - mid, c);
+        cv_rect(cx - 13, y - 1, 26, 3, c);
+    }
+    for (i = 1; i < 3u; i++) {
+        const param_desc_t *dd = track_desc(&trk[PB_DRUM_TRK], PB_DRUM_ID[i]);
+        pb_vbar(90 + (int32_t)i * 58, pb_tp_pct(PB_DRUM_TRK, PB_DRUM_ID[i]), pb_fac_pct(PB_DRUM_TRK, PB_DRUM_ID[i], dd->def),
+                pb_hot(i + 2u));
+    }
     pb_hint("PRESETS kit · ritmo en HOME P3", PB_GRAY);
 }
 /* (Port 22) EDIT P4: el sonido del bajo, como P1 y P2 (sin filtro propio) */
@@ -5156,6 +5201,8 @@ static void pibot_input(void)
         pb_pet_poke();                            /* (y despierta a la mascota) */
     }
     pb_lfo_slots();                               /* las LFO de πbot en la matriz de cada pista */
+    if (!held && (pressed & (1u << B_EDIT | 1u << B_FX | 1u << B_ENV | 1u << B_LFO | 1u << B_ARP | 1u << B_GLO)))
+        pu.flash_until = fm1_ms + 1400u;          /* (Port 34, v4.65) los nombres de las páginas, al llegar, en todas */
     if (pb_mel_loop && pu.scr != PB_EDIT && pu.scr != PB_PAR && pu.scr != PB_ARP) {
         pb_keys_off();                            /* (Port 34) fuera de los editores de sonido, el teclado vuelve a la melodía */
         pb_mel_loop = 0;

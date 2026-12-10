@@ -12,7 +12,11 @@
 #include "pibot_strings.h"
 
 static uint8_t pb_lang;                          /* 0 español, 1 inglés (GLO P2, K4 Idioma; va en el autoguardado) */
-static uint8_t pb_tr_raw;                        /* pb_clip: el texto ya viene traducido */
+static uint8_t pb_tr_raw;
+#ifdef __wasm__
+static char pb_trmiss[64][48];                   /* (sólo el simulador) los textos sin traducción */
+static uint32_t pb_trmiss_n;
+#endif                        /* pb_clip: el texto ya viene traducido */
 static const char *pb_tr_ctx(void);              /* pibot_ui.c: "dly", "rvb", "sndd", "glo", "gen" o "" */
 
 #define PB_TRN 96                                /* el texto más largo que se traduce, con su 0 */
@@ -162,7 +166,8 @@ static const char *pb_tr_find(const char *s, size_t n, const char *sep)  /* sep 
 static int pb_tr_try(const char *s, size_t n, char *o)
 {
     static const char *const SEP[4] = {" \xC2\xB7 ", ": ", " \xE2\x80\x94 ", ", "};
-    static const char *const PRE[7] = {"SEL + ", "OCT+ ", "OCT\xE2\x88\x92 ", "REC ", "PLAY ", "SELECT: ", "PRESETS: "};
+    static const char *const PRE[14] = {"SEL + ", "OCT+ ", "OCT\xE2\x88\x92 ", "REC ", "PLAY ", "SELECT: ", "PRESETS: ",
+                                        "SELECT ", "ALGORITHM ", "PRESETS ", "SEL+ALGORITHM ", "SEL+FX ", "EDIT ", "GLO "};   /* (v4.65) */
     const char *w, *cs[4];
     size_t cn[4], i, j;
     uint32_t t;
@@ -260,6 +265,26 @@ static int pb_tr_try(const char *s, size_t n, char *o)
             o[l0] = 0;
         }
     }
+    if (n > 1u && s[n - 1] == '*') {                 /* (v4.65) una variante editada: «SINE KEY*» */
+        size_t l0 = strlen(o);
+        if (pb_tr_sub(s, n - 1u, o)) {
+            pb_tr_cat(o, "*", 1);
+            return 1;
+        }
+        o[l0] = 0;
+    }
+    if (n > 1u && n < 40u && s[0] >= 'a' && s[0] <= 'z') {   /* (Port 34) en minúsculas: «copiar» como «Copiar» */
+        char c[40];
+        size_t l0 = strlen(o);
+        memcpy(c, s, n);
+        c[0] = (char)(c[0] - 32);
+        if (pb_tr_sub(c, n, o)) {
+            if (o[l0] >= 'A' && o[l0] <= 'Z')
+                o[l0] = (char)(o[l0] + 32);
+            return 1;
+        }
+        o[l0] = 0;
+    }
     j = 0;                                           /* un prefijo de perilla o botón */
     if (n > 2u && s[0] == 'K' && s[1] >= '0' && s[1] <= '9' && (s[2] == ' ' || s[2] == '\t')) {
         j = 2;
@@ -268,7 +293,7 @@ static int pb_tr_try(const char *s, size_t n, char *o)
         if (j == n)
             j--;
     } else
-        for (t = 0; t < 7u; t++) {
+        for (t = 0; t < 14u; t++) {
             size_t l = strlen(PRE[t]);
             if (n > l && !memcmp(s, PRE[t], l)) {
                 j = l;
@@ -348,5 +373,18 @@ static const char *pb_tr(const char *s)
     o = b[k++ & 3u];
     o[0] = 0;
     pb_tr_lv = 0;
-    return pb_tr_try(s, n, o) ? o : s;
+    if (pb_tr_try(s, n, o))
+        return o;
+#ifdef __wasm__
+    {                                            /* (Port 34) el simulador anota lo que no supo (TRMISS del prototipo) */
+        uint32_t i;
+        for (i = 0; i < pb_trmiss_n && strcmp(pb_trmiss[i], s); i++)
+            ;
+        if (i == pb_trmiss_n && i < 64u) {
+            strncpy(pb_trmiss[i], s, sizeof pb_trmiss[0] - 1u);
+            pb_trmiss_n++;
+        }
+    }
+#endif
+    return s;
 }

@@ -1322,6 +1322,25 @@ render(4000);
   tap(PB.HOME); render(100);
 }
 
+// ---- (Port 34, v4.65) en inglés, todas las pantallas, páginas y grupos: ningún texto sin traducir (TRMISS) ----
+{
+  const PB = { FX: 0, ENV: 2, LFO: 3, EDIT: 4, GLO: 5, HOME: 6, SAVE: 7, ARP: 8, SEQ: 9 };
+  const grps = () => { for (let g = 0; g < 4; g++) { ex.web_enc(0, 1); render(120); ex.web_pb_redraw(); } };
+  tap(PB.HOME); tap(PB.GLO); tap(PB.GLO); for (let i = 0; i < 4 && ex.web_pb_grp() !== 1; i++) { ex.web_enc(0, 1); render(80); }
+  turn(EN.K4, 1); render(100);
+  ex.web_pb_trmiss_clear();
+  for (const [b, n] of [[PB.HOME, 4], [PB.SEQ, 2], [PB.EDIT, 5], [PB.FX, 4], [PB.ENV, 2], [PB.LFO, 2], [PB.ARP, 2], [PB.GLO, 3], [PB.SAVE, 3]]) {
+    tap(PB.HOME); if (b !== PB.HOME) tap(b);
+    for (let i = 0; i < n; i++) { render(1600); ex.web_pb_redraw(); grps(); for (const k of [EN.K1, EN.K2, EN.K3, EN.K4]) { turn(k, 1); ex.web_pb_redraw(); turn(k, -1); } tap(b); }
+  }
+  // los datos no se traducen (acordes, grados, números con unidad, nombres de sonidos de Skiff en mayúsculas): sólo
+  // cuentan los textos con una palabra (tres minúsculas seguidas)
+  const miss = []; for (let i = 0; ex.web_pb_trmiss(i); i++) { const t = cstr(ex.web_pb_trmiss(i)); if (/[a-záéíóúñ]{3}/.test(t.replace(/maj|dim|sus|[iv]+/g, ""))) miss.push(t); }
+  check("v4.65: en inglés, ningún texto sin traducir en todas las pantallas", miss.length === 0, miss.join(" | "));
+  tap(PB.HOME); tap(PB.GLO); tap(PB.GLO); for (let i = 0; i < 4 && ex.web_pb_grp() !== 1; i++) { ex.web_enc(0, 1); render(80); }
+  turn(EN.K4, 1); tap(PB.HOME); render(100);
+}
+
 // ---- (Port 29) la página: el pie es de πbot (su versión, su autor) y mantiene los créditos de Skiff, Felucca y X0X ----
 {
   const page = wasmPath.replace(/felucca\.wasm$/, "index.html");

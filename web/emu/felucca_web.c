@@ -856,6 +856,8 @@ EXPORT const char *web_pb_foot_tr(uint32_t k)
     return b;
 }
 EXPORT const char *web_pb_tr(const char *s) { return pb_tr(s); }
+EXPORT const char *web_pb_trmiss(uint32_t i) { return i < pb_trmiss_n ? pb_trmiss[i] : 0; }   /* (Port 34) */
+EXPORT void web_pb_trmiss_clear(void) { pb_trmiss_n = 0; }
 EXPORT char *web_pb_scratch(void) { static char b[PB_TRN]; return b; }
 EXPORT const char *web_pb_tag(void) { uint16_t c; const char *t = pb_head_tag(&c); return t ? t : ""; }   /* (Port 29) */
 EXPORT void web_pb_pet_off(uint32_t off) { pb_pet_off = (uint8_t)off; }   /* (Port 29) */
