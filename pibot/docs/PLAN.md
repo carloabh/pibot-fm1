@@ -28,11 +28,12 @@ secuenciador y su interfaz por los de πbot.
    - HOME P1 (lista de partes) dibujada con el sistema de dibujo de Skiff (`gfx.c`, sus fuentes y paletas);
    - PLAY toca la canción; batería de πbot por la pista 4.
 2. **Pantallas de πbot**, en este orden: SEQ (con REC paso a paso), HOME P2 pivote, HOME P3 batería, SAVE generador,
-   GLO, SEL mantenido. Las reglas de diseño están en `prototype/HISTORIAL.md` (v4.50: tres reglas) y en el
+   GLO, SEL mantenido, HOME P4 loop (Port 30: melodía grabada por gajo o toma, pista 5, 2 voces). Las reglas de diseño están en `prototype/HISTORIAL.md` (v4.50: tres reglas) y en el
    prototipo mismo, que es la referencia de comportamiento.
 3. **Sonido.** Cada instrumento de πbot a un motor y preset de Skiff (tabla abajo); FX de πbot a los buses de
    Skiff; LFO y ENV a su matriz de modulación donde se pueda; segundo núcleo encendido por defecto.
-4. **Guardar.** La canción de πbot (1546 bytes) en los sectores de proyecto de Skiff; autoguardado.
+4. **Guardar.** La canción de πbot (1546 bytes) en los sectores de proyecto de Skiff; autoguardado. El loop va en
+   un objeto aparte por canción (hasta 3696 bytes).
 5. **Aparato.** Compilación real con el toolchain de JieLi (Docker en Mac), instalación con el instalador de Skiff,
    pruebas en el FM-1: carga de CPU (MENU › INFO de Skiff), voces, guardado, vuelta a V15.
 6. **Publicación.** Repositorio público GPL-3.0 con créditos a Skiff y Felucca, GitHub Actions que compila el
@@ -52,6 +53,7 @@ secuenciador y su interfaz por los de πbot.
 | Viento | SAMPLE FLUTE (melodía de fábrica) / SAX, WHEEL SOFT FLUTE / CLARINET, ANALOG SYNTH BRASS |
 | Solista | ANALOG NEON LEAD / SAW LEAD, LOFI PULSE LD, VOICE VOX LEAD |
 | Bajo (pista 3, EDIT P4) | FM6 PICK BASS (de fábrica), PHYS UPRIGHT; ANALOG SUB / SQR / NIGHT BASS, LOFI TRI BASS; FM6 FM BASS / DARK MATTER, PHASE PD BASS; WHEEL PEDAL BASS; o con los acordes |
+| Loop (pista 5, HOME P4) | Campana SAMPLE MUSIC BOX (de fábrica); cualquier sonido de la melodía con PRESETS/ALGORITHM |
 | Batería | DRUM (kits de Skiff); los 13 estilos curados de πbot mandan las notas GM |
 
 ## Decisiones abiertas

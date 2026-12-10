@@ -729,3 +729,49 @@ Carlo: la mascota por toda la pantalla no funciona. Vuelve a la franja de arriba
    enlace a su código; los créditos de Skiff (illuminus5), Felucca (Leo Kuroshita, Hügelton Instruments) y X0X
    (charlesvestal), GPL-3.0, y la fuente (OFL). Install, Editor y Learn se quitaron (son páginas de Skiff que este
    sitio no publica). build_emu.sh falla si el pie no cambió o quedan esos enlaces; emu_test lo revisa también.
+
+## Port 30: LOOP (del prototipo v4.59)
+Una melodía grabada encima de la canción, en HOME P4/4 "loop". Módulos nuevos `app/pibot_loop.c` (datos, reproducción,
+grabación, guardado) y `app/pibot_loop_ui.c` (pantalla y controles); sólo leen el reloj del reproductor. `core/` no
+se tocó (177/177).
+- **Qué se graba.** Un gajo (por sección: todas las partes de esa sección lo tocan) o una toma (parte:vuelta, sólo
+  ahí); donde hay toma, manda la toma. Cada nota guarda posición y duración en 1/24 de semicorchea, altura, fuerza
+  y la tónica y modo en que se tocó. "Sigue" (por defecto, tono) la lleva a la tonalidad de cada parte como
+  `loopPitch` del prototipo: lo grabado en el Coro en G suena una segunda arriba en el Coro en A.
+- **Voces.** A lo más 2, en la pista 5 (una pista liviana: ni PHYS ni GRAIN); la 3.ª corta la más vieja. Nunca le
+  quita una voz a la melodía en vivo ni a los acordes: si no hay voz libre ni una propia para soltar, la nota se
+  pierde (y se cuenta).
+- **Grabar (REC en la página loop).** El teclado pasa a melodía. En la rueda graba una toma; en la vista de gajo,
+  un gajo, y la vista sigue a la sección que suena. Usa el momento real de la tecla, no la semicorchea. Al terminar
+  una vuelta en la que tocaste, lo nuevo reemplaza lo viejo; una vuelta sin tocar deja lo viejo. Lo viejo calla
+  desde la primera nota nueva. Se graban a lo más 2 notas a la vez.
+- **Pantalla.** Un tercio del círculo de la canción (centro 120,176, radio 128) con arcos por parte, marcas y nombres;
+  las notas en una banda: verde el gajo, naranjo la toma, rojo mientras graba. La marca queda arriba y la rueda gira
+  (animada). K1 avanza de a 1/16; rápido, de a pulso o de a compás; con SEL, de a 1/64. La nota más cercana (a menos
+  de un pulso) se ve blanca y suena; a 1/16 o menos, el imán la deja bajo la marca. Con PLAY la rueda sigue a la
+  canción y el centro muestra acorde, grado, parte y la nota del loop. Grupos (SELECT, y solos según lo que haya bajo
+  la marca): vuelta (Sigue, Volumen, Borrar con OCT+), nota (Altura, Posic., Durac.), más (Fuerza, Borrar,
+  Cuantiza con OCT+). Pizza en (19,38). OCT+ abre la vuelta como rollo de piano; OCT− vuelve.
+  PRESETS/ALGORITHM eligen el sonido del loop (de fábrica: Campana SAMPLE MUSIC BOX, el más cercano a la Campana
+  Celesta del prototipo).
+- **Deshacer.** Un paso por vuelta grabada y por edición (los giros seguidos de la misma perilla, un solo paso),
+  en el mismo SEL+REC; hasta 8 pasos.
+- **Cambios en la canción.** Las tomas siguen a su parte al borrar, mover o insertar partes; los gajos siguen a su
+  sección y se borran con ella. Cargar una canción de fábrica o una plantilla borra el loop.
+- **Guardar.** Un bloque aparte por canción (guardada y autoguardado), con firma de la canción: 16 B de cabecera,
+  5 B por gajo/toma y 6 B por nota. Límites fijos: 560 notas en total, 128 por gajo o toma, 64 gajos/tomas
+  (3696 B como máximo, cabe en un objeto de Skiff de 3840 B).
+- **Memoria.** RAM: notas y claves 4008 B, reproducción y grabación 2204 B, pantalla 32 B, deshacer +1552 B
+  (~7,8 KB en total). Flash: hasta 3696 B por objeto, dos objetos.
+- **CPU (medido en el simulador, PC, no en el FM-1).** Dibujar la rueda: 0,13 ms (≈3000 píxeles de arcos, trazos
+  radiales por paso de ángulo, sin trigonometría por píxel); tocando: 0,16 ms; el rollo: 0,07 ms. La reproducción
+  es una cola de 64 eventos por bloque. Falta medirlo en el aparato; si pesa, el alivio es redibujar la rueda una
+  vez por semicorchea mientras suena en vez de cada cuadro.
+- **Distinto del prototipo:** 560 notas en total y no ilimitadas (un objeto de guardado mide 3840 B); Sigue y
+  Volumen no son pasos de deshacer; el loop no tiene página de envíos a FX (usa los del preset); el texto "grande"
+  usa la fuente mediana de Skiff; el rollo dice "OCT− rueda" en vez del ◯.
+- Pruebas (emu_test): grabar toma y gajo, el tiempo al reproducir, Sigue (Coro G → Coro A) y fijo, prioridad de la
+  toma, 2 voces con 3 de melodía sostenidas, K1 y el imán, editar con K2–K4, cuantizar, borrar, deshacer, guardar y
+  cargar, cambios en la canción, tiempo de dibujo.
+- Con la página loop, las pantallas fuera de HOME cambiaron de número interno (SEQ 4, GLO 5, SAVE 6, EDIT 7, FX/ENV/
+  LFO 8, ARP 9); las pruebas viejas se ajustaron. Toda la suite del simulador: 302 pruebas, todas pasan.
