@@ -380,13 +380,13 @@ function lfoApply() {
     LFO_FREE0 = AC.currentTime;
     LFON = LFOS.map(() => {
       const bip = AC.createConstantSource(), uni = AC.createConstantSource(); bip.offset.value = 0; uni.offset.value = 0; bip.start(); uni.start();
-      return { bip, uni, gs: { chord: AC.createGain(), mel: AC.createGain(), drum: AC.createGain() }, until: 0, free: AC.currentTime, resets: [] };
+      return { bip, uni, gs: { chord: AC.createGain(), mel: AC.createGain(), drum: AC.createGain(), loop: AC.createGain() }, until: 0, free: AC.currentTime, resets: [] };
     });
   }
   const base = {};
   LFOS.forEach((L, i) => {
     const N = LFON[i];
-    ['chord', 'mel', 'drum'].forEach((d, di) => {
+    [['chord', 0], ['mel', 1], ['drum', 2], ['loop', 1]].forEach(([d, di]) => {      /* el loop sigue a la LFO de la melodía */
       const gn = N.gs[d]; try { gn.disconnect(); } catch (e) {} try { N.bip.disconnect(gn); } catch (e) {} try { N.uni.disconnect(gn); } catch (e) {}
       if (!L.depth || !(L.tgt === 3 || L.tgt === di)) return;
       const P = lfoTargets(L, d); if (!P) return;
@@ -394,13 +394,13 @@ function lfoApply() {
       if (P[3] !== undefined) base[d] = (base[d] || 0) + P[3];          /* centro del corte, bajado si arriba no cabe */
     });
   });
-  BUS.chord.amp.gain.value = 1; BUS.mel.amp.gain.value = 1;
-  BUS.chord.filt.detune.value = base.chord || 0; BUS.mel.filt.detune.value = base.mel || 0;
+  BUS.chord.amp.gain.value = 1; BUS.mel.amp.gain.value = 1; if (BUS.loop) BUS.loop.amp.gain.value = 1;
+  BUS.chord.filt.detune.value = base.chord || 0; BUS.mel.filt.detune.value = base.mel || 0; if (BUS.loop) BUS.loop.filt.detune.value = base.loop || 0;
   { const DB = drumBus(); if (DB) DB.lp.detune.value = base.drum || 0; }
   lfoRewind(AC.currentTime + 0.01);
 }
-const SND = { chord: mkDest(0, 0), mel: mkDest(5, 0) };
-const DEST_NAME = { chord: 'acordes', mel: 'melodía' };
+const SND = { chord: mkDest(0, 0), mel: mkDest(5, 0), loop: mkDest(6, 2) };
+const DEST_NAME = { chord: 'acordes', mel: 'melodía', loop: 'loop' };
 const sndName = d => FAMS[SND[d].f].name + ' · ' + FAMS[SND[d].f].vars[SND[d].v][0];
 let AC = null, master = null, BUS = {};
 /* respuesta de reverb: ruido con caída; brillo = cuánto agudo conserva la cola */
@@ -489,8 +489,8 @@ function audio() {
     AC = new (window.AudioContext || window.webkitAudioContext)();
     master = makeMaster();
     FXN = makeFX();
-    BUS = { chord: makeBus('chord'), mel: makeBus('mel') }; if (st.mix === 1) BUS.chord.inp.gain.value = 0;
-    fxApply('chord'); fxApply('mel'); fxGlobal();
+    BUS = { chord: makeBus('chord'), mel: makeBus('mel'), loop: makeBus('loop') }; if (st.mix === 1) BUS.chord.inp.gain.value = 0;
+    fxApply('chord'); fxApply('mel'); fxApply('loop'); fxGlobal();
   } catch (e) { console.error(e); AC = null; }
   return AC;
 }
@@ -557,7 +557,7 @@ function fxGlobal() {
   if (M.satv !== X.sat) { M.sat.curve = X.sat ? driveCurve(X.sat * 0.6) : null; M.satv = X.sat; }
   M.sh.gain.setTargetAtTime(X.bright / 50 * 6, t, 0.03);
   M.cmp.threshold.setTargetAtTime(-X.comp / 100 * 30, t, 0.03); M.cmp.ratio.setTargetAtTime(1 + X.comp / 100 * 5, t, 0.03);
-  ['chord', 'mel'].forEach(d => fxApply(d)); drumSends();
+  ['chord', 'mel', 'loop'].forEach(d => fxApply(d)); drumSends();
 }
 const now = () => AC ? AC.currentTime : performance.now() / 1000;
 const hz = m => 440 * Math.pow(2, (m - 69) / 12);
@@ -589,7 +589,7 @@ let NBUF = null;
 window.__dbg = () => ({ chordIn: BUS.chord.inp, chordFilt: BUS.chord.filt, chordDry: BUS.chord.pan, melIn: BUS.mel.inp, melDry: BUS.mel.pan,
   dIn: FXN.dIn, dSum: FXN.dSum, rIn: FXN.rIn, rConv: FXN.rConv, rOut: FXN.rOut, shFB: FXN.shFB, mIn: FXN.mIn, mOut: FXN.mOut, lfo1: LFON ? LFON[0].bip : null, lfo2: LFON ? LFON[1].bip : null,
   drum: DRB ? DRB.out : null, mst: MST.cmp });
-window.__pv = () => ({ SND, voice, get AC() { return AC; }, st, master, GL, genVs, W, loadBytes, songBytes, fullCode, FXG, LFOS, UNDO, get FXN() { return FXN; }, audio, fxGlobal, get BUS() { return BUS; }, get DRB() { return DRB; } });
+window.__pv = () => ({ SND, voice, get AC() { return AC; }, st, master, GL, genVs, W, loadBytes, songBytes, fullCode, FXG, LFOS, UNDO, get FXN() { return FXN; }, audio, fxGlobal, get BUS() { return BUS; }, get DRB() { return DRB; }, LOOP, REC, get TL() { return TL; }, loopPasses });
 function noiseBuf() { if (NBUF) return NBUF; NBUF = AC.createBuffer(1, AC.sampleRate * 0.1, AC.sampleRate); const d = NBUF.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return NBUF; }
 function voice(m, t, vel, dest) {
   dest = dest || 'chord';
@@ -883,7 +883,7 @@ function playNotes(ns, t) { ns.forEach(n => { chordV.push(voice(n, t, 1)); noteO
 function snapshot() {
   return { solo: W.w_p_solo(), prog: W.w_p_prog(), part: W.w_p_part(), loop: W.w_p_loop(), idx: W.w_p_idx(), pos: W.w_p_pos(), len: W.w_p_len(), br: W.w_p_bridge(), bi: W.w_p_bridge_i(), bn: W.w_p_bridge_n(),
 chord: str(W.w_p_chord()), roman: str(W.w_p_roman()), fn: W.w_p_fn(), key: str(W.w_p_key()),
-    ckey: str(W.w_p_chord_key()), tonic: W.w_p_tonic(), mode: W.w_p_mode() };
+    ckey: str(W.w_p_chord_key()), tonic: W.w_p_tonic(), mode: W.w_p_mode(), lpos: W.w_p_lpos(), prog: W.w_p_prog() };
 }
 /* el arpegiador: los pasos que caen entre t y end (lo usan la canción y las teclas en vivo) */
 function arpRun(t, end, s16) {
@@ -908,6 +908,7 @@ function tickAt(t) {
   const ev = W.w_tick();
   if (ev & 8) { stop(); return; }
   const s16 = 60 / W.w_bpm() / 4;
+  if (W.w_p_solo() < 0) loopTick(t, s16);                     /* LOOP: la melodía grabada encima */
   if (ev & 1) {
     releaseChord(t); lfoRetrig(t);
     cur = notesOf(W.w_p_notes(), W.w_p_nnotes()); arpI = 0; arpT = t;
@@ -933,13 +934,15 @@ function play() {
   const auditionProg = st.screen === 'time' || (st.screen === 'bank' && st.cur < W.w_nprog());
   if (auditionProg) { const [kt, km] = seqKey(); W.w_play_solo(st.prog, kt, km); }
   else W.w_play(st.part);
-  playing = true; tickN = 0; nextT = now() + 0.06; uiQ = [];
+  loopStopAll(); playing = true; tickN = 0; nextT = now() + 0.06; uiQ = [];
   const s16 = 60 / W.w_bpm() / 4, per = BAR() / CLICK(), ci = st.countin * per, beat = CLICK() * s16;
   for (let i = 0; i < ci; i++) click(nextT + i * beat, i % per === 0, true);
   nextT += ci * beat; lfoTransport(nextT);
   toast(auditionProg ? 'audición: ' + str(W.w_prog_name(st.prog)) : 'desde la parte ' + (st.part + 1));
 }
-function stop() { W.w_stop(); playing = false; lfoTransport(null); releaseChord(now()); uiQ = []; st.disp = null; refresh(); }
+function stop() { W.w_stop(); playing = false; loopStopAll(); lfoTransport(null); releaseChord(now()); uiQ = []; st.disp = null;
+  if (st.screen === 'loop' && st.lview !== 'gajo') { const h = loopFocus().hit; st.grp.loop = h ? (grp() > 0 ? grp() : 1) : 0; }   /* paraste en una nota: K2–K4 la editan */
+  refresh(); }
 
 /* ---------- Keybed ---------- */
 const blk = document.getElementById('blk'), wht = document.getElementById('wht');
@@ -1053,8 +1056,9 @@ function padUp(kind, i, id) {
 function melOn(id, n) {
   if (st.lock) { const [t, m] = ctxKey(); n = W.w_snap(t, m, n); }
   const t = now(); lfoRetrig(t, true); melHeld.set(id, { v: voice(n, t, 1, 'mel'), n }); noteOn(n, 100, t, true);
+  loopRecOn(id, n);
 }
-function melOff(id) { const h = melHeld.get(id); if (!h) return; h.v.stop(now()); noteOff(h.n, now(), true); melHeld.delete(id); }
+function melOff(id) { loopRecOff(id); const h = melHeld.get(id); if (!h) return; h.v.stop(now()); noteOff(h.n, now(), true); melHeld.delete(id); }
 function bindPad(p, kind, i) {
   p.addEventListener('pointerdown', e => { e.preventDefault(); p.setPointerCapture(e.pointerId); padDown(kind, i, 'p' + e.pointerId); });
   const up = e => { if (p.classList.contains('dn')) padUp(kind, i, 'p' + e.pointerId); };
@@ -1083,14 +1087,14 @@ function refresh() {
   if (st.lrow > nt + 1) st.lrow = nt + 1;
   if (st.lrow >= 1 && st.lrow <= nt && st.lrow !== st.part + 1) st.lrow = st.part + 1;   /* cargar o deshacer no deja la fila marcada en otra parte */
   if (st.rec && st.screen !== 'time') st.rec = false;
-  document.querySelector('[data-b=rec]').classList.toggle('hot', st.rec);
+  document.querySelector('[data-b=rec]').classList.toggle('hot', st.rec || REC.on);
   document.querySelector('[data-b=sel]').classList.toggle('on', st.mode === 'mel');
   document.querySelector('[data-b=play]').classList.toggle('hot', playing);
   { const pt = document.getElementById('ptgt'); if (pt) pt.textContent = '▶ ' + (st.screen === 'gen' ? 'loop' : st.screen === 'time' || st.screen === 'bank' ? 'sección' : 'canción'); }   /* qué toca PLAY aquí */
   labelKeys(); dirty();
 }
 /* ---------- Navegación: familias de páginas ---------- */
-const FAMILY = { home: ['home', 'pivot', 'drum'], seq: ['time'], edit: ['sndc', 'sndm', 'sndd'], fx: ['dly', 'rvb', 'mod', 'mst'], env: ['env', 'fenv'], lfo: ['lfo1', 'lfo2'], arp: ['arp', 'arpx'], glo: ['glo:0', 'glo:1'], save: ['songs', 'tpl', 'gen'] };
+const FAMILY = { home: ['home', 'pivot', 'drum', 'loop'], seq: ['time'], edit: ['sndc', 'sndm', 'sndd'], fx: ['dly', 'rvb', 'mod', 'mst'], env: ['env', 'fenv'], lfo: ['lfo1', 'lfo2'], arp: ['arp', 'arpx'], glo: ['glo:0', 'glo:1'], save: ['songs', 'tpl', 'gen'] };
 const screenId = () => st.screen === 'glo' ? 'glo:' + st.gpage : st.screen;
 function setScreen(id) {
   if (id.startsWith('glo:')) { st.screen = 'glo'; st.gpage = +id.slice(4); } else st.screen = id;
@@ -1110,10 +1114,12 @@ function setScreen(id) {
     st.instrPrev = null;
   }
   if (id === 'drum' && screenIdPrev === 'struct') st.part = Math.min(st.cur, W.w_npart() - 1);
+  if (id !== 'loop' && REC.on) loopRecSet(false);           /* REC de LOOP vive en su página */
+  if (id === 'loop' && screenIdPrev !== 'loop') { st.lview = 'song'; st.lkill = false; const L = loopPasses().list, q = L.find(p => p.part === st.part); st.lcur = q ? q.x : 0; st.grp.loop = loopFocus().hit ? 1 : 0; }
 }
 let screenIdPrev = 'home';
 function famOf(id) { for (const b in FAMILY) if (FAMILY[b].includes(id)) return b; return null; }
-const PAGE_NAME = { home: 'canción', pivot: 'pivote', drum: 'batería', time: 'secciones', sndc: 'acordes', sndm: 'melodía', sndd: 'batería', dly: 'delay', rvb: 'reverb', mod: 'mod.', mst: 'master',
+const PAGE_NAME = { home: 'canción', pivot: 'pivote', drum: 'batería', loop: 'loop', time: 'secciones', sndc: 'acordes', sndm: 'melodía', sndd: 'batería', dly: 'delay', rvb: 'reverb', mod: 'mod.', mst: 'master',
   env: 'amplitud', fenv: 'filtro', lfo1: 'LFO 1', lfo2: 'LFO 2', arp: 'patrón', arpx: 'detalle', 'glo:0': 'canción', 'glo:1': 'interpret.', songs: 'canciones', tpl: 'plantillas', gen: 'generador' };
 function openFamily(b) {
   st.flash = performance.now() + 1400;                 /* el encabezado muestra un momento las páginas de este botón */
@@ -1143,6 +1149,7 @@ function btn(b) {
     st.seqNew = nx === np; if (!st.seqNew) st.prog = nx; st.csel = -1; st.ckill = st.bdup = st.bkill = false;
   }
   else if (FAMILY[b]) openFamily(b);
+  else if (b === 'rec' && scr === 'loop') loopRecSet(!REC.on);
   else if (b === 'rec') {
     /* REC: escribir acordes con el teclado en la sección. Fuera de SEQ abre la sección de la parte elegida. */
     if (scr === 'time' && st.seqNew) toast('primero crea la sección: OCT+');
@@ -1151,10 +1158,11 @@ function btn(b) {
   }
   else if (b === 'octm' || b === 'octp') {
     const d = b === 'octp' ? 1 : -1;
-    if (scr === 'tpl') {
+    if (scr === 'loop') loopOct(d);
+    else if (scr === 'tpl') {
       if (d > 0) { const r = W.w_tpl_apply(st.tsel, W.w_part_tonic(0), W.w_part_mode(0));
         if (r < 0) toast('el banco no tiene espacio para las progresiones nuevas');
-        else { playing = false; releaseChord(now()); uiQ = []; st.disp = null; st.part = st.cur = 0; st.screen = 'home'; toast('plantilla ' + str(W.w_tpl_name(st.tsel)) + ' aplicada'); } }
+        else { playing = false; releaseChord(now()); uiQ = []; st.disp = null; st.part = st.cur = 0; st.screen = 'home'; loopClear(); toast('plantilla ' + str(W.w_tpl_name(st.tsel)) + ' aplicada'); } }
       else setScreen('songs');
     }
     else if (scr === 'drum') {
@@ -1168,14 +1176,14 @@ function btn(b) {
       if (st.seqNew) { if (d > 0) { const p2 = W.w_prog_add(st.addRole); if (p2 < 0) toast('banco lleno (12)'); else { st.prog = p2; st.seqNew = false; st.csel = 0; } } }
       else if (st.csel === -1) {
         if (st.bdup && d > 0) { const v = W.w_prog_variant(pr); if (v < 0) toast('banco lleno (12)'); else { st.prog = v; st.csel = -1; } }
-        else if (st.bkill && d > 0) { if (W.w_prog_delete(pr) < 0) toast('está en la canción'); else { st.prog = Math.max(0, pr - 1); st.csel = -1; } }
+        else if (st.bkill && d > 0) { if (W.w_prog_delete(pr) < 0) toast('está en la canción'); else { loopProgGone(pr); st.prog = Math.max(0, pr - 1); st.csel = -1; } }
         st.bdup = st.bkill = false;
       }
       else if (st.csel >= n) {}
       else if (st.ckill) { if (d > 0) { W.w_pc_delete(pr, st.csel); st.csel = Math.min(st.csel, Math.max(0, n - 2)); } st.ckill = false; }
     }
     else if (inList() && st.lrow === nt + 1) { if (d > 0) addPart(); }
-    else if (inList() && st.kill) { if (d > 0) { if (nt <= 1) toast('queda una sola parte'); else { if (playing) stop(); W.w_part_delete(st.part); listRow(Math.min(st.lrow, nt - 1)); } } else st.kill = false; }
+    else if (inList() && st.kill) { if (d > 0) { if (nt <= 1) toast('queda una sola parte'); else { if (playing) stop(); loopPartGone(st.part); W.w_part_delete(st.part); listRow(Math.min(st.lrow, nt - 1)); } } else st.kill = false; }
     else if (scr === 'songs') { if (d > 0) songAction(); else { setScreen(st.back || 'home'); st.famLast.save = 0; } }   /* setScreen entiende «glo:1» */
   }
   else toast(b.toUpperCase() + ': sin uso todavía');
@@ -1301,19 +1309,21 @@ function knob2(k, d) {
   if (k === 'master') { st.vol = clamp(st.vol + d * 0.05, 0, 1); if (master) master.gain.value = st.vol * 0.5; toast('volumen ' + Math.round(st.vol * 100)); return; }
   if ((k === 'presets' || k === 'algo') && scr === 'sndd') { if (k === 'presets') { st.drum.kit = wrap(st.drum.kit + d, KITS.length + 1); if (DRB) { drumApply(kitOf(drumStyleHere())); lfoApply(); } drumAudition(drumStyleHere() || 1, W.w_part_dseed(st.part)); } refresh(); return; }
   if (k === 'presets' || k === 'algo') {
-    const S = SND[st.dest];
+    const dd = scr === 'loop' ? 'loop' : st.dest, S = SND[dd];
     if (k === 'presets') { S.f = (S.f + d + FAMS.length) % FAMS.length; S.v = 0; } else S.v = (S.v + d + 4) % 4;
-    toast(DEST_NAME[st.dest] + ': ' + sndName(st.dest)); refresh(); return;
+    if (dd === 'loop' && audio()) { const t0 = now(); voice(72, t0, 0.6, 'loop').stop(t0 + 0.35); }
+    toast(DEST_NAME[dd] + ': ' + sndName(dd)); refresh(); return;
   }
   if (k === 'select') {
     /* SELECT recorre los grupos de parámetros de K2–K4 de la pantalla */
-    const n = grpCount(); if (n > 1) { st.grp[screenId()] = wrap(grp() + d, n); st.kill = st.ckill = st.bdup = st.bkill = false; }
+    const n = grpCount(); if (n > 1) { st.grp[screenId()] = wrap(grp() + d, n); st.kill = st.ckill = st.bdup = st.bkill = st.lkill = false; st.lq = -1; }
     refresh(); return;
   }
+  if (scr === 'loop') { loopKnob(k, d); refresh(); return; }
   const part = st.part, prog = st.prog, ki = +k.slice(1) - 1;
   /* SEL + K1: mover la parte (HOME) o el acorde (SEQ) en vez del cursor */
   if (FINE && k === 'k1') {
-    if ((scr === 'home' || scr === 'pivot' || scr === 'drum') && !st.rec && st.lrow <= nt) { if (playing) { toast('detén la canción para mover'); return; } const j = W.w_part_move(st.part, d); listRow(j + 1); toast('parte movida'); refresh(); return; }
+    if ((scr === 'home' || scr === 'pivot' || scr === 'drum') && !st.rec && st.lrow <= nt) { if (playing) { toast('detén la canción para mover'); return; } const j0 = st.part, j = W.w_part_move(st.part, d); if (j !== j0) loopPartSwap(j0, j); listRow(j + 1); toast('parte movida'); refresh(); return; }
     if (scr === 'time' && !st.seqNew && st.csel >= 0 && st.csel < W.w_prog_n(st.prog)) { st.csel = W.w_pc_move(st.prog, st.csel, d); refresh(); return; }
   }
   const lockedHere = (scr === 'home' && st.lrow <= nt && W.w_part_locked(st.part) && (grp() === 0 ? (k === 'k3' || k === 'k4' || (k === 'k2' && !st.rec)) : k === 'k2'))
@@ -1540,7 +1550,7 @@ function head(name, ctx, right, rc) {
     x += w + 4;
   }
   /* modo del teclado: sólo se marca cuando no es el normal (MEL) o cuando graba */
-  const tag = st.rec ? ['REC', '#E24B4A'] : st.mode === 'mel' ? ['MELODÍA', '#2E7D6B'] : null;
+  const tag = st.rec || (REC.on && st.screen === 'loop') ? ['REC', '#E24B4A'] : st.mode === 'mel' ? ['MELODÍA', '#2E7D6B'] : null;
   if (st.mix) { const mt = MIX_TAG[st.mix]; g.font = F(10, 1); const w = g.measureText(mt).width + 8; g.fillStyle = '#B5562E'; g.beginPath(); g.roundRect(x - 2, 4, w, 13, 3); g.fill(); txt(mt, x - 2 + w / 2, 14, '#fff', 10, 'center', 1); x += w + 4; }   /* algo silenciado: siempre a la vista */
   if (tag) { g.font = F(10, 1); const w = g.measureText(tag[0]).width + 8; g.fillStyle = tag[1]; g.beginPath(); g.roundRect(x - 2, 4, w, 13, 3); g.fill(); txt(tag[0], x - 2 + w / 2, 14, '#fff', 10, 'center', 1); x += w + 4; }
   g.font = F(11); const rw = right ? g.measureText(right).width + 8 : 0;
@@ -1805,13 +1815,14 @@ function draw() {
   if (performance.now() < bootUntil) { drawBoot(); return; }
   if (ART && artN && artOn()) { drawArt(); g.fillStyle = '#101012'; g.fillRect(221, 2, 17, 17); piBot(224, 5); return; }   /* la carita sigue arriba, sobre el arte */
   g.fillStyle = '#101012'; g.fillRect(0, 0, 240, 240);
-  (({ home: drawHome, struct: drawStruct, bank: drawBank, time: drawTime, pivot: drawPivot, drum: drawDrum, sndd: drawSndD, arp: drawArp, arpx: drawArpX, glo: drawGlo, tpl: drawTpl, lfo1: drawLfo, lfo2: drawLfo, sel: drawSel, sndc: drawSnd, sndm: drawSnd, dly: drawDly, rvb: drawRvb, mod: drawMod, mst: drawMst, env: drawEnv, fenv: drawFenv, songs: drawSongs, gen: drawGen })[st.screen] || drawHome)();
+  (({ home: drawHome, struct: drawStruct, bank: drawBank, time: drawTime, pivot: drawPivot, drum: drawDrum, sndd: drawSndD, arp: drawArp, arpx: drawArpX, glo: drawGlo, tpl: drawTpl, lfo1: drawLfo, lfo2: drawLfo, sel: drawSel, sndc: drawSnd, sndm: drawSnd, dly: drawDly, rvb: drawRvb, mod: drawMod, mst: drawMst, env: drawEnv, fenv: drawFenv, songs: drawSongs, gen: drawGen, loop: drawLoop })[st.screen] || drawHome)();
   if (performance.now() < st.toastT) { g.fillStyle = '#2c2c2a'; g.fillRect(6, 186, 228, 20); clipTxt(st.toast, 12, 200, INK, 11, 216); }
   else st.toastT = 0;
 }
 const MSHORT = ['mayor','menor','dórico','frigio','lidio','mixol.'];
 function legendFor() {
   const scr = st.screen, nt = W.w_npart(), np = W.w_nprog(), p = st.part, pr = st.prog, E = ['', ''];
+  if (scr === 'loop') return loopLegend();
   const partSlots = [['Tono', NOTE[W.w_part_tonic(p)]], ['Modo', MSHORT[W.w_part_mode(p)]], ['Vueltas', String(W.w_part_loops(p) || '∞')]];
   if (scr === 'home' && !st.rec) {
     const fila = ['↕', ''];
@@ -2042,6 +2053,7 @@ function genSend() {
   if (p < 0) { toast('banco lleno (12)'); return; }
   const [t, m] = genKey(), a = W.w_part_add(p, t, m, st.part + 1);
   if (a < 0) { screenIdPrev = 'gen'; setScreen('time'); st.prog = p; st.csel = -1; toast('máximo 24 partes: quedó sólo en SEQ'); return; }
+  loopPartIns(a);
   screenIdPrev = 'gen'; setScreen('home'); st.famLast.save = 0; st.part = a; st.lrow = a + 1; st.prog = p;
   toast('parte ' + (a + 1) + ': ' + str(W.w_prog_name(p)));
 }
@@ -2056,6 +2068,7 @@ const wrap = (i, n) => ((i % n) + n) % n;
 function grpCount() {
   const scr = st.screen, nt = W.w_npart();
   if (scr === 'home' && !st.rec && st.lrow <= nt) return 3;
+  if (scr === 'loop') return 3;
   if (scr === 'pivot') return modActive(st.part) && W.w_mod_trans(st.part) === 1 ? 2 : 1;
   if (scr === 'time') return st.seqNew ? 1 : st.csel < W.w_prog_n(st.prog) ? 3 : 1;
   if (scr === 'bank') return st.cur < W.w_nprog() ? 3 : 1;
@@ -2067,6 +2080,7 @@ function grpCount() {
 }
 /* nombre de cada grupo de SELECT: lo que dice su primera perilla */
 function grpNames(gn) {
+  if (st.screen === 'loop') return st.lview === 'gajo' ? ['nota', 'más', 'cuantiza'] : ['vuelta', 'nota', 'más'];
   st.grp = st.grp || {}; const id = screenId(), keep = st.grp[id], out = [];
   for (let i = 0; i < gn; i++) { st.grp[id] = i; const L = legendFor(); const f = L.slice(1).find(sl => sl[0]) || L[0]; out.push(((f && f[0]) || '').toLowerCase()); }
   st.grp[id] = keep; return out;
@@ -2978,6 +2992,374 @@ function frame() {
   requestAnimationFrame(frame);
 }
 
+/* ---------- LOOP (v4.59): una melodía grabada encima de la canción ----------
+   Es una capa aparte: no cambia la canción. Lo grabado en un gajo (una sección) suena cada vez que esa sección suena,
+   en cualquier parte y vuelta. Una toma de canción vale sólo para esa vuelta de esa parte y, donde existe, manda sobre
+   el gajo. Las notas son libres: posición y duración en semicorcheas con decimales (24 por semicorchea, 96 por negra).
+   Suenan como mucho dos notas a la vez, con su propio sonido. Con «sigue el tono», si cambia la tonalidad de la parte
+   la melodía se mueve con ella, grado por grado. */
+const LQ = 24;                                                    /* pasos finos por semicorchea */
+const SCALES = [[0, 2, 4, 5, 7, 9, 11], [0, 2, 3, 5, 7, 8, 10], [0, 2, 3, 5, 7, 9, 10], [0, 1, 3, 5, 7, 8, 10], [0, 2, 4, 6, 7, 9, 11], [0, 2, 4, 5, 7, 9, 10]];
+const QG = [[1, '1/16'], [2, '1/8'], [4 / 3, '1/8T'], [4, '1/4']];
+const LOOP = { g: {}, s: {}, follow: 1, vol: 80, qs: 100, qg: 0 };   /* g: por sección · s: tomas «parte:vuelta» */
+const REC = { on: false, mode: 'song', pend: new Map(), held: new Map() };
+let TL = [], PID = 0, LV = [], LLAST = null;                                    /* reloj reciente · número de vuelta · voces del loop */
+const noteName = n => NOTE[((n % 12) + 12) % 12] + (Math.floor(n / 12) - 1);
+function loopClear() { LOOP.g = {}; LOOP.s = {}; st.lcur = 0; st.lnote = 0; st.lview = 'song'; st.ltgt = null; }
+/* las vueltas de la canción en orden: cada una es un tramo del círculo */
+function loopPasses() {
+  const out = []; let x = 0; const nt = W.w_npart();
+  for (let i = 0; i < nt; i++) {
+    const p = W.w_part_prog(i), len = W.w_prog_len(p) || BAR(), n = W.w_part_loops(i) || 1;
+    for (let l = 0; l < n; l++) { out.push({ part: i, loop: l, prog: p, x, len }); x += len; }
+  }
+  return { list: out, tot: Math.max(1, x) };
+}
+const loopSrcFor = q => { const sk = q.part + ':' + q.loop; return LOOP.s[sk] && LOOP.s[sk].length ? { arr: LOOP.s[sk], song: true } : { arr: LOOP.g[q.prog] || [], song: false }; };
+function loopArr(key, mk) {
+  if (!key) return [];
+  const [ty, a, b] = key.split(':'), box = ty === 's' ? LOOP.s : LOOP.g, k2 = ty === 's' ? a + ':' + b : a;
+  if (!box[k2] && mk) box[k2] = [];
+  return box[k2] || [];
+}
+/* de qué parte, sección y tonalidad es un gajo o una toma */
+function loopCtx(key) {
+  const [ty, a] = key.split(':'), nt = W.w_npart();
+  let part = st.part, prog;
+  if (ty === 's') { part = Math.min(+a, nt - 1); prog = W.w_part_prog(part); }
+  else { prog = +a; if (W.w_part_prog(part) !== prog) for (let i = 0; i < nt; i++) if (W.w_part_prog(i) === prog) { part = i; break; } }
+  return { part, prog, llen: W.w_prog_len(prog) || BAR(), kt: W.w_part_tonic(part), km: W.w_part_mode(part) };
+}
+/* altura que suena: la grabada, movida a la tonalidad de la parte (por grado si la nota es de la escala) */
+function loopPitch(N, kt, km) {
+  if (!LOOP.follow) return N.n;
+  let sh = ((kt - N.k) % 12 + 12) % 12; if (sh > 6) sh -= 12;
+  const rel = ((N.n - N.k) % 12 + 12) % 12, d = (SCALES[N.m] || SCALES[0]).indexOf(rel);
+  return N.n - rel + sh + (d >= 0 ? (SCALES[km] || SCALES[0])[d] : rel);
+}
+/* K2 Altura: un grado de la escala arriba o abajo (una nota fuera de la escala va a la más cercana) */
+function loopStep(N, d) {
+  const S = SCALES[N.m] || SCALES[0], rel = ((N.n - N.k) % 12 + 12) % 12, base = N.n - rel;
+  let i = S.indexOf(rel);
+  if (i < 0) { for (let x = 1; x < 12; x++) { const r2 = rel + d * x; if (S.includes(((r2 % 12) + 12) % 12)) return clamp(base + r2, 24, 108); } return N.n; }
+  i += d; const oct = Math.floor(i / 7); i = ((i % 7) + 7) % 7;
+  return clamp(base + oct * 12 + S[i], 24, 108);
+}
+function loopPlay(N, t0, dur, kt, km) {
+  const n = loopPitch(N, kt, km), vel = N.v / 127 * LOOP.vol / 100;
+  if (vel <= 0) return;
+  for (let i = LV.length - 1; i >= 0; i--) if (LV[i].end <= t0 + 0.001) LV.splice(i, 1);
+  while (LV.length >= 2) { const o = LV.shift(); o.v.stop(t0); }            /* dos notas a la vez, como mucho */
+  const v = voice(n, t0, Math.max(0.05, vel), 'loop'); v.stop(t0 + Math.max(0.03, dur));
+  noteOn(n, Math.max(1, Math.round(N.v * LOOP.vol / 100)), t0, true); noteOff(n, t0 + Math.max(0.03, dur) - 0.005, true);
+  LV.push({ v, end: t0 + dur }); LLAST = { n, t0, end: t0 + Math.max(0.12, dur) };
+  if (window.__lpLog) window.__lpLog.push([+t0.toFixed(2), n, LV.length]);       /* para las pruebas */
+}
+function loopHear(N) {
+  if (!N || !st.ltgt) return; audio();
+  const C = loopCtx(st.ltgt), t0 = now(), s16 = 60 / W.w_bpm() / 4;
+  voice(loopPitch(N, C.kt, C.km), t0, Math.max(0.15, N.v / 127 * LOOP.vol / 100), 'loop').stop(t0 + Math.min(0.6, Math.max(0.12, N.d * s16)));
+}
+/* lo que suena en esta vuelta: la toma si existe; si no, el gajo. Si se está regrabando y ya tocaste, lo viejo calla */
+function loopSrc(I) {
+  const sk = I.part + ':' + I.loop, P = REC.pend.get(I.pid), live = P && P.touched;
+  if (live && P.key[0] === 's') return null;
+  if (LOOP.s[sk] && LOOP.s[sk].length) return LOOP.s[sk];
+  const ga = LOOP.g[I.prog];
+  if (ga && ga.length && !(live && P.key === 'g:' + I.prog)) return ga;
+  return null;
+}
+/* cada semicorchea de la canción (no en audición de una sección): anota el reloj y programa las notas que caen en ella */
+function loopTick(t, s16) {
+  const prev = TL[TL.length - 1], I = { t, s16, part: W.w_p_part(), loop: W.w_p_loop(), lpos: W.w_p_lpos(), prog: W.w_p_prog() };
+  I.llen = W.w_prog_len(I.prog) || BAR();
+  const fresh = !prev || I.lpos === 0 || prev.part !== I.part || prev.loop !== I.loop;
+  if (fresh) { PID++; if (prev) { const Pp = REC.pend.get(prev.pid); if (Pp) Pp.endT = t; } }
+  I.pid = fresh ? PID : prev.pid;
+  TL.push(I); if (TL.length > 96) TL.shift();
+  const arr = loopSrc(I); if (!arr) return;
+  const kt = W.w_part_tonic(I.part), km = W.w_part_mode(I.part);
+  arr.forEach(N => { if (N.t >= I.lpos && N.t < I.lpos + 1) loopPlay(N, t + (N.t - I.lpos) * s16, N.d * s16, kt, km); });
+}
+/* grabar: la nota cae en la semicorchea que sonaba en ese instante, más la fracción */
+function loopPos(T) {
+  let I = null; for (let i = TL.length - 1; i >= 0; i--) if (TL[i].t <= T + 1e-4) { I = TL[i]; break; }
+  if (!I) I = TL[0]; if (!I) return null;
+  return { I, pos: clamp(I.lpos + (T - I.t) / I.s16, 0, I.llen - 1 / LQ) };
+}
+function loopPend(I) {
+  let P = REC.pend.get(I.pid);
+  if (!P) { P = { key: REC.mode === 'song' ? 's:' + I.part + ':' + I.loop : 'g:' + I.prog, part: I.part, loop: I.loop, llen: I.llen, notes: [], touched: false, endT: null }; REC.pend.set(I.pid, P); }
+  return P;
+}
+function loopRecOn(id, n) {
+  if (!REC.on || !playing || st.screen !== 'loop' || REC.held.size >= 2) return;
+  const L = loopPos(now()); if (!L) return;
+  const I = L.I, P = loopPend(I);
+  P.touched = true;
+  const N = { t: Math.round(L.pos * LQ) / LQ, d: 1 / LQ, n, v: 100, k: W.w_part_tonic(I.part), m: W.w_part_mode(I.part) };
+  P.notes.push(N); REC.held.set(id, { N, T: now(), P, s16: I.s16 }); dirty();
+}
+function loopRecOff(id) {
+  const h = REC.held.get(id); if (!h) return; REC.held.delete(id);
+  h.N.d = clamp(Math.round((now() - h.T) / h.s16 * LQ) / LQ, 1 / LQ, Math.max(1 / LQ, h.P.llen - h.N.t));
+}
+/* al terminar una vuelta en que tocaste, lo grabado reemplaza a lo anterior (un paso de deshacer por vuelta) */
+function loopCommit(all) {
+  REC.pend.forEach((P, pid) => {
+    if (!all && !(P.endT && P.endT < now() - 0.02)) return;
+    REC.held.forEach((h, id) => { if (h.P === P) { if (all) loopRecOff(id); else { h.N.d = Math.max(1 / LQ, P.llen - h.N.t); REC.held.delete(id); } } });
+    REC.pend.delete(pid);
+    if (!P.touched) return;
+    const notes = P.notes.slice().sort((a, b) => a.t - b.t), [ty, a, b] = P.key.split(':');
+    undoable('loop:' + pid, () => { if (ty === 's') LOOP.s[a + ':' + b] = notes; else LOOP.g[a] = notes; });
+    dirty();
+  });
+}
+setInterval(() => { if (REC.pend.size) loopCommit(false); }, 50);
+function loopStopAll() { REC.held.forEach((h, id) => loopRecOff(id)); loopCommit(true); const t = now(); LV.forEach(o => o.v.stop(t)); LV = []; TL = []; }
+function loopRecSet(on) {
+  if (!on) { if (REC.on) { REC.held.forEach((h, id) => loopRecOff(id)); loopCommit(true); } REC.on = false; return; }
+  REC.on = true; REC.mode = st.lview === 'gajo' ? 'gajo' : 'song'; if (st.mode !== 'mel') setInstr('mel');
+  toast(REC.mode === 'song' ? 'REC: toma de canción · toca sobre la canción' : 'REC: por gajo · lo que toques se repite en esa sección');
+}
+/* la canción cambió de forma: las tomas siguen a su parte y los gajos a su sección */
+function loopRemap(fnPart, fnProg) {
+  if (fnPart) { const s = {}; for (const k in LOOP.s) { const [a, b] = k.split(':'), p = fnPart(+a); if (p >= 0) s[p + ':' + b] = LOOP.s[k]; } LOOP.s = s; }
+  if (fnProg) { const gg = {}; for (const k in LOOP.g) { const p = fnProg(+k); if (p >= 0) gg[p] = LOOP.g[k]; } LOOP.g = gg; }
+}
+const loopPartGone = i => loopRemap(p => p === i ? -1 : p > i ? p - 1 : p);
+const loopPartIns = i => loopRemap(p => p >= i ? p + 1 : p);
+const loopPartSwap = (i, j) => loopRemap(p => p === i ? j : p === j ? i : p);
+const loopProgGone = i => loopRemap(null, p => p === i ? -1 : p > i ? p - 1 : p);
+/* textos */
+function loopPosTxt(t) { const q = Math.round(t), b = Math.floor(q / BAR()), r = q - b * BAR(); return (b + 1) + '.' + (Math.floor(r / CLICK()) + 1) + '.' + (r % CLICK() + 1); }
+function loopOffTxt(t) { const ms = Math.round((t - Math.round(t)) * 60 / W.w_bpm() / 4 * 1000); return ms ? (ms > 0 ? '+' : '−') + Math.abs(ms) + 'ms' : 'justo'; }
+function loopDurTxt(d) {
+  const k = { 1: '1/16', 2: '1/8', 3: '1/8.', 4: '1/4', 6: '1/4.', 8: '1/2', 12: '1/2.', 16: '1' }[d];
+  return Number.isInteger(d) && k ? k : Math.round(d * 60 / W.w_bpm() / 4 * 1000) + 'ms';
+}
+/* el foco de la rueda: st.lcur es un punto de la canción (en semicorcheas). La vuelta es la que queda bajo el foco y la nota
+   destacada es la más cercana, hasta un tiempo de distancia (el imán). Con PLAY, el foco sigue a la canción */
+const LMAG = 4;
+function loopFocus() {
+  const { list, tot } = loopPasses(), d = st.disp && st.disp.solo < 0 ? st.disp : null;
+  const dq = d ? (list.find(p => p.part === d.part && p.loop === d.loop) || list.find(p => p.part === d.part)) : null;
+  if (playing && dq) st.lcur = dq.x + Math.min(dq.len, d.lpos || 0);
+  const c = (((st.lcur || 0) % tot) + tot) % tot; st.lcur = c;
+  const q = list.find(p => c >= p.x && c < p.x + p.len) || list[0];
+  let hit = null, best = LMAG + 1e-6;
+  list.forEach(p => {
+    if (p.x - LMAG > c || p.x + p.len + LMAG < c) return;
+    const arr = loopSrcFor(p).arr;
+    arr.forEach(N => { const s0 = p.x + N.t, s1 = s0 + N.d, dist = (c < s0 ? s0 - c : c > s1 ? c - s1 : 0) + Math.abs(c - s0) * 1e-3; if (dist < best) { best = dist; hit = { q: p, N, arr, key: loopTgtOf(p), dist }; } });
+  });
+  if (hit) { st.ltgt = hit.key; st.lnote = hit.arr.indexOf(hit.N); }
+  if (q && st.part !== q.part) { st.part = q.part; st.lrow = q.part + 1; st.prog = q.prog; }
+  return { list, tot, d, dq, c, q, hit };
+}
+/* perillas de LOOP. En la rueda, K1 siempre la gira (de a 1/16; rápido, de a un tiempo o un compás; con SEL, de a 1/64) y
+   SELECT elige qué hacen K2–K4: vuelta (sigue el tono · volumen · borrar) · nota (altura · posición · duración) · más
+   (fuerza · borrar nota · cuantizar). Vista gajo: K1 recorre las notas. Con SEL: altura por semitono, tiempo de a 1/16 */
+/* al llegar a una nota, K2–K4 pasan solos a la nota; al dejar las notas atrás, vuelven a la vuelta. SELECT sigue
+   eligiendo a mano mientras te quedes ahí */
+function loopAutoGrp(hit, prev) {
+  if (hit && !prev && grp() === 0) st.grp.loop = 1;
+  else if (!hit && prev && grp() > 0) { st.grp.loop = 0; st.lkill = false; st.lq = -1; }
+}
+function loopKnob(k, d) {
+  const G = grp(), gaj = st.lview === 'gajo';
+  if (!gaj) {
+    if (k === 'k1') {
+      if (playing) return;                                    /* con PLAY manda la canción */
+      const prev = loopFocus().hit;
+      st.lcur += d * (FINE ? 0.25 : ACCEL >= 5 ? BAR() : ACCEL >= 2 ? CLICK() : 1); st.lkill = false; st.lq = -1;
+      const F = loopFocus(); if (F.hit && (!prev || prev.N !== F.hit.N)) loopHear(F.hit.N);
+      loopAutoGrp(F.hit, prev);
+      return;
+    }
+    const F = loopFocus();
+    if (G === 0) {
+      if (k === 'k2') LOOP.follow = d > 0 ? 1 : 0;
+      if (k === 'k3') LOOP.vol = clamp(LOOP.vol + d * (FINE ? 1 : 5), 0, 100);
+      if (k === 'k4') st.lkill = d > 0;
+      return;
+    }
+    if (!F.hit) return;
+    if (G === 2 && k === 'k4') { st.lq = clamp((st.lq == null ? -1 : st.lq) + d, -1, QG.length - 1); st.lkill = false; return; }
+    if (k === 'k3' && G === 1) { loopEdit(k, d, G); st.lcur = F.hit.q.x + F.hit.N.t; return; }   /* el foco sigue a la nota que mueves */
+  }
+  loopEdit(k, d, G);
+}
+function loopEdit(k, d, G) {
+  const gaj = st.lview === 'gajo', A = loopArr(st.ltgt), n = A.length;
+  if (k === 'k1') { if (n) { st.lnote = wrap((st.lnote || 0) + d, n); loopHear(A[st.lnote]); } st.lkill = false; return; }
+  if (gaj && G === 2) { if (k === 'k2') LOOP.qs = clamp(LOOP.qs + d * 10, 10, 100); if (k === 'k3') LOOP.qg = wrap(LOOP.qg + d, QG.length); return; }
+  const N = A[st.lnote]; if (!N) return;
+  const E = gaj ? G : G - 1;                                  /* 0: altura · posición · duración · 1: fuerza · borrar */
+  const len = loopCtx(st.ltgt).llen, stp = (FINE ? LQ : ACCEL >= 5 ? 12 : ACCEL >= 2 ? 4 : 1) / LQ;
+  if (E === 1) { if (k === 'k2') { N.v = clamp(N.v + d * (FINE ? 1 : 8), 1, 127); loopHear(N); } if (k === 'k3') { st.lkill = d > 0; st.lq = -1; } return; }
+  if (k === 'k2') { N.n = FINE ? clamp(N.n + d, 24, 108) : loopStep(N, d); loopHear(N); }
+  if (k === 'k3') { N.t = clamp(Math.round((N.t + d * stp) * LQ) / LQ, 0, len - 1 / LQ); N.d = Math.min(N.d, Math.max(1 / LQ, len - N.t)); A.sort((a, b) => a.t - b.t); st.lnote = A.indexOf(N); }
+  if (k === 'k4') N.d = clamp(Math.round((N.d + d * stp) * LQ) / LQ, 1 / LQ, Math.max(1 / LQ, len - N.t));
+}
+const loopTgtOf = q => { const sk = q.part + ':' + q.loop; return LOOP.s[sk] && LOOP.s[sk].length ? 's:' + sk : 'g:' + q.prog; };
+function loopQuant(A, gi) {
+  const gs = QG[gi][0], s2 = LOOP.qs / 100, len = loopCtx(st.ltgt).llen;
+  A.forEach(N => { const q = Math.round(N.t / gs) * gs; N.t = clamp(Math.round((N.t + (q - N.t) * s2) * LQ) / LQ, 0, len - 1 / LQ); });
+  A.sort((a, b) => a.t - b.t); toast('cuantizado a ' + QG[gi][1] + ' al ' + LOOP.qs + '%');
+}
+/* OCT+ abre la vuelta elegida (su toma o, si no tiene, su gajo), borra o cuantiza · OCT− vuelve al círculo */
+function loopOct(d) {
+  const G = grp();
+  if (st.lview !== 'gajo') {
+    const F = loopFocus(), q = G > 0 && F.hit ? F.hit.q : F.q; if (!q) return;
+    const sk = q.part + ':' + q.loop;
+    if (G === 2 && (st.lkill || st.lq >= 0)) {                /* borrar la nota o cuantizar su vuelta, sin salir de la rueda */
+      const A = loopArr(st.ltgt);
+      if (d > 0 && st.lkill && A[st.lnote]) { A.splice(st.lnote, 1); st.lnote = clamp(st.lnote, 0, Math.max(0, A.length - 1)); toast('nota borrada'); }
+      else if (d > 0 && st.lq >= 0 && A.length) loopQuant(A, st.lq);
+      st.lkill = false; st.lq = -1; return;
+    }
+    if (st.lkill) {
+      if (d > 0) { if (LOOP.s[sk]) { delete LOOP.s[sk]; toast('toma borrada: vuelta ' + (q.loop + 1)); } else if (LOOP.g[q.prog]) { delete LOOP.g[q.prog]; toast('gajo borrado: ' + str(W.w_prog_name(q.prog))); } else toast('no hay nada que borrar'); }
+      st.lkill = false; return;
+    }
+    if (d > 0) { st.lview = 'gajo'; if (!(F.hit && F.hit.q === q)) { st.ltgt = loopTgtOf(q); st.lnote = 0; } st.grp.loop = Math.max(0, G - 1); st.flash = performance.now() + 1400; }
+    return;
+  }
+  if (d < 0) { st.lview = 'song'; st.lkill = false; st.grp.loop = G === 2 ? 0 : G + 1; if (REC.on && REC.mode === 'gajo') loopRecSet(false); return; }
+  const A = loopArr(st.ltgt);
+  if (G === 1 && st.lkill) { if (A[st.lnote]) { A.splice(st.lnote, 1); st.lnote = clamp(st.lnote, 0, Math.max(0, A.length - 1)); toast('nota borrada'); } st.lkill = false; return; }
+  if (G === 2 && A.length) loopQuant(A, LOOP.qg);
+}
+function loopLegend() {
+  const E = ['', ''];
+  if (st.lview !== 'gajo') {
+    const F = loopFocus(), q = F.q, N = F.hit && F.hit.N, S = q ? loopSrcFor(q) : null;
+    const gira = ['Gira', q ? RABBR[W.w_prog_role(q.prog)] + (q.loop + 1) + ' c' + (Math.floor((F.c - q.x) / BAR()) + 1) : '—'];
+    if (grp() > 0 && !N) return [gira, E, E, E];
+    if (grp() === 2) return [gira, ['Fuerza', String(N.v)], ['Borrar', st.lkill ? 'sí' : 'no'], ['Cuantiza', st.lq >= 0 ? QG[st.lq][1] : 'no']];
+    if (grp() === 1) return [gira, ['Altura', noteName(N.n)], ['Posic.', loopPosTxt(N.t)], ['Durac.', loopDurTxt(N.d)]];
+    return [gira, ['Sigue', LOOP.follow ? 'tono' : 'fijo'], ['Volumen', String(LOOP.vol)], ['Borrar', st.lkill ? (S && S.song ? 'toma' : 'gajo') : 'no']];
+  }
+  const A = loopArr(st.ltgt), N = A[st.lnote], G = grp(), cnt = A.length ? (st.lnote + 1) + '/' + A.length : '—';
+  if (G === 2) return [['Nota', cnt], ['Cuantiza', LOOP.qs + '%'], ['Grilla', QG[LOOP.qg][1]], E];
+  if (!N) return [['Nota', '—'], E, E, E];
+  if (G === 1) return [['Nota', cnt], ['Fuerza', String(N.v)], ['Borrar', st.lkill ? 'sí' : 'no'], E];
+  return [['Nota', cnt], ['Altura', noteName(N.n)], ['Posic.', loopPosTxt(N.t)], ['Durac.', loopDurTxt(N.d)]];
+}
+/* pantalla: el círculo es la canción; cada arco, una vuelta de una parte, del color de su sección. Adentro, la melodía:
+   más afuera, más aguda (verde: gajo · naranja: toma de canción). La aguja marca dónde va la canción */
+function drawLoop() {
+  const d = st.disp && st.disp.solo < 0 ? st.disp : null;
+  if (REC.on && REC.mode === 'gajo' && d && st.lview === 'gajo' && st.ltgt !== 'g:' + d.prog) { st.ltgt = 'g:' + d.prog; st.lnote = 0; }   /* grabando por gajo, la vista sigue a la sección que suena */
+  if (st.lview === 'gajo' && st.ltgt) { drawLoopGajo(d); footer(); return; }
+  const F = loopFocus(), { list, tot, dq, hit } = F, sel = F.q, TAU = Math.PI * 2;
+  head('HOME', REC.on ? 'graba la toma' : str(W.w_song_name()), LOOP.follow ? '' : 'fijo');
+  /* grupo nota/más: zoom. Se ve un tercio del círculo, en grande; la nota elegida queda fija arriba al centro y lo que
+     gira es la circunferencia. Entra y sale con una animación corta */
+  /* arriba al centro queda el foco; si una nota está a una semicorchea o menos, el imán la deja justo bajo la marca */
+  const focus = !playing && hit && hit.dist <= 1 ? hit.q.x + hit.N.t + Math.min(hit.N.d, 2) / 2 : F.c;
+  const zoomT = 1, rotT = -(focus / tot) * TAU, fq = sel;
+  if (st.lz == null) { st.lz = zoomT; st.lrot = rotT; }
+  let dr = rotT - st.lrot; dr -= Math.round(dr / TAU) * TAU;
+  st.lz += (zoomT - st.lz) * 0.28; st.lrot += dr * 0.28;
+  if (Math.abs(zoomT - st.lz) < 0.004 && Math.abs(dr) < 0.0005) { st.lz = zoomT; st.lrot = rotT; } else needs = true;   /* sigue animando */
+  const z = st.lz * st.lz * (3 - 2 * st.lz), lerp = (u, v) => u + (v - u) * z;
+  const cx = 120, cy = lerp(101, 176), R = lerp(70, 128), rIn = R * lerp(0.29, 0.56), rOut = R * lerp(0.886, 0.91);
+  const A = x => -Math.PI / 2 + x / tot * TAU + st.lrot;
+  let lo = 127, hi = 0; list.forEach(q => loopSrcFor(q).arr.forEach(N => { lo = Math.min(lo, N.n); hi = Math.max(hi, N.n); }));
+  REC.pend.forEach(P => P.notes.forEach(N => { lo = Math.min(lo, N.n); hi = Math.max(hi, N.n); }));
+  if (hi < lo) { lo = 60; hi = 72; } if (hi - lo < 12) { const c = (hi + lo) / 2; lo = c - 6; hi = c + 6; }
+  const PR = n => rIn + (clamp(n, lo, hi) - lo) / (hi - lo) * (rOut - rIn), NW = lerp(3, 6);
+  const arcN = (q, N) => { const b0 = A(q.x + N.t), b1 = A(q.x + Math.min(q.len, N.t + N.d)), m = 0.01 / lerp(1, 2.5); g.beginPath(); g.arc(cx, cy, PR(N.n), b0, Math.max(b1 - m, b0 + m / 2)); g.stroke(); };
+  g.save(); g.beginPath(); g.rect(0, 21, 240, 166); g.clip();
+  g.strokeStyle = '#1f1f22'; g.lineWidth = 1; [0.25, 0.5, 0.75].forEach(f => { g.beginPath(); g.arc(cx, cy, rIn + (rOut - rIn) * f, 0, TAU); g.stroke(); });
+  list.forEach(q => {
+    const a0 = A(q.x), a1 = A(q.x + q.len), gap = (q.loop === 0 ? 0.03 : 0.008) / lerp(1, 1.8);
+    g.strokeStyle = ROLEC[W.w_prog_role(q.prog)]; g.globalAlpha = sel && q.part === sel.part ? 1 : 0.4; g.lineWidth = lerp(7, 9);
+    g.beginPath(); g.arc(cx, cy, R, a0 + gap, Math.max(a0 + gap + 0.01, a1 - 0.008)); g.stroke(); g.globalAlpha = 1;
+    const tk = z > 0.5 ? CLICK() : BAR();                       /* con zoom, también los tiempos */
+    for (let b = tk; b < q.len; b += tk) { const a = A(q.x + b), bar = b % BAR() === 0, h = bar ? lerp(4, 6) : 2.5; g.strokeStyle = DARK; g.lineWidth = bar ? 1.2 : 0.8; g.beginPath(); g.moveTo(cx + Math.cos(a) * (R - h), cy + Math.sin(a) * (R - h)); g.lineTo(cx + Math.cos(a) * (R + h), cy + Math.sin(a) * (R + h)); g.stroke(); }
+    if (z > 0.5) { const am = A(q.x + q.len / 2), x2 = cx + Math.cos(am) * (R + 16), y2 = cy + Math.sin(am) * (R + 16); if (x2 > 10 && x2 < 230 && y2 > 26 && Math.abs(x2 - 120) > 30 && q !== fq) txt(RABBR[W.w_prog_role(q.prog)] + (q.loop + 1), x2, y2 + 3, q.part === (sel && sel.part) ? INK : GRAY, 9, 'center', 1); }
+    const S = loopSrcFor(q); g.strokeStyle = S.song ? ORNG : ACC; g.lineWidth = NW; g.lineCap = 'round';
+    S.arr.forEach(N => arcN(q, N));
+    REC.pend.forEach(P => { if (P.touched && P.part === q.part && P.loop === q.loop) { g.strokeStyle = '#E24B4A'; P.notes.forEach(N => arcN(q, N)); } });   /* lo que se está grabando */
+    g.lineCap = 'butt';
+  });
+  if (hit) { g.strokeStyle = INK; g.lineWidth = NW + 2; g.lineCap = 'round'; arcN(hit.q, hit.N); g.lineCap = 'butt'; }   /* la nota más cercana, en blanco */
+  if (!playing) { const a = A(F.c); g.strokeStyle = '#5f5e5a'; g.lineWidth = 1; g.beginPath(); g.moveTo(cx + Math.cos(a) * (rIn - 4), cy + Math.sin(a) * (rIn - 4)); g.lineTo(cx + Math.cos(a) * (R - 5), cy + Math.sin(a) * (R - 5)); g.stroke(); }   /* el foco exacto */
+  if (d) {
+    const q = dq;
+    if (q) { const a = A(q.x + Math.min(q.len, d.lpos || 0)); g.strokeStyle = REC.on ? '#E24B4A' : INK; g.lineWidth = 1.5; g.beginPath(); g.moveTo(cx + Math.cos(a) * lerp(14, rIn - 6), cy + Math.sin(a) * lerp(14, rIn - 6)); g.lineTo(cx + Math.cos(a) * (R + 5), cy + Math.sin(a) * (R + 5)); g.stroke(); }
+  }
+  if (playing && d) {                                          /* en el centro, lo que está sonando */
+    const yc = cy - rIn + 26;
+    txt(d.chord || '—', cx, yc, INK, 18, 'center', 1);
+    txt((d.roman || '') + (d.ckey ? '  en ' + d.ckey : ''), cx, yc + 15, d.br ? PINK : GRAY, 10, 'center');
+    if (dq) txt(str(W.w_prog_name(dq.prog)) + ' ' + (dq.loop + 1) + '/' + (W.w_part_loops(dq.part) || '∞') + ' · c' + (Math.floor((d.lpos || 0) / BAR()) + 1), cx, yc + 29, GRAY, 10, 'center');
+    if (LLAST && now() >= LLAST.t0 - 0.02 && now() <= LLAST.end) txt('loop ' + noteName(LLAST.n), cx, yc + 43, REC.on ? '#E24B4A' : ACC, 11, 'center', 1);
+  }
+  { if (fq) txt(RABBR[W.w_prog_role(fq.prog)] + (fq.loop + 1), 129, cy - R - 8, INK, 9, 'left', 1); }   /* la vuelta que está en el foco */
+  if (z > 0.02) { const yt = cy - R - 7; g.globalAlpha = z; g.fillStyle = INK; g.beginPath(); g.moveTo(115, yt - 7); g.lineTo(125, yt - 7); g.lineTo(120, yt); g.fill(); g.globalAlpha = 1; }   /* marca fija: aquí está la nota */
+  g.restore();
+  /* la pizza: la canción entera, pequeña; cada tajada es una parte, del color de su sección. La ventana clara es lo que
+     se ve arriba en grande; la aguja, dónde va la canción */
+  { const px = 19, py = 38, pr = 13, P = x => -Math.PI / 2 + x / tot * TAU;
+    g.fillStyle = '#0b0b0c'; g.beginPath(); g.arc(px, py, pr + 3, 0, TAU); g.fill();
+    const nt = W.w_npart();
+    for (let i = 0; i < nt; i++) {
+      const ps = list.filter(q => q.part === i); if (!ps.length) continue;
+      const x0 = ps[0].x, x1 = ps[ps.length - 1].x + ps[ps.length - 1].len;
+      g.fillStyle = ROLEC[W.w_prog_role(ps[0].prog)]; g.globalAlpha = sel && sel.part === i ? 1 : 0.45;
+      g.beginPath(); g.moveTo(px, py); g.arc(px, py, pr, P(x0), P(x1)); g.closePath(); g.fill(); g.globalAlpha = 1;
+      g.strokeStyle = '#0b0b0c'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(px, py); g.lineTo(px + Math.cos(P(x0)) * pr, py + Math.sin(P(x0)) * pr); g.stroke();
+    }
+    const w0 = -Math.PI / 2 - st.lrot - Math.PI / 3, w1 = -Math.PI / 2 - st.lrot + Math.PI / 3;    /* la ventana: un tercio */
+    g.strokeStyle = INK; g.lineWidth = 1.2; g.beginPath(); g.moveTo(px, py); g.arc(px, py, pr + 2, w0, w1); g.closePath(); g.stroke();
+    if (dq) { const a = P(dq.x + Math.min(dq.len, d.lpos || 0)); g.strokeStyle = REC.on ? '#E24B4A' : INK; g.lineWidth = 1.5; g.beginPath(); g.moveTo(px, py); g.lineTo(px + Math.cos(a) * (pr + 2.5), py + Math.sin(a) * (pr + 2.5)); g.stroke(); }
+  }
+  let info, ic = GRAY;
+  const AS = hit ? hit.arr : [], NS = hit && hit.N;
+  if (grp() > 0 && st.lkill && NS) { info = '¿borrar esta nota? OCT+'; ic = PINK; }
+  else if (grp() > 0 && st.lq >= 0) info = AS.length ? 'OCT+ cuantiza esta vuelta a ' + QG[st.lq][1] + ' al ' + LOOP.qs + '%' : 'nada que cuantizar';
+  else if (grp() > 0) info = NS ? noteName(NS.n) + ' · ' + loopPosTxt(NS.t) + ' ' + loopOffTxt(NS.t) + ' · ' + loopDurTxt(NS.d) + ' · f' + NS.v : 'ninguna nota cerca · gira K1';
+  else if (st.lkill && sel) { info = '¿borrar ' + (loopSrcFor(sel).song ? 'la toma de esta vuelta' : 'el gajo ' + str(W.w_prog_name(sel.prog))) + '? OCT+'; ic = PINK; }
+  else if (REC.on && !playing) { info = 'REC listo · PLAY y toca encima'; ic = '#E24B4A'; }
+  else if (sel) { const S = loopSrcFor(sel), n = S.arr.length; info = str(W.w_prog_name(sel.prog)) + ' ' + (sel.loop + 1) + '/' + (W.w_part_loops(sel.part) || '∞') + ' · ' + (n ? (S.song ? 'toma ' : 'gajo ') + n + ' notas' : 'sin melodía') + ' · OCT+ abre'; }
+  if (info) clipTxt(info, 8, 196, ic, 10, 224);
+  footer();
+}
+function drawLoopGajo(d) {
+  const C = loopCtx(st.ltgt), A = loopArr(st.ltgt), song = st.ltgt[0] === 's', len = C.llen, b = +st.ltgt.split(':')[2];
+  st.lnote = clamp(st.lnote || 0, 0, Math.max(0, A.length - 1));
+  head('HOME', (song ? 'toma · ' : 'gajo · ') + str(W.w_prog_name(C.prog)) + (song ? ' ' + (b + 1) : ''), A.length ? A.length + ' notas' : '');
+  const x0 = 8, w = 224, y0 = 26, h = 146, pw = w / len;
+  g.fillStyle = '#151517'; g.fillRect(x0, y0, w, h);
+  for (let s = 0; s <= len; s += CLICK()) { g.fillStyle = s % BAR() === 0 ? '#3a3a37' : '#232326'; g.fillRect(Math.min(x0 + w - 1, x0 + s * pw), y0, 1, h); }
+  let lo = 127, hi = 0; A.forEach(N => { lo = Math.min(lo, N.n); hi = Math.max(hi, N.n); });
+  REC.pend.forEach(P => { if (P.touched && P.key === st.ltgt) P.notes.forEach(N => { lo = Math.min(lo, N.n); hi = Math.max(hi, N.n); }); });
+  if (hi < lo) { lo = 60; hi = 72; } lo -= 2; hi += 2; if (hi - lo < 14) { const c = Math.round((hi + lo) / 2); lo = c - 7; hi = c + 7; }
+  const rh = h / (hi - lo + 1), Y = n => y0 + (hi - n) * rh;
+  for (let n = lo; n <= hi; n++) if (((n - C.kt) % 12 + 12) % 12 === 0) { g.fillStyle = '#1f2a26'; g.fillRect(x0, Y(n), w, Math.max(1, rh)); }   /* la tónica, de guía */
+  A.forEach((N, i) => {
+    const on = i === st.lnote;
+    g.fillStyle = song ? ORNG : ACC; g.globalAlpha = on ? 1 : 0.3 + N.v / 127 * 0.5;
+    g.fillRect(x0 + N.t * pw, Y(N.n), Math.max(2, N.d * pw), Math.max(2, rh - 1)); g.globalAlpha = 1;
+    if (on) { g.strokeStyle = INK; g.lineWidth = 1.5; g.strokeRect(x0 + N.t * pw - 1, Y(N.n) - 1, Math.max(2, N.d * pw) + 2, Math.max(2, rh - 1) + 2); }
+  });
+  REC.pend.forEach(P => { if (P.touched && P.key === st.ltgt) { g.fillStyle = '#E24B4A'; P.notes.forEach(N => g.fillRect(x0 + N.t * pw, Y(clamp(N.n, lo, hi)), Math.max(2, N.d * pw), Math.max(2, rh - 1))); } });   /* lo que se está grabando */
+  if (d && (song ? d.part === C.part && d.loop === b : d.prog === C.prog)) { g.fillStyle = REC.on ? '#E24B4A' : INK; g.fillRect(x0 + Math.min(len, d.lpos || 0) * pw, y0, 1, h); }
+  const N = A[st.lnote], G = grp();
+  let info, ic = GRAY;
+  if (st.lkill) { info = '¿borrar esta nota? OCT+'; ic = PINK; }
+  else if (G === 2) info = A.length ? 'OCT+ cuantiza a ' + QG[LOOP.qg][1] + ' al ' + LOOP.qs + '%' : 'nada que cuantizar';
+  else if (!N) { info = REC.on ? 'toca: queda grabado en esta sección' : 'vacío · REC y PLAY para grabar'; ic = REC.on ? '#E24B4A' : GRAY; }
+  else info = noteName(N.n) + ' · ' + loopPosTxt(N.t) + ' ' + loopOffTxt(N.t) + ' · ' + loopDurTxt(N.d) + ' · f' + N.v;
+  clipTxt(info, 8, 188, ic, 10, 190); txt('OCT− ◯', 232, 188, '#5f5e5a', 9, 'right');
+}
+
 /* ---------- Guardar / cargar ---------- */
 const LS = 'pivot-song-v2', LS_AUTO = 'pibot-sesion';
 /* autoguardado: cada 2,5 s, si algo cambió, la canción y su sonido quedan en el navegador; al abrir, se recupera */
@@ -2988,18 +3370,20 @@ const songBytes = () => new Uint8Array(W.memory.buffer, W.w_song_ptr(), W.w_song
 const b64 = u => { let s = ''; u.forEach(x => s += String.fromCharCode(x)); return btoa(s); };
 /* el sonido viaja con la canción: sonidos, filtros, ENV, FX, LFO, ARP y batería van en un "patch" JSON después de "~" */
 function patchGet() {
-  return { v: 1, snd: { chord: SND.chord, mel: SND.mel }, fx: Object.assign({}, FXG, { freeze: false }), lfo: LFOS, drum: st.drum,
+  return { v: 1, loop: LOOP, snd: { chord: SND.chord, mel: SND.mel, loop: SND.loop }, fx: Object.assign({}, FXG, { freeze: false }), lfo: LFOS, drum: st.drum,
     arp: { arp: st.arp, arpRate: st.arpRate, arpRep: st.arpRep, arpRange: st.arpRange, arpGate: st.arpGate, arpX: st.arpX } };
 }
 function patchSet(P) {
   if (!P || P.v !== 1) return;
   const fit = (dst, src) => { for (const k in dst) if (src && src[k] !== undefined) { if (Array.isArray(dst[k]) && Array.isArray(src[k]) && dst[k].length === src[k].length) { if (Array.isArray(dst[k][0])) dst[k].forEach((r, i) => fit(r, src[k][i])); else dst[k].splice(0, dst[k].length, ...src[k]); } else if (dst[k] && typeof dst[k] === 'object' && !Array.isArray(dst[k])) fit(dst[k], src[k]); else if (typeof dst[k] === typeof src[k]) dst[k] = src[k]; } };
-  ['chord', 'mel'].forEach(d => { if (P.snd && P.snd[d]) { const S = SND[d], Q = P.snd[d]; if (Q.f >= 0 && Q.f < FAMS.length) S.f = Q.f; if (Q.v >= 0 && Q.v < 4) S.v = Q.v; fit(S.fx, Q.fx); ['mac', 'env', 'fenv'].forEach(k => fit({ a: S[k] }, { a: Q[k] })); } });
+  ['chord', 'mel', 'loop'].forEach(d => { if (P.snd && P.snd[d]) { const S = SND[d], Q = P.snd[d]; if (Q.f >= 0 && Q.f < FAMS.length) S.f = Q.f; if (Q.v >= 0 && Q.v < 4) S.v = Q.v; fit(S.fx, Q.fx); ['mac', 'env', 'fenv'].forEach(k => fit({ a: S[k] }, { a: Q[k] })); } });
   fit(FXG, P.fx); FXG.freeze = false;
   if (Array.isArray(P.lfo)) P.lfo.forEach((L, i) => LFOS[i] && fit(LFOS[i], L));
   fit(st.drum, P.drum);
   if (P.arp) { ['arp', 'arpRate', 'arpRep', 'arpRange', 'arpGate'].forEach(k => { if (typeof P.arp[k] === 'number') st[k] = P.arp[k]; }); if (Array.isArray(P.arp.arpX)) fit({ a: st.arpX }, { a: P.arp.arpX }); }
-  if (AC) { fxApply('chord'); fxApply('mel'); fxGlobal(); if (DRB) drumApply(kitOf(drumStyleHere())); lfoApply(); }
+  { const Lp = P.loop || {}, ok = N => N && [N.t, N.d, N.n, N.v, N.k, N.m].every(Number.isFinite), cp = o => { const r = {}; if (o && typeof o === 'object') for (const k in o) if (Array.isArray(o[k])) r[k] = o[k].filter(ok).map(N => ({ t: N.t, d: N.d, n: N.n, v: N.v, k: N.k, m: N.m })); return r; };
+    LOOP.g = cp(Lp.g); LOOP.s = cp(Lp.s); LOOP.follow = Lp.follow === 0 ? 0 : 1; LOOP.vol = Number.isFinite(Lp.vol) ? Lp.vol : 80; LOOP.qs = Number.isFinite(Lp.qs) ? Lp.qs : 100; LOOP.qg = Number.isFinite(Lp.qg) ? Lp.qg : 0; }
+  if (AC) { fxApply('chord'); fxApply('mel'); fxApply('loop'); fxGlobal(); if (DRB) drumApply(kitOf(drumStyleHere())); lfoApply(); }
 }
 const fullCode = () => b64(songBytes()) + '~' + btoa(encodeURIComponent(JSON.stringify(patchGet())));
 function loadBytes(t) {
@@ -3031,7 +3415,7 @@ function save() { try { localStorage.setItem(LS, fullCode()); toast('guardada en
 function loadSong(i) {
   if (playing) stop();
   if (i >= W.w_factory_count()) { let ok = false; try { ok = loadBytes(localStorage.getItem(LS) || ''); } catch (e) {} if (!ok) { toast('no hay canción guardada'); return; } }
-  else W.w_factory_load(i);
+  else { W.w_factory_load(i); loopClear(); }
   st.part = st.prog = st.cur = st.csel = 0; st.lrow = 1; st.transp = 0; st.last = null; toast('canción: ' + str(W.w_song_name())); refresh();
 }
 document.getElementById('cpy').addEventListener('click', async () => {

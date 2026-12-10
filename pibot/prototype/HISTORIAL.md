@@ -241,6 +241,21 @@ Tres reglas: si algo existe, se ve; el mismo gesto hace lo mismo en todas partes
 
 - El ícono de πbot queda arriba a la derecha también mientras se muestra el arte, sobre un pequeño fondo oscuro para que se lea encima de los caracteres.
 
+## LOOP: una melodía grabada encima de la canción (v4.59)
+
+- HOME P4 "loop". Es una capa aparte: no cambia acordes, batería ni secciones, y una canción sin loop suena igual que antes. Se guarda con la canción (en el patch, después de "~"), entra en deshacer (SEL + REC) y en el autoguardado.
+- Vista principal: el círculo de la canción en grande, del que se ve un tercio (arcos de cada vuelta del color de su sección, con compases y tiempos marcados y el nombre de cada vuelta). Adentro, la melodía en una franja junto al anillo (más afuera, más aguda): verde si viene del gajo, naranja si es una toma de canción, rojo mientras se graba. Arriba al centro, bajo una marca, queda fijo el foco y lo que gira es la circunferencia.
+- Con PLAY, en el centro del círculo: el acorde que suena (grande), su grado y tonalidad (en rosa durante un pivote), la sección con su vuelta y compás, y la nota del loop que está sonando.
+- La pizza, arriba a la izquierda (bajo HOME): la canción entera en pequeño; cada tajada es una parte, del color de su sección (la elegida, encendida). El contorno blanco es el tercio que se ve en grande y la aguja marca dónde va la canción.
+- K1 gira la rueda (de a 1/16; rápido, de a un tiempo o un compás; con SEL, de a 1/64). La vuelta es la que queda bajo la marca, y la nota más cercana (hasta un tiempo de distancia) se destaca en blanco y suena al llegar a ella; si está a una semicorchea o menos, el imán la deja justo bajo la marca. Con PLAY la rueda sigue a la canción, y al parar queda donde paró.
+- Al llegar a una nota, K2–K4 pasan solos a «nota» (altura, posición, duración); al dejar las notas atrás vuelven a «vuelta». Lo mismo al parar la canción sobre una nota. SELECT elige a mano mientras te quedes ahí: SELECT elige qué hacen K2–K4: «vuelta» (sigue el tono / fijo · volumen · borrar la toma o el gajo de esa vuelta, OCT+ confirma) · «nota» (altura · posición, y la rueda sigue a la nota · duración) · «más» (fuerza · borrar la nota · cuantizar su vuelta a 1/16, 1/8, 1/8T o 1/4; OCT+ aplica). OCT+ abre la vuelta como rollo de piano. PRESETS y ALGORITHM eligen el sonido del loop.
+- Vista gajo (OCT+): la sección en grande, como rollo de piano, con la tónica marcada, conservando el grupo en que estabas. SELECT: «nota» (K1 nota · K2 altura, un grado de la escala; con SEL, un semitono · K3 posición · K4 duración, libres de a 1/24 de semicorchea, ~7 ms a 90 BPM, acelerando al girar rápido; con SEL, de a 1/16) · «más» (K2 fuerza · K3 borrar la nota, OCT+) · «cuantiza» (K2 intensidad · K3 grilla; OCT+ cuantiza). OCT− vuelve al círculo.
+- Grabar: REC en LOOP (el teclado pasa a melodía) y PLAY. En la vista canción graba una toma de canción (sólo esa vuelta de esa parte); en la vista gajo graba por sección (se repite cada vez que suena esa sección, y la vista sigue a la sección que suena). Al terminar una vuelta en que tocaste, lo nuevo reemplaza a lo anterior; si en una vuelta no tocas, queda lo que había. Un paso de deshacer por vuelta.
+- Donde hay toma de canción, suena la toma en vez del gajo. Suenan como mucho dos notas a la vez, con su propio sonido (PRESETS y ALGORITHM en LOOP; por defecto Campana · Celesta). La LFO de melodía también lo mueve.
+- Sigue el tono: cada nota guarda la tonalidad en que se grabó; si la parte está en otra, se mueve a la tónica más cercana y, si la nota es de la escala, al mismo grado del modo nuevo.
+- Las tomas siguen a su parte al borrar, mover o insertar partes; los gajos siguen a su sección al borrar secciones. Cargar una canción de fábrica o aplicar una plantilla limpia el loop.
+- Para el port: la capa es independiente del núcleo (en el prototipo vive en JS). Nota = posición y duración en 1/24 de semicorchea, altura, fuerza, tonalidad y modo de grabación. Dos voces y una pista del FM-1.
+
 ## Port 1: πbot suena en el simulador de Skiff
 
 - Con `PIBOT=1`, el simulador de Skiff toca πbot (`pibot/app/pibot_app.c`, compilado por `pibot/tools/build_emu.sh`): las
