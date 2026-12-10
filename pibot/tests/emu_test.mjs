@@ -802,19 +802,31 @@ render(4000);
   check("mezcla: el limitador de Skiff casi quieto con la canción (< 5 % del tiempo)", lim / blocks < 0.05, `${(100 * lim / blocks).toFixed(1)} %`);
 }
 
-// ---- (Port 24, 28) la mascota: la carita vive en el encabezado: camina, juega, salta, baila con PLAY, se duerme;
-// no está sobre el arte ----
+// ---- (Port 24, 28, 32) la mascota: la carita vive en la esquina del encabezado: se transforma en un círculo y en
+// 3.14159…, salta, baila con PLAY, se duerme; no está sobre el arte ----
 {
   const pet = (f) => ex.web_pb_pet(f);
   const PB = { EDIT: 4, HOME: 6, SEQ: 9 };
   const ACC = 0x5E54, accTop = () => { const fb = new Uint16Array(mem.buffer, ex.web_screen(), 240 * 20); let n = 0; for (const v of fb) if (v === ACC || v === ((ACC & 0xFF) << 8 | ACC >> 8)) n++; return n; };
+  const BG = 0x1082, sw = (v) => ((v & 0xFF) << 8) | (v >> 8), top = () => Uint16Array.from(new Uint16Array(mem.buffer, ex.web_screen(), 240 * 20));
   if (ex.web_pb_click() & 16) tap(B.PLAY);
   tap(PB.HOME); render(200);
-  let xmin = 999, xmax = 0, ball = 0;
-  for (let i = 0; i < 300; i++) { render(100); xmin = Math.min(xmin, pet(0)); xmax = Math.max(xmax, pet(0)); ball |= pet(2) >= 0; if (i === 120) png("pet_camina"); }
-  check("mascota: camina por el encabezado (sin tocar nada, 30 s)", xmax - xmin > 10 && pet(4) === 5, `x ${xmin}..${xmax}`);
-  check("mascota: no pisa la izquierda del encabezado (x ≥ 40)", xmin >= 40 && xmax <= 224, `x ${xmin}..${xmax}`);
-  check("mascota: a veces juega con la pelotita", ball === 1);
+  let xmin = 999, xmax = 0, over = 0;
+  const seen = new Set(), shot = new Set();
+  for (let i = 0; i < 300; i++) {
+    render(100); xmin = Math.min(xmin, pet(0)); xmax = Math.max(xmax, pet(0)); seen.add(pet(1));
+    const m = pet(1), e = pet(2);
+    for (const [nm, mm, lo] of [["pet_circulo_1", 1, 300], ["pet_circulo_2", 1, 1000], ["pet_circulo_3", 1, 2400], ["pet_pi_1", 2, 300], ["pet_pi_2", 2, 1500], ["pet_pi_3", 2, 3600]])
+      if (m === mm && e >= lo && !shot.has(nm)) { shot.add(nm); png(nm); }
+    if (m === 2) {
+      ex.web_pb_pet_off(1); ex.web_pb_redraw(); const a = top();
+      ex.web_pb_pet_off(0); ex.web_pb_redraw(); const c = top();
+      for (let k = 0; k < a.length; k++) if (a[k] !== c[k] && a[k] !== BG && sw(a[k]) !== BG) over++;
+    }
+  }
+  check("mascota: siempre en su esquina (sin tocar nada, 30 s)", xmin === 224 && xmax === 224 && pet(4) === 5, `x ${xmin}..${xmax}`);
+  check("mascota: se transforma en un círculo y en 3.14159…", seen.has(1) && seen.has(2), `modos ${[...seen]}`);
+  check("mascota: el número no pasa por encima del texto del encabezado", over === 0, `${over} px`);
   {
     const fb = () => Uint16Array.from(new Uint16Array(mem.buffer, ex.web_screen(), 240 * 240));
     let bad = 0;

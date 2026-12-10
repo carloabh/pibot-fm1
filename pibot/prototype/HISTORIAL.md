@@ -835,3 +835,19 @@ se tocó (177/177).
   abrir una canción guardada no cambia el idioma del aparato.
 - Prueba nueva: la perilla, el pie de GLO y de la ENV en inglés, plantillas y trozos, el idioma tras volver a
   encender, y la vuelta a español.
+
+## Port 32: la mascota quieta en su esquina, y sus transformaciones de π
+Carlo: la mascota siempre en la misma esquina, y que a veces se transforme en algo de π (un círculo, el número 3.14…).
+- Ya no camina ni juega con la pelotita: vive arriba a la derecha del encabezado (x 224). Sigue saltando con cada
+  acorde, bailando con PLAY y durmiéndose a los 45 s sin tocar nada.
+- Cada 6 a 14 s, si nadie tocó nada en 3 s, se transforma; las dos formas se turnan:
+  - círculo (3,4 s): las patas se recogen, la barra baja al centro y un círculo de radio 5 se dibuja alrededor; la
+    barra es su diámetro y da dos vueltas; después mira a los lados con su diámetro de cara y vuelve a ser π;
+  - 3.14159265358979323846: la π se vuelve el número (dígitos de 4 x 7 píxeles, de su color), que corre hacia la
+    izquierda a 30 px/s sin pasar por los textos del encabezado; la π entra otra vez por el borde detrás del último
+    dígito (unos 4 s).
+- Una tecla, una perilla, un acorde o PLAY cortan la transformación (vuelve de un salto).
+- La animación avanza por pasos de 40 ms de la mascota, no con el reloj: redibujar sólo la franja de arriba da lo
+  mismo que la pantalla entera.
+- Pruebas: siempre en x 224; se ven las dos transformaciones; el número nunca encima del texto; las de antes (salta,
+  baila, duerme, no está sobre el arte) siguen.

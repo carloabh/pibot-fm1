@@ -864,7 +864,7 @@ EXPORT int32_t web_pb_pet(uint32_t f)
 {
     int32_t x, y;
     pet_pos(&x, &y);
-    return f == 0u ? pet.x : f == 1u ? pet.mode : f == 2u ? pet.bx : f == 3u ? (int32_t)(fm1_ms - pet.hop)
+    return f == 0u ? pet.x : f == 1u ? pet.mode : f == 2u ? (pet.mode == PET_CIRC || pet.mode == PET_DIG ? (int32_t)pet_e() : -1) : f == 3u ? (int32_t)(fm1_ms - pet.hop)
          : f == 4u ? PB_PET_Y : f == 5u ? x : y;
 }
 EXPORT int32_t web_lim(uint32_t f) { return f == 1u ? (int32_t)song.master_q12 : lim_env; }   /* (πbot) las pruebas: el limitador de Skiff (18000: quieto), MASTER */

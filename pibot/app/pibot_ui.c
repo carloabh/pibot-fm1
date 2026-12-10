@@ -284,125 +284,93 @@ static void pb_lock(int32_t x, int32_t y, uint16_t c)                /* candado:
 }
 
 /* ------------------------------------------------------------ MASCOTA --- */
-/* (Port 24, 28) la firma, una π que es una carita de robot, es la mascota: vive en la franja del encabezado, sobre su
- * línea, y no tapa lo que importa (camina sólo a la derecha del nombre, la página y las etiquetas: pu.pet_x0, que
- * pone pb_head; por los textos del encabezado pasa por detrás). Es de πbot, no de la pantalla: cambiar de pantalla no
- * la mueve. Con el arte (las visuales) no se dibuja: el arte tiene toda la pantalla; al volver, sigue donde estaba.
- * (Port 25 la dejó andar por toda la pantalla; Carlo: no funciona, vuelve a la franja)
- *   casa: arriba a la derecha (PB_PET_HOME), donde estaba la carita;
- *   camina, a veces juega (patea una pelotita por la línea), y vuelve a casa;
- *   salta con cada acorde o nota que se toca; sonando la canción, baila al compás (como antes miraba);
+/* (Port 24, 28, 32) la firma, una π que es una carita de robot, es la mascota: vive en la esquina de arriba a la
+ * derecha del encabezado (PB_PET_HOME), sobre su línea, y no se mueve de ahí (Port 32; Carlo: siempre en la misma
+ * esquina; antes caminaba y jugaba con una pelotita). Es de πbot, no de la pantalla: cambiar de pantalla no la toca.
+ * Con el arte (las visuales) no se dibuja: el arte tiene toda la pantalla.
+ *   salta con cada acorde o nota que se toca; sonando la canción, baila al compás;
+ *   cada tanto, si nadie toca nada, se transforma en algo de π, una vez cada una:
+ *     círculo: las patas se recogen, la barra baja al centro y un círculo se dibuja alrededor: la barra es su
+ *              diámetro y gira dos vueltas; después mira y vuelve a ser π;
+ *     3.14159…: la π se vuelve el número, que corre hacia la izquierda (sin tapar los textos del encabezado), y la π
+ *              entra otra vez por el borde detrás del último dígito;
  *   sin tocar nada un rato (PB_PET_NAP), se duerme ("z z"); la primera tecla o perilla la despierta de un salto.
- * Sólo se redibuja la franja de arriba (pibot_draw): moverse no cuesta una pantalla entera */
+ * Una tecla, una perilla, un acorde o PLAY cortan la transformación. Sólo se redibuja la franja de arriba
+ * (pibot_draw): moverse no cuesta una pantalla entera */
 #define PB_PET_HOME 224
 #define PB_PET_Y 5                                   /* la fila de arriba del dibujo (11 x 12) */
 #define PB_PET_NAP 45000u                            /* ms sin tocar nada: se duerme */
-enum { PET_HOME, PET_WALK, PET_BALL, PET_SLEEP };
+#define PET_CIRC_MS 3400u                            /* el círculo: dibujarse 700, girar 1600, mirar 500, volver 600 */
+#define PET_DIG_V 30u                                /* el número: px por segundo */
+#define PET_QUIET 3000u                              /* ms sin tocar nada antes de transformarse */
+enum { PET_HOME, PET_CIRC, PET_DIG, PET_SLEEP };
+static const char PET_DIGITS[] = "3.14159265358979323846";
 static struct {
-    int16_t x, tx, bx;                               /* dónde está, adónde va; la pelotita (bx < 0: no hay) */
-    int8_t bv;                                       /* la pelotita: su velocidad, px por paso */
-    uint8_t mode, dir, step, kicks;
-    uint32_t t, poke, next, hop, ons, rnd;           /* hop: cuándo saltó (por un acorde, al despertar) */
-} pet = {PB_PET_HOME, PB_PET_HOME, -1, 0, PET_HOME, 0, 0, 0, 0, 0, 0, 0, 0, 0x9e3779b9u};
+    int16_t x;                                       /* (siempre PB_PET_HOME) */
+    uint8_t mode, kind;                              /* kind: la próxima transformación (se turnan) */
+    uint32_t t, f, poke, next, hop, ons, rnd;        /* f: pasos de 40 ms desde que empezó a transformarse; hop: cuándo saltó */
+} pet = {PB_PET_HOME, PET_HOME, 0, 0, 0, 0, 6000u, 0, 0, 0x9e3779b9u};
+/* cuánto lleva transformándose: avanza con los pasos (pb_pet_tick), no con el reloj, así lo dibujado depende sólo
+ * del estado (redibujar sólo la franja da lo mismo que la pantalla entera) */
+static uint32_t pet_e(void) { return pet.f * 40u; }
 static uint32_t pet_rand(uint32_t n) { pet.rnd = pet.rnd * 1664525u + 1013904223u; return (pet.rnd >> 16) % n; }
+static void pet_home(uint32_t now)                   /* vuelve a ser π, de un salto */
+{
+    if (pet.mode == PET_CIRC || pet.mode == PET_DIG)
+        pet.hop = now;
+    pet.mode = PET_HOME;
+    pet.next = now + 6000u + pet_rand(8000u);
+}
 static void pb_pet_poke(void)                        /* una tecla, un botón, una perilla */
 {
-    if (pet.mode == PET_SLEEP) {
-        pet.mode = PET_HOME;
+    if (pet.mode != PET_HOME) {
+        pet_home(fm1_ms);
         pet.hop = fm1_ms;
-        pet.next = fm1_ms + 4000u;
     }
     pet.poke = fm1_ms;
 }
-static int32_t pet_x0(void)                         /* desde dónde puede caminar (lo pone pb_head; 0: aún no) */
+static uint32_t pet_dig_w(void)                      /* el ancho del número: cada dígito 5 px, el punto 2 */
 {
-    return pu.pet_x0 > 0 && pu.pet_x0 < PB_PET_HOME ? pu.pet_x0 : PB_PET_HOME - 60;
+    const char *c;
+    uint32_t w = 0;
+    for (c = PET_DIGITS; *c; c++)
+        w += *c == '.' ? 2u : 5u;
+    return w;
 }
-/* un paso de la mascota (cada cuadro de la interfaz; anda a ~25 px/s) */
+static uint32_t pet_dig_s(void) { return pet_e() * PET_DIG_V / 1000u; }   /* cuánto corrió */
+/* un paso de la mascota (cada cuadro de la interfaz, cada 40 ms) */
 static void pb_pet_tick(void)
 {
-    uint32_t now = fm1_ms, x0 = (uint32_t)pet_x0();
+    uint32_t now = fm1_ms;
     if (pb.ons != pet.ons) {                         /* un acorde o una nota: salta */
         pet.ons = pb.ons;
-        if (pet.mode != PET_SLEEP)
+        if (pet.mode != PET_SLEEP) {
+            pet_home(now);
             pet.hop = now;
+        }
     }
-    if (pet.x < (int16_t)x0)                         /* lo de su izquierda creció (una etiqueta): se corre */
-        pet.x = (int16_t)x0;
     if (now - pet.t < 40u)
         return;
     pet.t = now;
-    if (pb.playing) {                                /* PLAY: se queda donde está y baila (pet_pos) */
-        if (pet.mode != PET_HOME) {
-            pet.mode = PET_HOME;
-            pet.bx = -1;
-        }
-        pet.tx = pet.x;
-        pet.next = now + 1500u;
+    if (pet.mode == PET_CIRC || pet.mode == PET_DIG)
+        pet.f++;
+    if (pb.playing) {                                /* PLAY: baila (pet_pos) */
+        if (pet.mode != PET_HOME)
+            pet_home(now);
         return;
     }
-    if (pet.mode != PET_SLEEP && now - pet.poke > PB_PET_NAP) {   /* a dormir, en casa */
-        pet.tx = PB_PET_HOME;
-        if (pet.x == PB_PET_HOME) {
-            pet.mode = PET_SLEEP;
-            pet.bx = -1;
-            return;
-        }
-        pet.mode = PET_WALK;
-    }
-    if (pet.mode == PET_SLEEP)
-        return;
-    if (pet.bx >= 0) {                               /* la pelotita rueda y frena */
-        pet.bx = (int16_t)(pet.bx + pet.bv);
-        if (pet.bx < (int16_t)x0 || pet.bx > PB_PET_HOME + 10) {
-            pet.bv = (int8_t)-pet.bv;
-            pet.bx = (int16_t)(pet.bx < (int16_t)x0 ? x0 : PB_PET_HOME + 10);
-        }
-        if ((pet.step & 3u) == 0u && pet.bv)
-            pet.bv = (int8_t)(pet.bv > 0 ? pet.bv - 1 : pet.bv + 1);
-    }
-    if (pet.mode == PET_BALL && pet.bx >= 0 && !pet.bv) {   /* la pelotita paró: va a patearla otra vez */
-        if (!pet.kicks) {
-            pet.bx = -1;
-            pet.mode = PET_WALK;
-            pet.tx = PB_PET_HOME;
-        } else
-            pet.tx = (int16_t)(pet.bx + (pet.bx > pet.x ? -11 : 3));
-    }
-    if (pet.tx < (int16_t)x0)
-        pet.tx = (int16_t)x0;
-    if (pet.tx > PB_PET_HOME)
-        pet.tx = PB_PET_HOME;
-    if (pet.x != pet.tx) {                           /* camina */
-        pet.dir = pet.tx < pet.x;
-        pet.x = (int16_t)(pet.x + (pet.dir ? -1 : 1));
-        pet.step++;
+    if (pet.mode == PET_HOME && now - pet.poke > PB_PET_NAP) {   /* a dormir */
+        pet.mode = PET_SLEEP;
         return;
     }
-    if (pet.mode == PET_BALL && pet.bx >= 0 && !pet.bv && pet.kicks) {   /* llegó: patada */
-        pet.bv = (int8_t)(pet.bx > pet.x ? 4 + (int)pet_rand(3) : -4 - (int)pet_rand(3));
-        pet.kicks--;
-        pet.hop = now;
-        return;
-    }
-    if (pet.mode == PET_WALK && pet.x == PB_PET_HOME)
-        pet.mode = PET_HOME;
-    if (now < pet.next || pb.playing)
-        return;
-    pet.next = now + 3000u + pet_rand(6000u);        /* cada tanto: un paseo o un juego */
-    if (PB_PET_HOME - (int32_t)x0 < 40)              /* no hay lugar: se queda */
-        return;
-    if (pet_rand(3u) == 0u) {
-        pet.mode = PET_BALL;
-        pet.kicks = (uint8_t)(2u + pet_rand(3u));
-        pet.bx = (int16_t)(pet.x - 14 > (int16_t)x0 ? pet.x - 14 : pet.x + 14);
-        pet.bv = 0;
-        pet.tx = (int16_t)(pet.bx + (pet.bx > pet.x ? -11 : 3));
-    } else {
-        pet.mode = PET_WALK;
-        pet.tx = (int16_t)(x0 + pet_rand((uint32_t)(PB_PET_HOME - (int32_t)x0)));
-        if (pet_rand(2u))
-            pet.next = now + 2000u;                  /* y después vuelve */
+    if (pet.mode == PET_CIRC && pet_e() >= PET_CIRC_MS)
+        pet_home(now);
+    if (pet.mode == PET_DIG && pet_dig_s() >= pet_dig_w() + 4u)   /* la π llegó a casa detrás del número */
+        pet_home(now);
+    if (pet.mode == PET_HOME && (int32_t)(now - pet.next) >= 0 && now - pet.poke > PET_QUIET) {
+        pet.mode = pet.kind ? PET_DIG : PET_CIRC;
+        pet.kind ^= 1u;
+        pet.f = 0;
     }
 }
 /* lo que se ve de la mascota en este momento (para saber si hay que redibujar la franja) */
@@ -413,6 +381,8 @@ static void pet_pos(int32_t *x, int32_t *y)
     uint32_t now = fm1_ms;
     *x = pet.x;
     *y = PB_PET_Y;
+    if (pet.mode == PET_CIRC || pet.mode == PET_DIG)
+        return;
     if (pb.playing) {
         int32_t k = (int32_t)((now * pb.song.bpm / 60u) % 1000u * 8u / 1000u);   /* 0..7 a lo largo del tiempo */
         *y -= k * (8 - k) / 4;
@@ -427,9 +397,12 @@ static uint32_t pb_pet_sig(void)
     uint32_t now = fm1_ms, h;
     int32_t x, y;
     pet_pos(&x, &y);
-    h = (uint32_t)x | (uint32_t)y << 8 | (uint32_t)(pet.bx + 1) << 12 | (uint32_t)pet.mode << 21 | (uint32_t)pet.dir << 23;
-    h ^= (pet.step & 4u) << 22;
-    if (pet.mode == PET_SLEEP)
+    h = (uint32_t)x | (uint32_t)y << 8 | (uint32_t)pet.mode << 14;
+    if (pet.mode == PET_CIRC)
+        h ^= pet.f << 16;
+    else if (pet.mode == PET_DIG)
+        h ^= pet_dig_s() << 16;
+    else if (pet.mode == PET_SLEEP)
         h ^= now / 400u << 26;
     else
         h ^= (uint32_t)((now % 5300u) < 140u) << 30;
@@ -449,28 +422,120 @@ static void pet_rect(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
         w = x + w - b;
         x = b;
     }
+    if (x + w > 240)
+        w = 240 - x;
     if (w > 0)
         cv_rect(x, y, w, h, c);
+}
+/* el círculo de radio 5 (Bresenham), desde arriba en el sentido del reloj; y 8 direcciones de su diámetro */
+static const int8_t PET_CIRCLE[28][2] = {{0, -5}, {1, -5}, {2, -5}, {3, -4}, {4, -3}, {5, -2}, {5, -1}, {5, 0},
+    {5, 1}, {5, 2}, {4, 3}, {3, 4}, {2, 5}, {1, 5}, {0, 5}, {-1, 5}, {-2, 5}, {-3, 4}, {-4, 3}, {-5, 2}, {-5, 1},
+    {-5, 0}, {-5, -1}, {-5, -2}, {-4, -3}, {-3, -4}, {-2, -5}, {-1, -5}};
+static const int8_t PET_DIAM[8][2] = {{5, 0}, {5, 2}, {4, 4}, {2, 5}, {0, 5}, {-2, 5}, {-4, 4}, {-5, 2}};
+/* los dígitos, 4 x 7 (una fila por byte, el bit 3 a la izquierda) */
+static const uint8_t PET_FONT[10][7] = {
+    {6, 9, 9, 9, 9, 9, 6}, {2, 6, 2, 2, 2, 2, 7}, {6, 9, 1, 2, 4, 8, 15}, {14, 1, 1, 6, 1, 1, 14},
+    {9, 9, 9, 15, 1, 1, 1}, {15, 8, 14, 1, 1, 9, 6}, {6, 8, 8, 14, 9, 9, 6}, {15, 1, 2, 2, 4, 4, 4},
+    {6, 9, 9, 6, 9, 9, 6}, {6, 9, 9, 7, 1, 1, 6}};
+/* la π: el punto, la barra (la cara), las patas y los pies; morph 0..1000 la lleva hacia el círculo: la barra baja
+ * al centro, las patas se recogen y el círculo se dibuja alrededor */
+static void pet_pi(int32_t x, int32_t y, int32_t walk, int32_t look, int32_t eyes, int32_t morph)
+{
+    int32_t by = y + 2 + 3 * morph / 1000, leg = (y + 11 - (by + 3)) * (1000 - morph) / 1000, i, n = 28 * morph / 1000;
+    if (!morph)
+        pet_rect(x + 5, y, 1, 1, PB_ACC);
+    pet_rect(x, by, 11, 3, PB_ACC);
+    if (leg > 0) {
+        pet_rect(x + 3, by + 3, 1, leg, PB_ACC);
+        pet_rect(x + 7, by + 3, 1, leg, PB_ACC);
+    }
+    if (!morph) {
+        pet_rect(x + 2 + walk, y + 11, 2, 1, PB_ACC);    /* los pies: bailando, se alternan */
+        pet_rect(x + 7 + !walk, y + 11, 2, 1, PB_ACC);
+    }
+    for (i = 0; i < n; i++)
+        pet_rect(x + 5 + PET_CIRCLE[i][0], y + 6 + PET_CIRCLE[i][1], 1, 1, PB_ACC);
+    if (eyes == 1) {                                 /* abiertos, mirando a un lado */
+        pet_rect(x + 2 + look, by + 1, 1, 1, PB_DARK);
+        pet_rect(x + 7 + look, by + 1, 1, 1, PB_DARK);
+    } else if (eyes == 0) {                          /* cerrados */
+        pet_rect(x + 2, by + 1, 2, 1, PB_DARK);
+        pet_rect(x + 7, by + 1, 2, 1, PB_DARK);
+    }
+}
+static void pet_circ(int32_t x, int32_t y)
+{
+    uint32_t e = pet_e(), i;
+    if (e < 700u) {                                  /* se dibuja */
+        pet_pi(x, y, 0, 0, 1, (int32_t)(e * 1000u / 700u));
+        return;
+    }
+    if (e >= 2800u) {                                /* vuelve a ser π */
+        pet_pi(x, y, 0, 0, 1, (int32_t)((PET_CIRC_MS - (e < PET_CIRC_MS ? e : PET_CIRC_MS)) * 1000u / 600u));
+        return;
+    }
+    if (e >= 2300u) {                                /* mira, con su diámetro de cara */
+        pet_pi(x, y, 0, (int32_t)(e / 250u & 1u), 1, 1000);
+        return;
+    }
+    for (i = 0; i < 28u; i++)                        /* gira: el diámetro da dos vueltas */
+        pet_rect(x + 5 + PET_CIRCLE[i][0], y + 6 + PET_CIRCLE[i][1], 1, 1, PB_ACC);
+    {
+        uint32_t k = (e - 700u) / 50u % 8u;
+        int32_t j, dx = PET_DIAM[k][0], dy = PET_DIAM[k][1];
+        for (j = -5; j <= 5; j++) {
+            int32_t px = dx * j * 2, py = dy * j * 2;
+            px = (px + (px >= 0 ? 5 : -5)) / 10;
+            py = (py + (py >= 0 ? 5 : -5)) / 10;
+            pet_rect(x + 5 + px, y + 6 + py, 1, 1, PB_ACC);
+        }
+    }
+}
+static void pet_digits(int32_t y)
+{
+    int32_t X = PB_PET_HOME - (int32_t)pet_dig_s(), L = pu.pet_x0, yd = y + 3, r, b;
+    const char *c;
+    if (pu.pet_hide[0][1] > L)                       /* no pasa por los textos: corre a su derecha */
+        L = pu.pet_hide[0][1];
+    if (pu.pet_hide[1][1] > L)
+        L = pu.pet_hide[1][1];
+    if (L <= 0 || L > PB_PET_HOME)                   /* (0: el encabezado aún no se dibujó) */
+        L = L <= 0 ? PB_PET_HOME - 60 : PB_PET_HOME;
+    for (c = PET_DIGITS; *c; c++) {
+        if (*c == '.') {
+            if (X >= L && X < 240)
+                pet_rect(X, yd + 6, 1, 1, PB_ACC);
+            X += 2;
+            continue;
+        }
+        for (r = 0; r < 7; r++)
+            for (b = 0; b < 4; b++)
+                if (PET_FONT[*c - '0'][r] >> (3 - b) & 1u && X + b >= L && X + b < 240)
+                    pet_rect(X + b, yd + r, 1, 1, PB_ACC);
+        X += 5;
+    }
+    if (X + 4 < 240)                                 /* la π, que vuelve detrás del número */
+        pet_pi(X + 4, y, 0, 0, 1, 0);
 }
 static uint8_t pb_pet_off;                           /* (las pruebas: el encabezado sin la mascota) */
 static void pb_pet_draw(void)
 {
     uint32_t now = fm1_ms, blink = (now % 5300u) < 140u, beat = pet_beat() & 1u;
-    int32_t x, y, look = pet.mode == PET_WALK || pet.mode == PET_BALL ? (pet.dir ? 0 : 1) : (int32_t)beat;
+    int32_t x, y;
     if (pb_pet_off)
         return;
-    int32_t walk = pb.playing ? (int32_t)beat : pet.x != pet.tx && (pet.step & 4u);   /* bailando: los pies al compás */
     pet_pos(&x, &y);
-    pet_rect(x + 5, y, 1, 1, PB_ACC);                 /* la π: el punto, la barra (la cara) y las patas */
-    pet_rect(x, y + 2, 11, 3, PB_ACC);
-    pet_rect(x + 3, y + 5, 1, 6, PB_ACC);
-    pet_rect(x + 7, y + 5, 1, 6, PB_ACC);
-    pet_rect(x + 2 + walk, y + 11, 2, 1, PB_ACC);     /* los pies: al caminar, se alternan */
-    pet_rect(x + 7 + !walk, y + 11, 2, 1, PB_ACC);
-    if (pet.mode == PET_SLEEP) {                     /* dormida: los ojos cerrados, y las z suben */
+    if (pet.mode == PET_CIRC) {
+        pet_circ(x, y);
+        return;
+    }
+    if (pet.mode == PET_DIG) {
+        pet_digits(y);
+        return;
+    }
+    pet_pi(x, y, pb.playing ? (int32_t)beat : 0, (int32_t)beat, pet.mode == PET_SLEEP || blink ? 0 : 1, 0);
+    if (pet.mode == PET_SLEEP) {                     /* dormida: las z suben */
         uint32_t i, ph = now / 400u;
-        pet_rect(x + 2, y + 3, 2, 1, PB_DARK);
-        pet_rect(x + 7, y + 3, 2, 1, PB_DARK);
         for (i = 0; i < 2u; i++) {
             int32_t zy = 8 - (int32_t)((ph + i * 3u) % 6u) * 2, zx = x - 7 - (int32_t)i * 7;
             if (zy < 0)
@@ -481,15 +546,7 @@ static void pb_pet_draw(void)
             pet_rect(zx + 1, zy + 3, 1, 1, PB_GRAY);
             pet_rect(zx, zy + 4, 5, 1, PB_GRAY);
         }
-    } else if (blink) {
-        pet_rect(x + 2, y + 3, 2, 1, PB_DARK);
-        pet_rect(x + 7, y + 3, 2, 1, PB_DARK);
-    } else {
-        pet_rect(x + 2 + look, y + 3, 1, 1, PB_DARK);
-        pet_rect(x + 7 + look, y + 3, 1, 1, PB_DARK);
     }
-    if (pet.bx >= 0)                                 /* la pelotita, sobre la línea */
-        pet_rect(pet.bx, PB_PET_Y + 9, 3, 3, PB_RGB(0xE2, 0x4B, 0x4A));
 }
 
 static int pb_hot(uint32_t k) { return pu.hot == k && (int32_t)(pu.hot_until - fm1_ms) > 0; }
