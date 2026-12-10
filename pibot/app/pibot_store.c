@@ -8,8 +8,8 @@
  *   OBJ_PROJECT0 + 3  (Port 30) el LOOP del autoguardado
  * El registro: "PIB1", la versión, el tamaño de pv_song, la canción, los sonidos y el teclado. */
 #define PB_ST_MAGIC 0x31424950u                  /* "PIB1" */
-#define PB_ST_VER 5u                             /* 2: con el ARP (la 1 se lee sin él); 3: con las LFO; 4: los tipos de FX;
-                                                  * 5: el bajo */
+#define PB_ST_VER 6u                             /* 2: con el ARP (la 1 se lee sin él); 3: con las LFO; 4: los tipos de FX;
+                                                  * 5: el bajo; 6: el sonido del loop (Port 35) */
 #define PB_ST_SAVED (OBJ_PROJECT0)
 #define PB_ST_AUTO (OBJ_PROJECT0 + 1u)
 #define PB_ST_LOOP(obj) ((obj) + 2u)            /* (Port 30) el bloque del loop de cada canción */
@@ -30,12 +30,14 @@ typedef struct {
     int16_t mst[4];                              /* (3) FX master: filtro, saturación, compresión, brillo */
     int16_t fxt[4];                              /* (4) los tipos de delay, reverb y modulación; el pre-delay */
     uint8_t bass[2];                             /* (5) el bajo: familia y variante (EDIT P4) */
+    int16_t tl[P_COUNT];                         /* (6) los parámetros de Skiff de la pista del loop: macros, envío, ENV */
 } pb_strec_t;
 #define PB_ST_RSZ(x) (((x) + 3u) & ~(size_t)3u)  /* el registro viejo terminaba ahí, redondeado como el struct */
 #define PB_ST_V1_SIZE PB_ST_RSZ(offsetof(pb_strec_t, arp))
 #define PB_ST_V2_SIZE PB_ST_RSZ(offsetof(pb_strec_t, lfo))
 #define PB_ST_V3_SIZE PB_ST_RSZ(offsetof(pb_strec_t, fxt))
 #define PB_ST_V4_SIZE PB_ST_RSZ(offsetof(pb_strec_t, bass))
+#define PB_ST_V5_SIZE PB_ST_RSZ(offsetof(pb_strec_t, tl))
 static const uint8_t PB_ST_TRK[3] = {PB_CHORD_TRK, PB_MEL_TRK, PB_DRUM_TRK};
 static const uint8_t PB_ST_G[11] = {G_DTIME, G_DFDBK, G_DCOLOR, G_DMIX, G_RSIZE, G_RDAMP, G_RTYPE, G_CMODE, G_CRATE,
                                     G_CDEPTH, G_CFDBK};
@@ -104,8 +106,8 @@ static uint32_t pb_song_sig(void)                /* FNV de la canción y de los 
         h = (h ^ ((const uint8_t *)pb_mst)[i]) * 16777619u;
     for (i = 0; i < sizeof pb_fxs; i++)
         h = (h ^ ((const uint8_t *)pb_fxs)[i]) * 16777619u;
-    for (i = 0; i < 3u; i++) {
-        const uint8_t *q = (const uint8_t *)trk[PB_ST_TRK[i]].p;
+    for (i = 0; i < 4u; i++) {                    /* (Port 35) también la pista del loop */
+        const uint8_t *q = (const uint8_t *)trk[i < 3u ? PB_ST_TRK[i] : PB_LOOP_TRK].p;
         uint32_t j;
         for (j = 0; j < sizeof trk[0].p; j++)
             h = (h ^ q[j]) * 16777619u;
@@ -139,6 +141,7 @@ static int pb_store_put(uint32_t obj)
         uint32_t i;
         for (i = 0; i < 3u; i++)
             memcpy(pb_strec.tp[i], trk[PB_ST_TRK[i]].p, sizeof pb_strec.tp[i]);
+        memcpy(pb_strec.tl, trk[PB_LOOP_TRK].p, sizeof pb_strec.tl);   /* (Port 35) */
         for (i = 0; i < sizeof PB_ST_G; i++)
             pb_strec.gp[i] = song.g[PB_ST_G[i]];
     }
@@ -178,6 +181,7 @@ static int pb_store_get(uint32_t obj)
         memset(pb_strec.mst, 0, sizeof pb_strec.mst);
     } else if (n == (int)PB_ST_V3_SIZE && pb_strec.ver == 3u) {
     } else if (n == (int)PB_ST_V4_SIZE && pb_strec.ver == 4u) {
+    } else if (n == (int)PB_ST_V5_SIZE && pb_strec.ver == 5u) {
     } else if (n != (int)sizeof pb_strec || pb_strec.ver != PB_ST_VER)
         return 0;
     if (pb_strec.magic != PB_ST_MAGIC || pb_strec.size != sizeof(pv_song))
@@ -290,21 +294,41 @@ static void pb_autosave_tick(void)
         pb_auto.since = fm1_ms;                  /* (no se pudo: lo intenta otra vez más tarde) */
 }
 
+/* (Port 35) los parámetros guardados de una pista, dentro de sus rangos. Los del motor (P_E0..P_E7), los del INSERT
+ * (P_IA..P_IC) y la ENV sincronizada tienen el rango que dicen el motor y el tipo (track_desc): en TP (params.c) las
+ * macros no tienen rango (0..0), y acotarlas ahí las dejaba en 0 al encender. Primero los demás (el motor, el tipo de
+ * INSERT y ENV SYNC ya puestos), después esos */
+static int pb_st_special(uint32_t j)
+{
+    return (j >= P_E0 && j <= P_E7) || (j >= P_IA && j <= P_IC) || j == P_ATK || j == P_DEC || j == P_REL;
+}
+static void pb_st_tp_load(track_t *t, const int16_t *src)
+{
+    uint32_t j;
+    for (j = 0; j < P_COUNT; j++)
+        if (!pb_st_special(j))
+            t->p[j] = (int16_t)clamp(src[j], TP[j].min, TP[j].max);
+    for (j = 0; j < P_COUNT; j++)
+        if (pb_st_special(j)) {
+            const param_desc_t *d = track_desc(t, j);
+            t->p[j] = (int16_t)clamp(src[j], d->min, d->max);
+        }
+    t->p[P_AMODE] = 0;                           /* (el ARP es el de πbot, no el de la pista) */
+}
+
 /* web_power_on / main.c: después de pibot_boot */
 /* los sonidos de lo leído: el preset de cada uno y encima sus parámetros como quedaron (FX, ENV, LFO) */
 static void pb_store_sounds(void)
 {
-    uint32_t i, j;
+    uint32_t i;
     pb_snd_apply(0);
     pb_snd_apply(1);
     pb_bass_apply();
     pl_snd_apply();                              /* (Port 30) el sonido del loop */
-    for (i = 0; i < 3u; i++) {
-        track_t *t = &trk[PB_ST_TRK[i]];
-        for (j = 0; j < P_COUNT; j++)            /* dentro de los rangos de Skiff (params.c TP) */
-            t->p[j] = (int16_t)clamp(pb_strec.tp[i][j], TP[j].min, TP[j].max);
-        t->p[P_AMODE] = 0;                       /* (el ARP es el de πbot, no el de la pista) */
-    }
+    for (i = 0; i < 3u; i++)                     /* dentro de los rangos de Skiff */
+        pb_st_tp_load(&trk[PB_ST_TRK[i]], pb_strec.tp[i]);
+    if (pb_strec.ver >= 6u)                       /* (Port 35) el loop; las de antes: el de fábrica de su variante */
+        pb_st_tp_load(&trk[PB_LOOP_TRK], pb_strec.tl);
     for (i = 0; i < sizeof PB_ST_G; i++)
         song.g[PB_ST_G[i]] = (int16_t)clamp(pb_strec.gp[i], GP[PB_ST_G[i]].min, GP[PB_ST_G[i]].max);
     song.g[G_BPM] = pb.song.bpm;

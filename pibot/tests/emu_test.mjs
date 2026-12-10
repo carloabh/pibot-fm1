@@ -1322,6 +1322,34 @@ render(4000);
   tap(PB.HOME); render(100);
 }
 
+// ---- (Port 35) el sonido del loop (macros, envío, ENV: los parámetros de su pista) va en el autoguardado ----
+{
+  const PB = { EDIT: 4, HOME: 6 };
+  tap(PB.HOME); tap(PB.EDIT); tap(PB.EDIT); tap(PB.EDIT); render(100);
+  const isLoop = cstr(ex.web_pb_tag()) === "LOOP";
+  turn(EN.K1, -5); turn(EN.K2, 4); render(100);
+  tap(PB.HOME); tap(PB.EDIT); render(100); turn(EN.K1, 3); turn(EN.K3, -2);   // y las macros de acordes (el mismo error)
+  tap(PB.HOME); render(4500);
+  // web_pb_tp toma id % P_COUNT (150): 256 por pista pasa por todos
+  const T = [0, 1, 3, 4];                                  // acordes, melodía, batería, loop
+  const lp = []; for (let i = 0; i < 1024; i++) lp.push(ex.web_pb_tp(T[i >> 8], i & 255));
+  const nor = new Uint8Array(mem.buffer, ex.web_nor(), ex.web_nor_size()).slice();
+  const { instance: i2 } = await WebAssembly.instantiate(bytes, { wasi_snapshot_preview1: wasi, env: wasi });
+  const e2 = i2.exports;
+  if (e2._initialize) e2._initialize();
+  e2.web_nor_erase();
+  new Uint8Array(e2.memory.buffer, e2.web_nor(), e2.web_nor_size()).set(nor);
+  e2.web_boot();
+  const lp2 = []; for (let i = 0; i < 1024; i++) lp2.push(e2.web_pb_tp(T[i >> 8], i & 255));
+  const dif = lp.map((v, i) => v !== lp2[i] ? `${T[i >> 8]}/${i & 255}:${v}≠${lp2[i]}` : "").filter(Boolean);
+  const { instance: i3 } = await WebAssembly.instantiate(bytes, { wasi_snapshot_preview1: wasi, env: wasi });
+  const e3 = i3.exports;
+  if (e3._initialize) e3._initialize();
+  e3.web_nor_erase(); e3.web_boot();
+  const ed = lp.filter((v, i) => v !== e3.web_pb_tp(T[i >> 8], i & 255)).length;
+  check("Port 35: el sonido editado del loop y de los acordes (macros) sigue igual al encender otra vez", isLoop && ed > 0 && dif.length === 0, `${ed} editados; ${dif.join(" ")}`);
+}
+
 // ---- (Port 34, v4.65) en inglés, todas las pantallas, páginas y grupos: ningún texto sin traducir (TRMISS) ----
 {
   const PB = { FX: 0, ENV: 2, LFO: 3, EDIT: 4, GLO: 5, HOME: 6, SAVE: 7, ARP: 8, SEQ: 9 };

@@ -961,3 +961,15 @@ Las 14 reglas de v4.65, con estas decisiones propias del firmware:
   que el traductor no supo traducir (solo en el simulador; el aparato no carga esa lista). Se ignoran los datos
   (acordes, grados, números con unidad, nombres de sonidos de Skiff). Hoy no falta ninguno.
 - Verificado: pruebas del simulador «todo ok» y 177/177 del núcleo. No verificado: cómo se ve y suena en el FM-1.
+
+## Port 35: el sonido del loop se guarda; las macros ya no vuelven a 0 al encender
+- El registro de la canción pasa a la versión 6: guarda también los parámetros de la pista del loop (sus macros de
+  EDIT P3, su envío de FX y su ENV). Las canciones guardadas antes (versión 5) se leen igual; su loop suena con el de
+  fábrica de su variante.
+- Error encontrado con la prueba nueva: al encender, cada parámetro guardado se acotaba con la tabla general de
+  Skiff (`TP`, params.c), donde las macros del motor (P_E0..P_E7) no tienen rango (0..0). Algunas macros de la
+  melodía y del loop volvían a 0 o a otro valor. Ahora esas, las del INSERT y la ENV sincronizada se acotan con el
+  rango que da el motor (`track_desc`), después de poner el motor y el resto.
+- Prueba: se editan las macros del loop y de los acordes, se apaga y se prende, y las cuatro pistas (acordes,
+  melodía, batería, loop) quedan iguales en todos sus parámetros. Sin el arreglo, la prueba falla.
+- Verificado en el simulador; las 177 del núcleo no cambian. Falta verlo en el FM-1.
