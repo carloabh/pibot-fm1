@@ -1322,6 +1322,38 @@ render(4000);
   tap(PB.HOME); render(100);
 }
 
+// ---- (Port 36, v4.62/v4.63) Metales y Metal FM: dos familias al final, con sus macros propias ----
+{
+  const PB = { EDIT: 4, HOME: 6 };
+  const foots = () => [0, 1, 2, 3].map((k) => cstr(ex.web_pb_foot(k))).join(" ");
+  tap(PB.HOME); tap(PB.EDIT); render(100);
+  for (let i = 0; i < 14 && ex.web_pb_snd(0) >> 8 !== 10; i++) turn(PRESETS, 1);
+  for (let i = 0; i < 6 && (ex.web_pb_snd(0) & 255) !== 0; i++) turn(ALGO, -1);
+  render(100); ex.web_pb_redraw();
+  const f1 = foots();
+  check("v4.62: PRESETS llega a Metales · Fairlight: Brillo, Subida 1.7st, Grano 62%, Golpe", ex.web_pb_snd(0) === 0xA00 && f1.startsWith("Brillo=") && f1.endsWith("Subida=1.7st Grano=62% Golpe=35%"), f1);
+  png("42-edit-metales");
+  keyDown(WHITE[3]); const pk = render(400); keyUp(WHITE[3]); render(500);
+  check("v4.62: Metales suena", pk > 0.02, pk.toFixed(3));
+  turn(ALGO, 2); render(100);
+  check("v4.62: Stab: sin subida ni grano, golpe alto", foots().endsWith("Subida=no Grano=0% Golpe=92%"), foots());
+  turn(PRESETS, 1); render(100); ex.web_pb_redraw();
+  const f2 = foots();
+  check("v4.63: Metal FM · Jazzy: Brillo 50%, Subida 1.5st, Vibrato 19ct, Ondula 27%", ex.web_pb_snd(0) === 0xB00 && f2.endsWith("Subida=1.5st Vibrato=19ct Ondula=27%") && ex.web_pb_mac(0, 1) === 8, f2);
+  png("43-edit-metal-fm");
+  turn(EN.K2, 3); render(60);
+  const ed = foots();
+  ex.web_buttons(SELMASK); render(60); ex.web_enc(ALGO, 1); render(80); ex.web_buttons(0); render(60);
+  check("v4.63: K2 sube la subida; SEL + ALGORITHM la devuelve", ed.includes("Subida=2.1st") && ex.web_pb_mac(0, 1) === 8 && (ex.web_pb_snd(0) & 255) === 0, `${ed} → ${foots()}`);
+  keyDown(WHITE[3]); const pk2 = render(400); keyUp(WHITE[3]); render(500);
+  check("v4.63: Metal FM suena", pk2 > 0.02, pk2.toFixed(3));
+  turn(ALGO, 1); render(60);
+  check("v4.63: Seca: sin vibrato ni ondulación", foots().endsWith("Vibrato=no Ondula=0%"), foots());
+  for (let i = 0; i < 14 && ex.web_pb_snd(0) >> 8 !== 0; i++) turn(PRESETS, 1);
+  check("v4.62: … y PRESETS sigue a Piano (vuelve al principio)", ex.web_pb_snd(0) >> 8 === 0, `${ex.web_pb_snd(0).toString(16)}`);
+  tap(PB.HOME); render(100);
+}
+
 // ---- (Port 35) el sonido del loop (macros, envío, ENV: los parámetros de su pista) va en el autoguardado ----
 {
   const PB = { EDIT: 4, HOME: 6 };

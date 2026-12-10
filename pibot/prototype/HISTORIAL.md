@@ -973,3 +973,34 @@ Las 14 reglas de v4.65, con estas decisiones propias del firmware:
 - Prueba: se editan las macros del loop y de los acordes, se apaga y se prende, y las cuatro pistas (acordes,
   melodía, batería, loop) quedan iguales en todos sus parámetros. Sin el arreglo, la prueba falla.
 - Verificado en el simulador; las 177 del núcleo no cambian. Falta verlo en el FM-1.
+
+## Port 36: Metales (v4.62) y Metal FM (v4.63)
+Dos familias nuevas al final de la lista, para que las canciones guardadas no cambien de sonido. Se hacen con
+parámetros de Skiff, sin DSP nuevo (`pb_xsnd_set`).
+- **Licencia:** el patch del BRASS de JAZZY («BRASS SECT», F4) ya viene en Skiff (`tools/gen_fm6_patches.py`, patches
+  propios de Felucca, GPL-3.0-only, la misma licencia de este fork). Se usa el preset FM BRASS de Skiff; no se copió
+  nada de JAZZY.
+- **Subida** (las dos): la nota entra desde abajo. Usa la matriz de Skiff, ENV 2 → PITCH con cantidad negativa (16 =
+  3 semitonos). ENV 2 sube de golpe y baja a 0 en su caída (Metal FM: 45 ms). ENV 2 es también la envolvente del
+  filtro de πbot (Golpe, ENV P2), así que comparten sus tiempos.
+- **Metales** (sobre SYNTH BRASS de ANALOG):
+  - Macros: Brillo = corte · Subida · Grano = DIST con tipo CRUSH (baja la resolución, como un sampler de 8 bits) ·
+    Golpe = cuánto abre ENV 2 el filtro.
+  - Fairlight y Suave usan la onda SUB (sierra y una cuadrada una octava abajo); Sintética y Stab usan dos sierras
+    desafinadas.
+  - Falta a propósito: el pasa altos de 110 Hz y el formante de 750 Hz del prototipo. El INSERT de la pista ya es el
+    filtro de EDIT.
+- **Metal FM** (sobre FM BRASS de FM6):
+  - Brillo = MOD LVL (0 = el patch).
+  - Vibrato y Ondula usan la LFO de la pista: seno a 1,18 Hz, vuelve a su fase con cada frase (TRIG NOTE), entra en
+    10 ms.
+  - Vibrato = su altura (8 = ±19 cents, como JAZZY +1). Ondula = su corte, que en FM6 mueve el brillo (3 = el FILTER
+    +3 de JAZZY).
+  - La LFO de Skiff es de la pista, no de cada voz: en acordes, se reinicia cuando empieza una frase, no con cada nota.
+- **Valores de fábrica:** son los de las macros del prototipo, pasados a los rangos de Skiff. SEL + ALGORITHM
+  también devuelve estas macros propias.
+- **Volumen:** medido en el simulador contra las otras familias. Stab se mide en su ataque, como Pluck.
+- **Pruebas nuevas:** PRESETS llega a las dos familias; sus macros y valores; las dos suenan; K2 cambia la subida y
+  SEL + ALGORITHM la devuelve; Stab y Seca muestran sus diferencias.
+- **No verificado:** cómo suenan y cuánta CPU usan en el FM-1. El CRUSH y la LFO ya existen en Skiff, pero Metal FM
+  usa FM6, que es el motor más pesado.

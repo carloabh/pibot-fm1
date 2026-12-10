@@ -831,6 +831,7 @@ EXPORT void web_pb_lfo_set(uint32_t i, uint32_t depth, uint32_t dest, uint32_t t
     pb_lfo[i & 1u].tgt = (uint8_t)tgt;
 }
 /* (Port 29) lo que dice el pie para la perilla k (0..3): "rótulo=valor", como lo arma pb_footer */
+EXPORT int32_t web_pb_mac(uint32_t ti, uint32_t k) { return pb_mac_get(ti % NTRK, PB_MAC_ID[pb_mac_eng(ti % NTRK)][k & 3u]); }   /* (Port 36) */
 EXPORT const char *web_pb_foot(uint32_t k)
 {
     static char b[48];

@@ -257,6 +257,7 @@ static void pl_snd_apply(void)               /* PRESETS y ALGORITHM en LOOP: una
         pb_lead_set(t);
     if (P->x == PB_X_VPAD)
         pb_vpad_set(t);
+    pb_xsnd_set(t, P->x);                        /* (Port 36) Metales, Metal FM */
     if (P->eng == PB_VOX && !t->p[P_E2])
         t->p[P_E1] = t->p[P_E0];
     if (P->x != PB_X_LEAD)
