@@ -470,21 +470,36 @@ tap(EDITB);
 check("EDIT otra vez: la melodía, y el teclado pasa a melodía", ex.web_pb_mel() === 1 && ex.web_pb_snd(1) === 0x800);
 turn(PRESETS, -1); turn(PRESETS, 1);
 check("PRESETS en la melodía: vuelve a Viento (FLUTE de SAMPLE)", ex.web_pb_snd(1) === 0x800 && (ex.web_pb_trk_sound(1) & 0xFFFF) === 0x0204);
+// (Port 34, v4.65) EDIT P3: el loop, un instrumento más; el teclado en melodía toca con su sonido, en la pista 5
 tap(EDITB);
-check("EDIT P3: la batería (kit del estilo)", ex.web_pb_scr() === 7 && ex.web_pb_edit(0) === 0);
+check("EDIT P3: el loop (Campana · MUSIC BOX), el teclado en melodía", ex.web_pb_scr() === 7 && ex.web_pb_mel() === 1 && cstr(ex.web_pb_tag()) === "LOOP" && ex.web_pl(23) === 0x604, `${cstr(ex.web_pb_tag())} ${ex.web_pl(23).toString(16)}`);
+{
+  keyDown(WHITE[2]); render(200);
+  const lv = ex.web_pb_voices(8), mv = ex.web_pb_voices(5);
+  keyUp(WHITE[2]); render(600);
+  check("EDIT P3: el teclado suena en la pista del loop, no en la de la melodía", lv === 1 && mv === 0, `loop ${lv} melodía ${mv}`);
+  const f0 = cstr(ex.web_pb_foot(0));
+  turn(EN.K1, 2); render(60);
+  const ed = cstr(ex.web_pb_foot(0));
+  png("39a-edit-loop-editada");
+  ex.web_buttons(SELMASK); render(60); ex.web_enc(ALGO, 1); render(80); ex.web_buttons(0); render(60);
+  check("v4.65: SEL + ALGORITHM devuelve las macros de fábrica (la variante no cambia)", cstr(ex.web_pb_foot(0)) === f0 && ed !== f0 && ex.web_pl(23) === 0x604 && cstr(ex.web_pb_toast()).startsWith("de fábrica:"), `${f0} → ${ed} → ${cstr(ex.web_pb_foot(0))} · ${cstr(ex.web_pb_toast())}`);
+}
+tap(EDITB);
+check("EDIT P4: la batería (kit del estilo)", ex.web_pb_scr() === 7 && ex.web_pb_edit(0) === 0 && cstr(ex.web_pb_tag()) === "BATERÍA");
 turn(EN.K1, 1);
-check("EDIT P3 K1: kit acústica (STD de Skiff) para todas las partes", ex.web_pb_edit(0) === 1 && ex.web_pb_edit(3) === 0 && cstr(ex.web_pb_toast()) === "batería: acústica", cstr(ex.web_pb_toast()));
+check("EDIT P4 K1: kit Acústica (STD de Skiff) para todas las partes", ex.web_pb_edit(0) === 1 && ex.web_pb_edit(3) === 0 && cstr(ex.web_pb_toast()) === "batería: Acústica", cstr(ex.web_pb_toast()));
 turn(PRESETS, 1);
-check("PRESETS en P3: el kit siguiente (808: KIT 80)", ex.web_pb_edit(0) === 2 && ex.web_pb_edit(3) === 4, `${ex.web_pb_edit(3)}`);
+check("PRESETS en P4: el kit siguiente (808: KIT 80)", ex.web_pb_edit(0) === 2 && ex.web_pb_edit(3) === 4, `${ex.web_pb_edit(3)}`);
 const tn0 = ex.web_pb_edit(5);
 turn(EN.K2, 2);
-check("EDIT P3 K2: el tono de la batería", ex.web_pb_edit(5) === tn0 + 8, `${tn0} → ${ex.web_pb_edit(5)}`);
+check("EDIT P4 K2: el tono de la batería", ex.web_pb_edit(5) === tn0 + 8, `${tn0} → ${ex.web_pb_edit(5)}`);
 png("39-edit-bateria");
 turn(PRESETS, -2);
 check("PRESETS atrás: el kit del estilo otra vez", ex.web_pb_edit(0) === 0);
-// (Port 22) EDIT P4: el bajo en su pista; el teclado vuelve a acordes para escucharlo
+// (Port 22) EDIT P5: el bajo en su pista; el teclado vuelve a acordes para escucharlo
 tap(EDITB);
-check("EDIT P4: el bajo (de fábrica: Cuerda, PICK BASS de FM6, en la pista 3)", ex.web_pb_mel() === 0 && ex.web_pb_bass() === (1 << 16 | 0x100) && (ex.web_pb_trk_sound(2) & 0xFFFF) === 0x0C0C, `${ex.web_pb_bass().toString(16)} ${ex.web_pb_trk_sound(2).toString(16)}`);
+check("EDIT P5: el bajo (de fábrica: Cuerda, PICK BASS de FM6, en la pista 3)", ex.web_pb_mel() === 0 && ex.web_pb_bass() === (1 << 16 | 0x100) && (ex.web_pb_trk_sound(2) & 0xFFFF) === 0x0C0C, `${ex.web_pb_bass().toString(16)} ${ex.web_pb_trk_sound(2).toString(16)}`);
 png("39b-edit-bajo");
 keyDown(WHITE[0]); render(300);
 check("el bajo suena en su pista y los acordes sin él", ex.web_pb_voices(6) === 1 && chordVoices() === last().length - 1, `bajo ${ex.web_pb_voices(6)} acordes ${chordVoices()} de ${last().length}`);
@@ -506,10 +521,10 @@ turn(EN.K1, -3);
 check("EDIT K1: la macro Brillo (el corte de ANALOG)", ex.web_pb_edit(4) === mk0 - 12, `${mk0} → ${ex.web_pb_edit(4)}`);
 png("40-edit-macros");
 turn(0, 1);
-check("SELECT: el filtro, apagado (abierto)", ex.web_pb_grp() === 1 && ex.web_pb_edit(1) === 0);
-turn(EN.K2, -8);
-check("filtro K2: el corte lo enciende y baja", ex.web_pb_edit(1) === 1 && ex.web_pb_edit(2) === 127 - 32, `${ex.web_pb_edit(2)}`);
-turn(EN.K3, 10);
+check("SELECT: el filtro, apagado (abierto); K1 sigue siendo la primera macro", ex.web_pb_grp() === 1 && ex.web_pb_edit(1) === 0 && cstr(ex.web_pb_foot(0)).startsWith("Brillo="), cstr(ex.web_pb_foot(0)));
+turn(EN.K3, -8);
+check("filtro K3: el corte lo enciende y baja", ex.web_pb_edit(1) === 1 && ex.web_pb_edit(2) === 127 - 32, `${ex.web_pb_edit(2)}`);
+turn(EN.K4, 10);
 png("41-edit-filtro");
 turn(ALGO, -1);
 check("otra variante: el filtro propio sigue", ex.web_pb_edit(1) === 1 && ex.web_pb_edit(2) === 127 - 32);
@@ -585,8 +600,15 @@ turn(EN.K4, -2);
 check("FX delay K4: el tono (COLOR) del delay de Skiff", ex.web_g(GDMIX) < dm0, `${dm0} → ${ex.web_g(GDMIX)}`);
 turn(0, 1);
 const sd0 = ex.web_tp(0, PDLY);
-turn(EN.K2, 3);
-check("FX delay, grupo 2 K2: el envío de los acordes", ex.web_tp(0, PDLY) > sd0, `${sd0} → ${ex.web_tp(0, PDLY)}`);
+turn(EN.K3, 3);
+check("FX delay, envíos: K2 acordes (de partida), K3 cuánto manda", cstr(ex.web_pb_foot(1)) === "Instr.=acordes" && ex.web_tp(0, PDLY) > sd0, `${cstr(ex.web_pb_foot(1))} ${sd0} → ${ex.web_tp(0, PDLY)}`);
+{
+  const sl0 = ex.web_tp(4, PDLY);
+  turn(EN.K2, 2); turn(EN.K3, 2);
+  check("v4.65: K2 elige el loop y K3 mueve su envío (la pista 5); K1 sigue siendo el tipo", cstr(ex.web_pb_foot(1)) === "Instr.=loop" && ex.web_tp(4, PDLY) > sl0 && cstr(ex.web_pb_foot(0)).startsWith("Tipo="), `${cstr(ex.web_pb_foot(1))} ${sl0} → ${ex.web_tp(4, PDLY)} ${cstr(ex.web_pb_foot(0))}`);
+  png("32a-fx-envio-loop");
+  turn(EN.K3, -2); turn(EN.K2, -2);
+}
 png("32-fx-delay");
 tap(FXB);
 check("FX otra vez: reverb", ex.web_pb_scr() === 8);
@@ -942,7 +964,7 @@ render(4000);
     while (ex.web_pb_scr() !== 7 || ex.web_pb_mv(6) !== dest) tap(PB.EDIT);
     turn(0, 1); render(100);                                         // SELECT: el filtro
     const filt = foot();
-    turn(0, 1); render(100);                                         // SELECT otra vez: la principal (el nombre de cada grupo a la vista)
+    turn(0, -1); render(100);                                        // SELECT atrás: la principal (el nombre de cada grupo a la vista)
     const hot = foot();
     render(3000);                                                    // sin el destello de SELECT
     const cold = foot();
@@ -964,16 +986,16 @@ render(4000);
         ex.web_pb_snd_set(dest, fam, v); render(30);
         tap(PB.HOME);
         while (ex.web_pb_scr() !== 7 || ex.web_pb_mv(6) !== dest) tap(PB.EDIT);
-        const main = labels(); turn(0, 1); const filt = labels(); turn(0, 1); render(30);
-        const both = main.filter((l) => l && filt.includes(l));
+        const main = labels(); turn(0, 1); const filt = labels(); turn(0, -1); render(30);
+        const both = main.slice(1).filter((l) => l && filt.slice(1).includes(l));      // (v4.65) K1 es la misma en los grupos
         n++;
         if (both.length) bad.push(`${dest}/${fam}/${v}: ${both}`);
       }
   check("EDIT: en ningún sonido la principal y el filtro extra repiten un rótulo", bad.length === 0, `${n} sonidos ${bad.slice(0, 3)}`);
   ex.web_pb_snd_set(1, 9, 4); render(30);
   while (ex.web_pb_scr() !== 7 || ex.web_pb_mv(6) !== 1) tap(PB.EDIT);
-  const lm = labels(); turn(0, 1); const lf = labels(); png("edit-lead-filtro-extra"); turn(0, 1);
-  check("EDIT GLIDE LEAD: Brillo y Resonan. (el motor); el filtro extra: Filtro, F. corte, F. reson.", lm.join() === "Glide,Modo,Brillo,Resonan." && lf.join() === "Filtro,F. corte,F. reson.,Drive", `${lm} / ${lf}`);
+  const lm = labels(); turn(0, 1); const lf = labels(); png("edit-lead-filtro-extra"); turn(0, 1); const ld = labels(); turn(0, 1);
+  check("EDIT GLIDE LEAD: Brillo y Resonan. (el motor); filtro: Tipo, Corte, Reson.; drive aparte; K1 fija", lm.join() === "Glide,Modo,Brillo,Resonan." && lf.join() === "Glide,Tipo,Corte,Reson." && ld.join() === "Glide,Drive,,", `${lm} / ${lf} / ${ld}`);
   ex.web_pb_snd_set(0, 0, 0); ex.web_pb_snd_set(1, 8, 0); ex.web_pb_set_mel(0); tap(PB.HOME);
 }
 
@@ -983,6 +1005,7 @@ render(4000);
   keys = 0; ex.web_keys(0); ex.web_pb_set_mel(0); render(200);
   ex.web_pb_snd_set(0, 2, 3); render(50);
   tap(PB.HOME); while (ex.web_pb_scr() !== 7 || ex.web_pb_mv(6) !== 0) tap(PB.EDIT);
+  for (let i = 0; i < 4 && ex.web_pb_grp() !== 0; i++) { ex.web_enc(0, 1); render(80); }
   check("VOX PAD: K2 Vocal = A, K4 Va hacia = A (sin moverse)", foot(1) === "Vocal=A" && foot(3) === "Va hacia=A", `${foot(1)} ${foot(3)}`);
   const seen = [];
   for (let i = 0; i < 32; i++) { turn(EN.K2, 1); const v = foot(1).split("=")[1]; if (seen[seen.length - 1] !== v) seen.push(v); }
@@ -1223,13 +1246,15 @@ render(4000);
   const tag = () => cstr(ex.web_pb_tag()), foot = (k) => cstr(ex.web_pb_foot(k));
   keys = 0; ex.web_keys(0); render(200);
   const where = [];
-  for (const [n, b] of [["FX", PB.FX], ["ENV", PB.ENV], ["ARP", PB.ARP], ["GLO", PB.GLO], ["SAVE", PB.SAVE]]) {
+  // (Port 34, v4.65) el tag de modo del teclado (MELODÍA) sólo en HOME y SEQ; las pantallas de sonido llevan el tag de
+  // instrumento: ENV el del instrumento activo, ARP siempre ACORDES, EDIT el de su página; FX, GLO y SAVE ninguno
+  for (const [n, b, want] of [["FX", PB.FX, ""], ["ENV", PB.ENV, "MELODÍA"], ["ARP", PB.ARP, "ACORDES"], ["GLO", PB.GLO, ""], ["SAVE", PB.SAVE, ""]]) {
     tap(PB.HOME); ex.web_pb_set_mel(1); tap(b); render(100);
-    if (tag() !== "") where.push(`${n} ${tag()}`);
+    if (tag() !== want) where.push(`${n} ${tag()}`);
   }
-  tap(PB.HOME); tap(PB.EDIT); tap(PB.EDIT); render(100);
-  if (ex.web_pb_mel() === 1 && tag() !== "") where.push(`EDIT P2 ${tag()}`);
-  check("v4.60: con el teclado en melodía, EDIT, FX, ENV, ARP, GLO y SAVE no muestran MELODÍA", where.length === 0, where.join(", "));
+  tap(PB.HOME); tap(PB.EDIT); render(100);
+  if (ex.web_pb_mel() !== 1 || tag() !== "MELODÍA") where.push(`EDIT P2 ${tag()}`);
+  check("v4.65: el tag dice el instrumento: ENV el activo, ARP ACORDES, EDIT su página; FX, GLO y SAVE nada", where.length === 0, where.join(", "));
   tap(PB.HOME); ex.web_pb_set_mel(1); render(100);
   const h = tag(); tap(PB.SEQ); render(100);
   check("v4.60: HOME y SEQ sí la muestran", h === "MELODÍA" && tag() === "MELODÍA", `${h} / ${tag()}`);

@@ -264,6 +264,8 @@ static void pl_snd_apply(void)               /* PRESETS y ALGORITHM en LOOP: una
     t->p[P_AMODE] = 0;
     lv = PB_LV_MEL + P->lv;
     t->p[P_LEVEL] = (int16_t)(lv < 1 ? 1 : lv > 127 ? 127 : lv);
+    pb_env_load(2u);                             /* (Port 34) la envolvente que esta familia ya tenía en el loop */
+    pb_fac_take(2u);                             /* (Port 34) sus macros de fábrica (EDIT P3) */
 }
 static void pl_hear_note(uint32_t note, uint32_t vel, uint32_t ms)   /* se escucha (fuera de la canción) */
 {

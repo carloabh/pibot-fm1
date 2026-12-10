@@ -728,6 +728,17 @@ static void pb_keys_time(uint32_t n)
  * (Port 30) Con REC en LOOP, además se graba (pibot_loop.c) */
 static void pl_rec_on(uint32_t k, uint32_t note);
 static void pl_rec_off(uint32_t k);
+/* (Port 34, v4.65) EDIT P3 loop: el teclado (en melodía) toca con el sonido del loop, en su pista. Cada nota recuerda
+ * en qué pista sonó, para soltarla ahí aunque el instrumento cambie mientras está apretada */
+static uint8_t pb_mel_loop;                      /* 1: la melodía del teclado va a la pista del loop (pibot_ui.c) */
+static uint8_t pb_melt[27];
+static void pb_mel_off(uint32_t k)
+{
+    if (pb_melt[k] == PB_LOOP_TRK)
+        trk_note_off(&trk[PB_LOOP_TRK], pb.melnote[k]);
+    else
+        pb_off(PB_MEL_TRK, pb.melnote[k]);
+}
 static void pb_mel_keys(uint32_t cur, uint32_t ch)
 {
     uint32_t k;
@@ -739,7 +750,7 @@ static void pb_mel_keys(uint32_t cur, uint32_t ch)
             if (pb.lock)
                 n = pv_snap(pb_key(), (uint8_t)n);
             if (pb.melnote[k])
-                pb_off(PB_MEL_TRK, pb.melnote[k]);
+                pb_mel_off(k);
             pb.melnote[k] = (uint8_t)n;
             {                                /* la nota, con su octava (C4 = 60) */
                 static const char *const NN[12] = {"C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"};
@@ -748,14 +759,18 @@ static void pb_mel_keys(uint32_t cur, uint32_t ch)
                 pb.lastname[strlen(pb.lastname) + 1] = 0;
                 pb.lastname[strlen(pb.lastname)] = (char)('0' + (o < 0 ? 0 : o > 9 ? 9 : o));
             }
-            pb_on(PB_MEL_TRK, (uint32_t)n, PB_VEL_MEL);
+            pb_melt[k] = (uint8_t)(pb_mel_loop ? PB_LOOP_TRK : PB_MEL_TRK);
+            if (pb_mel_loop)
+                trk_note_on(&trk[PB_LOOP_TRK], (uint32_t)n, PB_VEL_MEL);
+            else
+                pb_on(PB_MEL_TRK, (uint32_t)n, PB_VEL_MEL);
             pl_rec_on(k, (uint32_t)n);
             pb_lfo_retrig(1);
             pb.ons++;
             pb.last[0] = 1;
             pb.last[1] = (uint8_t)n;
         } else if (pb.melnote[k]) {
-            pb_off(PB_MEL_TRK, pb.melnote[k]);
+            pb_mel_off(k);
             pb.melnote[k] = 0;
             pl_rec_off(k);
         }
@@ -773,7 +788,7 @@ static void pb_keys_off(void)
             pb_notes_off(&pb.held[k]);
         pb.held[k].rec = -1;
         if (pb.melnote[k]) {
-            pb_off(PB_MEL_TRK, pb.melnote[k]);
+            pb_mel_off(k);
             pb.melnote[k] = 0;
             pl_rec_off(k);
         }
@@ -783,6 +798,7 @@ static void pb_set_mel(uint32_t on)
 {
     pb_keys_off();
     pb.mel = (uint8_t)on;
+    pb_mel_loop = 0;                             /* (Port 34) el loop sólo desde EDIT P3 */
 }
 
 static void pb_art_press(uint32_t black, uint32_t i);   /* (pibot_ui.c: el arte al tocar) */
@@ -1376,7 +1392,7 @@ static struct {
 static int pb_lfo_on(uint32_t i, uint32_t ti)    /* la LFO i mueve la pista ti */
 {
     const pb_lfoset *L = &pb_lfo[i];
-    uint32_t d = ti == PB_CHORD_TRK ? 0u : ti == PB_MEL_TRK || ti == PB_LOOP_TRK ? 1u : 2u;   /* (el loop: con la melodía) */
+    uint32_t d = ti == PB_CHORD_TRK ? 0u : ti == PB_MEL_TRK ? 1u : ti == PB_LOOP_TRK ? 4u : 2u;   /* (Port 34, v4.65) el loop: su destino */
     if (!L->depth || !(L->tgt == 3u || L->tgt == d))
         return 0;
     return !(d == 2u && L->dest == PB_LD_PIT);  /* la batería no tiene afinación */

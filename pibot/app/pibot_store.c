@@ -229,7 +229,7 @@ static void pb_store_use(void)                   /* lo leído pasa a ser la canc
             pb_lfo[i].rate %= PB_NLRATE;
             pb_lfo[i].depth = pb_lfo[i].depth > 100u ? 100u : pb_lfo[i].depth;
             pb_lfo[i].dest %= PB_NLD;
-            pb_lfo[i].tgt %= 4u;
+            pb_lfo[i].tgt %= 5u;                  /* (Port 34) 4: el loop */
             pb_lfo[i].sync %= 3u;
         }
     }

@@ -31,6 +31,19 @@ if not features.check("raqm"):
             return _o(self, *a, **k)
         setattr(ImageFont.FreeTypeFont, name, wrap)
 
+# (Port 34, v4.65) una cara chica, X, sólo con K y los dígitos: el «K1» del pie va chico y el rótulo a su lado, así
+# caben 7 letras sin encoger
+_preset = g.preset
+
+
+def preset_x(name):
+    faces = _preset(name)
+    md = faces[0][1]
+    return faces + [("X", md, 10, (48, 57), [ord("K")], 0.0, g.PHASES)]
+
+
+g.preset = preset_x
+
 out = sys.argv[1] if len(sys.argv) > 1 else "build/pibot-gen/ui_fonts.h"
 Path(out).parent.mkdir(parents=True, exist_ok=True)
 sys.argv = [sys.argv[0], out, "--preset", "barlow-condensed"]

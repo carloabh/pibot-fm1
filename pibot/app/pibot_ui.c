@@ -48,7 +48,7 @@ static const char *const PB_DRUM_SHORT[] = {"no", "pop", "rock", "altern.", "sho
 static const char *const PB_ENERGY_NAME[3] = {"media", "suave", "fuerte"};
 static const uint8_t PB_ENERGY_ORDER[3] = {1, 0, 2};      /* la perilla va suave → media → fuerte */
 static const char *const PB_ART_MODES[3] = {"nunca", "en vivo", "siempre"};
-static const char *const PB_KITS[PV_NKIT] = {"acústica", "808", "lo-fi", "cuarto", "escobillas", "electro", "tambores"};
+static const char *const PB_KITS[PV_NKIT] = {"Acústica", "808", "Lo-fi", "Cuarto", "Escobillas", "Electro", "Tambores"};   /* (v4.65) con mayúscula */
 
 static struct {
     uint8_t scr;                             /* la página (PB_HOME..) */
@@ -56,7 +56,8 @@ static struct {
     uint8_t grps[PB_ARP + 1];                /* el grupo de K2–K4 (SELECT) de cada página y pantalla */
     uint8_t pfam, ppage;                     /* FX · ENV · LFO (PB_PAR): cuál y su página */
     uint8_t pgrp[3][3];                      /* el grupo de SELECT de cada una de sus páginas */
-    uint8_t epage;                           /* EDIT: 0 acordes, 1 melodía, 2 batería, 3 bajo */
+    uint8_t sendi;                           /* (Port 34) FX, envíos: 0 acordes, 1 melodía, 2 loop, 3 batería */
+    uint8_t epage;                           /* EDIT: 0 acordes, 1 melodía, 2 loop, 3 batería, 4 bajo (Port 34, v4.65) */
     int16_t pet_x0;                          /* (Port 24) desde dónde puede caminar la mascota (pb_head) */
     int16_t pet_hide[2][2];                  /* los textos del encabezado: la mascota pasa por detrás [x0, x1) */
     uint32_t pet_sig;
@@ -93,7 +94,7 @@ static void pl_grp_reset(void);
 /* los efectos, la envolvente y el LFO: parámetros de Skiff, con sus rangos y su forma de mostrarse (params.c TP / GP,
  * param_format, param_turn). Cada página: filas como GLO (la que está en las perillas de abajo dice su K), y en las
  * que son del sonido, el instrumento al que tocan (el activo: SEL cambia) */
-enum { PB_W_G, PB_W_INS, PB_W_CH, PB_W_MEL, PB_W_DR, PB_W_GINV, PB_W_MST, PB_W_FXT };   /* de quién: global, instrumento activo, acordes,
+enum { PB_W_G, PB_W_INS, PB_W_CH, PB_W_MEL, PB_W_DR, PB_W_GINV, PB_W_MST, PB_W_FXT, PB_W_SENDI, PB_W_SEND };   /* (Port 34) envíos: cuál instrumento, cuánto */   /* de quién: global, instrumento activo, acordes,
                                                     * melodía, batería; global al revés (Tono = −DAMP); el master de πbot; los
                                                     * tipos de FX de πbot y el pre-delay (pb_fxs) */
 typedef struct { const char *l; uint8_t who, id; } pb_ps;     /* rótulo (≤ 8), de quién, el parámetro */
@@ -102,11 +103,11 @@ enum { PB_FX, PB_ENV, PB_LFO, PB_NPF };
 static const char *const PB_PF_BTN[PB_NPF] = {"FX", "ENV", "LFO"};
 static const pb_ppage PB_PP_FX[4] = {            /* (πbot) como el prototipo; se dibujan en pb_draw_fx */
     {"delay", 2, {{{"Tipo", PB_W_FXT, 0}, {"Tiempo", PB_W_G, G_DTIME}, {"Repet.", PB_W_G, G_DFDBK}, {"Tono", PB_W_G, G_DCOLOR}},
-                  {{"", 0, 0}, {"Acordes", PB_W_CH, P_DLY}, {"Melodía", PB_W_MEL, P_DLY}, {"Batería", PB_W_DR, P_DLY}}}},
-    {"reverb", 2, {{{"Tipo", PB_W_FXT, 1}, {"Tamaño", PB_W_G, G_RSIZE}, {"Pre-ret.", PB_W_FXT, 3}, {"Tono", PB_W_GINV, G_RDAMP}},
-                   {{"", 0, 0}, {"Acordes", PB_W_CH, P_REV}, {"Melodía", PB_W_MEL, P_REV}, {"Batería", PB_W_DR, P_REV}}}},
+                  {{"Tipo", PB_W_FXT, 0}, {"Instr.", PB_W_SENDI, 0}, {"Envío", PB_W_SEND, P_DLY}, {"", 0, 0}}}},
+    {"reverb", 2, {{{"Tipo", PB_W_FXT, 1}, {"Tamaño", PB_W_G, G_RSIZE}, {"Pre-ret", PB_W_FXT, 3}, {"Tono", PB_W_GINV, G_RDAMP}},
+                   {{"Tipo", PB_W_FXT, 1}, {"Instr.", PB_W_SENDI, 0}, {"Envío", PB_W_SEND, P_REV}, {"", 0, 0}}}},
     {"modulación", 2, {{{"Tipo", PB_W_FXT, 2}, {"Rapidez", PB_W_G, G_CRATE}, {"Prof.", PB_W_G, G_CDEPTH}, {"Realim.", PB_W_G, G_CFDBK}},
-                       {{"", 0, 0}, {"Acordes", PB_W_CH, P_CHOR}, {"Melodía", PB_W_MEL, P_CHOR}, {"Batería", PB_W_DR, P_CHOR}}}},
+                       {{"Tipo", PB_W_FXT, 2}, {"Instr.", PB_W_SENDI, 0}, {"Envío", PB_W_SEND, P_CHOR}, {"", 0, 0}}}},
     {"master", 1, {{{"Filtro", PB_W_MST, 0}, {"Satur.", PB_W_MST, 1}, {"Compr.", PB_W_MST, 2}, {"Brillo", PB_W_MST, 3}}}},
 };
 static const pb_ppage PB_PP_ENV[2] = {           /* (πbot) ENV se dibuja aparte: pb_draw_env */
@@ -255,12 +256,14 @@ static void pb_clip(int32_t x, int32_t y, const aafont_t *f, const char *s, uint
     pb_text(x, y, f, b, fg, bg, 'l');
     pb_tr_raw = 0;
 }
+/* (Port 33, v4.65) la línea de ayuda: siempre en el mismo lugar, gris, «BOTÓN acción · BOTÓN acción» (hint) */
+static void pb_hint(const char *s, uint16_t c) { pb_clip(8, 200, &AF_S, s, c, PB_BG, 224); }
 /* (Port 31) la pantalla, para las palabras que cambian según dónde están (pibot_i18n.c): como st.screen del prototipo */
 static const char *pb_tr_ctx(void)
 {
     if (pu.scr == PB_PAR && pu.pfam == PB_FX)
         return pu.ppage == 0u ? "dly" : pu.ppage == 1u ? "rvb" : "";
-    if (pu.scr == PB_EDIT && pu.epage == 2u)
+    if (pu.scr == PB_EDIT && pu.epage == 3u)
         return "sndd";
     if (pu.scr == PB_GLO)
         return "glo";
@@ -566,7 +569,7 @@ static uint32_t pb_grp_count(void)
     if (pu.scr == PB_SAVE || pu.scr == PB_ARP)
         return 1u;
     if (pu.scr == PB_EDIT)                      /* el sonido: macros y filtro; la batería, uno */
-        return pu.epage < 2u ? 2u : 1u;          /* (P4, el bajo: sólo macros) */
+        return pu.epage < 3u ? 3u : 1u;          /* (Port 34, v4.65) sonido · filtro · drive; batería y bajo: uno */
     if (pu.scr == PB_PAR)
         return pb_pp()->ng;
     if (pu.scr == PB_GLO)                       /* canción e interpretación: 2 grupos; acerca de: uno */
@@ -644,16 +647,36 @@ static void pb_num(uint32_t v, char *b)
  * página, un momento la tira de las páginas del botón con la actual en blanco; la carita; la línea */
 /* la etiqueta del encabezado: REC si graba; en la LFO, a qué se aplica (Port 29: antes, el teclado, que ahí no
  * importa: MELODÍA chocaba con "LFO 1 → acordes"); si no, MELODÍA cuando el teclado toca la melodía; 0 ninguna */
+/* (Port 34, v4.65) el instrumento activo: el que editan EDIT, ENV y PRESETS/ALGORITHM. 0 acordes, 1 melodía (el
+ * teclado), 2 loop (desde EDIT P3: el teclado en melodía, con el sonido del loop; pb_mel_loop en pibot_app.c) */
+static uint32_t pb_ins(void) { return pb_mel_loop ? 2u : pb.mel; }
+static uint32_t pb_ins_trk(uint32_t d) { return d == 2u ? PB_LOOP_TRK : d ? PB_MEL_TRK : PB_CHORD_TRK; }
+static uint32_t pb_ins_fam(uint32_t d);         /* su familia y su variante (después de pb_snd) */
+static uint32_t pb_ins_var(uint32_t d);
+/* el tag de instrumento: uno solo, con su color fijo (INSTR_COL del prototipo; el bajo, que el prototipo no tiene, el
+ * suyo) */
+enum { PB_I_CHORD, PB_I_MEL, PB_I_LOOP, PB_I_DRUM, PB_I_ALL, PB_I_BASS };
+static const char *const PB_INAME[6] = {"ACORDES", "MELODÍA", "LOOP", "BATERÍA", "TODOS", "BAJO"};
+static const uint16_t PB_ICOL[6] = {PB_RGB(0x2F, 0x5F, 0x8A), PB_RGB(0x2E, 0x7D, 0x6B), PB_RGB(0x7E, 0x4A, 0x78),
+                                    PB_RGB(0x8A, 0x64, 0x20), PB_RGB(0x55, 0x53, 0x4d), PB_RGB(0x4F, 0x6B, 0x2C)};
+static const char *pb_itag(uint32_t i, uint16_t *c) { *c = PB_ICOL[i]; return PB_INAME[i]; }
 static const char *pb_head_tag(uint16_t *c)
 {
-    static const char *const T[4] = {"ACORDES", "MELODÍA", "BATERÍA", "TODOS"};
+    static const uint8_t LT[5] = {PB_I_CHORD, PB_I_MEL, PB_I_DRUM, PB_I_ALL, PB_I_LOOP};   /* el destino de la LFO */
+    static const uint8_t ET[5] = {PB_I_CHORD, PB_I_MEL, PB_I_LOOP, PB_I_DRUM, PB_I_BASS};  /* la página de EDIT */
     *c = PB_RGB(0x2E, 0x7D, 0x6B);
     if (pb.rec || (pls.rec && pu.scr == PB_LOOP)) {    /* (Port 30) también REC del loop */
         *c = PB_RGB(0xE2, 0x4B, 0x4A);
         return "REC";
     }
     if (pu.scr == PB_PAR && pu.pfam == PB_LFO)
-        return T[pb_lfo[pu.ppage & 1u].tgt % 4u];
+        return pb_itag(LT[pb_lfo[pu.ppage & 1u].tgt % 5u], c);
+    if (pu.scr == PB_EDIT)
+        return pb_itag(ET[pu.epage % 5u], c);
+    if (pu.scr == PB_PAR && pu.pfam == PB_ENV)
+        return pb_itag(pb_ins(), c);
+    if (pu.scr == PB_ARP)                        /* el ARP es de los acordes */
+        return pb_itag(PB_I_CHORD, c);
     return pb.mel && (pu.scr < PB_NSCR || pu.scr == PB_SEQ) ? "MELODÍA" : 0;   /* (Port 31, v4.60) sólo donde el teclado importa */
 }
 static void pb_head(const char *name, const char *ctx, const char *right, uint16_t rc)
@@ -669,7 +692,7 @@ static void pb_head(const char *name, const char *ctx, const char *right, uint16
         if (pu.scr == PB_GLO)                            /* (v4.64) */
             pg[3] = '3';
         if (pu.scr == PB_EDIT)
-            pg[3] = '4';
+            pg[3] = '5';
         if (pu.scr == PB_PAR)
             pg[3] = (char)('0' + PB_PF_N[pu.pfam]);
         if (pu.scr < PB_NSCR)                            /* (Port 30) HOME: canción, pivote, batería, loop */
@@ -1201,8 +1224,7 @@ static void pb_draw_drum(void)
     cv_rect(8, 182, 224, 1, PB_LINE);
     ds = pb_dstyle(sp);
     if (!ds) {                                            /* (Port 31, v4.60) en dos líneas: cabe */
-        pb_text(8, 194, &AF_S, "sin batería · K2 elige un estilo", PB_GRAY, PB_BG, 'l');
-        pb_text(8, 207, &AF_S, "OCT+ lo copia a todas las partes", PB_GRAY, PB_BG, 'l');
+        pb_hint("K2 estilo · OCT+ copia a todas", PB_GRAY);
     } else {
         uint32_t on2 = pb.playing && pb.pl.part == sp, bar = (uint32_t)pv_meter_bar(pb.song.meter);
         int32_t cur = on2 ? (int32_t)(pb.pl.lpos % bar) : -1;
@@ -1592,7 +1614,6 @@ static uint32_t pb_meter_mute(char *b, uint32_t full)
 
 /* (Port 33, v4.65) la línea de ayuda: siempre en el mismo lugar, gris, «BOTÓN acción · BOTÓN acción» (hint del
  * prototipo) */
-static void pb_hint(const char *s, uint16_t c) { pb_clip(8, 200, &AF_S, s, c, PB_BG, 224); }
 #ifndef PIBOT_VERSION
 #define PIBOT_VERSION "?"
 #endif
@@ -1718,7 +1739,7 @@ static void pb_draw_songs(void)
     strcpy(b, "suena: ");
     strcat(b, pb.song.name);
     pb_text(8, 186, &AF_S, b, PB_GRAY, PB_BG, 'l');
-    pb_text(8, 200, &AF_S, "OCT+ ejecuta · OCT− vuelve", PB_GRAY, PB_BG, 'l');
+    pb_hint("OCT+ ejecuta · OCT− vuelve", PB_GRAY);
 }
 
 static void pb_draw_tpl(void)
@@ -1835,7 +1856,7 @@ static void pb_draw_gen(void)
     pb_text(8, 177, &AF_S, "K1: otra (atrás: las anteriores)", PB_ACC, PB_BG, 'l');
     strcpy(b, "OCT+ a la canción, tras parte ");
     pb_num(pb.part + 1u, b + strlen(b));
-    pb_clip(8, 195, &AF_S, b, PB_GRAY, PB_BG, 224);
+    pb_hint(b, PB_GRAY);
 }
 
 /* el sonido (hito 3, docs/PLAN.md "Sonidos"): cada familia de πbot apunta a presets de Skiff (motor, preset); la
@@ -1867,8 +1888,10 @@ static const pb_fam PB_FAMS[] = {
 };
 #define PB_NFAM (sizeof PB_FAMS / sizeof PB_FAMS[0])
 static struct { uint8_t fam, var; } pb_snd[2] = {{0, 0}, {8, 0}};   /* (Port 21) acordes: Piano; melodía: Viento */
+static uint32_t pb_ins_fam(uint32_t d) { return d == 2u ? pl.snd.fam % PB_NFAM : pb_snd[d].fam; }
+static uint32_t pb_ins_var(uint32_t d) { return d == 2u ? pl.snd.var : pb_snd[d].var; }
 
-static const pb_pre *pb_snd_pre(uint32_t dest) { return &PB_FAMS[pb_snd[dest].fam].v[pb_snd[dest].var]; }
+static const pb_pre *pb_snd_pre(uint32_t dest) { return &PB_FAMS[pb_ins_fam(dest)].v[pb_ins_var(dest) % PB_FAMS[pb_ins_fam(dest)].n]; }
 static const char *pb_snd_preset_name(uint32_t dest)
 {
     const pb_pre *P = pb_snd_pre(dest);
@@ -1935,6 +1958,13 @@ static void pb_lead_set(track_t *t)
 /* dest 0: acordes (pista 1, siempre polifónica), 1: melodía (pista 2, como el preset). Con las funciones de Skiff
  * (ui.c set_engine_of, apply_preset_to): el cambio de motor se funde (voice.c) y suelta lo que suena */
 static void pb_env_load(uint32_t dest);
+/* (Port 34, v4.65) las macros de fábrica de cada instrumento (acordes, melodía, loop): las del preset al elegirlo. Si
+ * alguna cambió, la variante está editada ("*"), la barra lleva una marca gris donde estaba, y SEL + ALGORITHM la
+ * devuelve (como F n / OWN de JAZZY) */
+static int16_t pb_fac[3][4];
+static void pb_fac_take(uint32_t d);
+static void pb_fac_restore(uint32_t d);
+static int pb_sel_held(void);
 static void pb_snd_apply(uint32_t dest)
 {
     static const uint8_t KP[8] = {P_DLY, P_REV, P_CHOR, P_ITYPE, P_IA, P_IB, P_IC, P_DIST};
@@ -1962,6 +1992,7 @@ static void pb_snd_apply(uint32_t dest)
         int32_t lv = (dest ? PB_LV_MEL : PB_LV_CHORD) + P->lv;
         t->p[P_LEVEL] = (int16_t)(lv < 1 ? 1 : lv > 127 ? 127 : lv);
     }
+    pb_fac_take(dest);
 }
 /* (Port 21) al encender: los envíos (chorus, delay, reverb) que trae el preset; después, cambiar de sonido los conserva */
 static void pb_snd_sends(uint32_t dest)
@@ -2038,20 +2069,30 @@ static void pb_snd_step(uint32_t dest, int fam, int d)
 static void pb_kit_step(int32_t d);
 static void pb_snd_turn(uint32_t fam, int32_t d)   /* PRESETS (fam) y ALGORITHM: el instrumento activo */
 {
-    uint32_t dest = pu.scr == PB_EDIT ? pu.epage : pb.mel;
+    uint32_t dest = pu.scr == PB_EDIT ? pu.epage : pb_ins();
     char t[48];
     if (!d)
         return;
-    if (pu.scr == PB_LOOP) {                     /* (Port 30) en LOOP: el sonido del loop */
+    if (!fam && dest < 3u && pb_sel_held()) {    /* (Port 34, v4.65) SEL + ALGORITHM: las macros de fábrica */
+        pb.shift_used = 1;
+        pb_fac_restore(dest);
+        strcpy(t, "de fábrica: ");
+        strcat(t, PB_FAMS[pb_ins_fam(dest)].name);
+        strcat(t, " · ");
+        strncat(t, pb_snd_preset_name(dest), sizeof t - strlen(t) - 1u);
+        pb_toast(t);
+        return;
+    }
+    if (pu.scr == PB_LOOP || dest == 2u) {       /* (Port 30) en LOOP (y EDIT P3): el sonido del loop */
         pl_snd_turn(fam, d > 0 ? 1 : -1);
         return;
     }
-    if (dest == 2u) {                            /* EDIT P3: PRESETS cambia el kit; ALGORITHM, nada */
+    if (dest == 3u) {                            /* EDIT P4: PRESETS cambia el kit; ALGORITHM, nada */
         if (fam)
             pb_kit_step(d > 0 ? 1 : -1);
         return;
     }
-    if (dest == 3u) {                            /* (Port 22) EDIT P4: el bajo */
+    if (dest == 4u) {                            /* (Port 22) EDIT P5: el bajo */
         pb_bass_step((int)fam, d > 0 ? 1 : -1);
         strcpy(t, "bajo: ");
         strcat(t, PB_BFAMS[pb_bas.fam % PB_NBFAM].name);
@@ -2073,6 +2114,9 @@ static void pb_snd_turn(uint32_t fam, int32_t d)   /* PRESETS (fam) y ALGORITHM:
 /* el pie: lo que hace cada perilla (K1–K4) y su valor; la girada se ilumina, la bloqueada lleva candado (legendFor y
  * footer2 del prototipo). Sobre K2–K4, si hay grupos, una barra corta por grupo (SELECT) con el activo en verde; al girar
  * SELECT, el nombre de cada grupo encima */
+static struct { uint8_t on; int16_t size, send[3]; } pb_frz;
+static const uint8_t PB_SEND_TRK[4] = {PB_CHORD_TRK, PB_MEL_TRK, PB_LOOP_TRK, PB_DRUM_TRK};
+static const char *const PB_SEND_NAME[4] = {"acordes", "melodía", "loop", "batería"};
 static int16_t *pb_ps_ref(const pb_ps *P, const param_desc_t **d)
 {
     uint32_t t;
@@ -2092,7 +2136,14 @@ static int16_t *pb_ps_ref(const pb_ps *P, const param_desc_t **d)
         *d = &FXT[P->id & 3u];
         return &pb_fxs[P->id & 3u];
     }
-    t = P->who == PB_W_INS ? (pb.mel ? PB_MEL_TRK : PB_CHORD_TRK) : P->who == PB_W_CH ? PB_CHORD_TRK
+    if (P->who == PB_W_SENDI) {                  /* (Port 34, v4.65) el instrumento de los envíos */
+        static int16_t si;
+        static const param_desc_t SI = PD("INS", F_INT, 0, 3, 0);
+        *d = &SI;
+        si = (int16_t)(pu.sendi & 3u);
+        return &si;
+    }
+    t = P->who == PB_W_SEND ? PB_SEND_TRK[pu.sendi & 3u] : P->who == PB_W_INS ? pb_ins_trk(pb_ins()) : P->who == PB_W_CH ? PB_CHORD_TRK
         : P->who == PB_W_MEL ? PB_MEL_TRK : PB_DRUM_TRK;
     *d = &TP[P->id];
     return &trk[t].p[P->id];
@@ -2105,6 +2156,19 @@ static void pb_ps_text(const pb_ps *P, char *b)       /* el valor como lo escrib
                              *const RT[4] = {"sala", "resorte", "salón", "shimmer"},
                              *const CM[4] = {"coro", "flanger", "phaser", "ensamble"};
     int16_t *v = pb_ps_ref(P, &d);
+    if (P->who == PB_W_SENDI) {
+        strcpy(b, PB_SEND_NAME[*v & 3]);
+        return;
+    }
+    if (P->who == PB_W_SEND && P->id == P_REV && pb_frz.on && pu.sendi != 2u) {   /* congelada: lo que mandaba */
+        static const uint8_t FI[4] = {0, 1, 0, 2};
+        int16_t keep = *v;
+        *v = (int16_t)pb_frz.send[FI[pu.sendi & 3u]];
+        param_format(d, *v, b, &u);
+        *v = keep;
+        strcat(b, u);
+        return;
+    }
     if (P->who == PB_W_FXT) {
         if (P->id == 3u) {
             if (!*v)
@@ -2145,7 +2209,6 @@ static int pb_ps_ins(const pb_ppage *G)               /* la página toca el soni
 
 /* SEL + FX: congela la reverb (el prototipo: deja de entrarle sonido y la cola se sostiene). Con lo de Skiff: los envíos a
  * la reverb a 0 y SIZE al máximo (HALL: ~9 s); al soltarla, todo vuelve a como estaba. No se guarda congelada */
-static struct { uint8_t on; int16_t size, send[3]; } pb_frz;
 static const uint8_t PB_FRZ_TRK[3] = {PB_CHORD_TRK, PB_MEL_TRK, PB_DRUM_TRK};
 static void pb_freeze(uint32_t on)
 {
@@ -2189,8 +2252,6 @@ static void pb_draw_par(void)
     int32_t y = 40;
     char b[24], ctx[40];
     strcpy(ctx, G->name);
-    if (pb_ps_ins(G))
-        strcat(ctx, pb.mel ? " · melodía" : " · acordes");
     pb_head(PB_PF_HEAD[pu.pfam], ctx, 0, PB_GRAY);
     for (g = 0; g < G->ng; g++) {
         if (G->ng > 1u) {                                 /* el grupo: su nombre, el activo en verde */
@@ -2212,10 +2273,6 @@ static void pb_draw_par(void)
             y += 15;
         }
         y += 4;
-    }
-    if (pb_ps_ins(G) && y <= 172) {                       /* si no cabe, basta la cabecera ("LFO · acordes") */
-        pb_text(8, 182, &AF_S, pb.mel ? "instrumento: melodía" : "instrumento: acordes", PB_ACC, PB_BG, 'l');
-        pb_text(232, 182, &AF_S, "SEL cambia", PB_GRAY, PB_BG, 'r');
     }
 }
 static void pb_env_legend(pb_slot *L);
@@ -2255,6 +2312,10 @@ static void pb_par_turn(uint32_t k, int32_t d, uint32_t g)
     P = &G->s[g][k - 1u];
     if (!P->l[0])
         return;
+    if (P->who == PB_W_SENDI) {                  /* (Port 34) K2 elige el instrumento, en loop */
+        pu.sendi = (uint8_t)((pu.sendi + (d > 0 ? 1u : 3u)) & 3u);
+        return;
+    }
     v = pb_ps_ref(P, &ds);
     *v = (int16_t)param_turn(ds, *v, P->who == PB_W_GINV ? -d : d);
     if (P->who == PB_W_MST)
@@ -2418,8 +2479,7 @@ static void pb_draw_arp(void)
 {
     char ctx[40];
     uint32_t m = pb_as.mode, k, hk = 4u;
-    strcpy(ctx, pu.apage ? "detalle · " : "patrón · ");
-    strcat(ctx, PB_ARP_LONG[m]);
+    strcpy(ctx, pu.apage ? "detalle" : "patrón");      /* (v4.65) la página, en minúscula; el modo está abajo */
     pb_head("ARP", ctx, 0, PB_GRAY);
     pb_arp_preview(28, 122);
     if (!pu.apage) {
@@ -2507,7 +2567,7 @@ static const char *const PB_MAC_L[PB_NMAC][4] = {
     {"Glide", "Modo", "Brillo", "Resonan."}};                    /* (Port 29) el corte del motor: "Brillo", como en todos */
 /* (Port 29) el filtro de la página de SELECT es otro (el INSERT FILTR de Skiff, después del sonido): sus rótulos lo
  * dicen, para no confundirlos con el corte y la resonancia del motor ("Brillo", "Resonan.") */
-static const char *const PB_FILT_L[4] = {"Filtro", "F. corte", "F. reson.", "Drive"};
+static const char *const PB_FILT_L[4] = {"Tipo", "Corte", "Reson.", "Drive"};   /* (Port 34, v4.65) */
 static const char *const PB_FTYPE[3] = {"bajos", "banda", "altos"};
 static const uint8_t PB_FSHAPE[3] = {0, 64, 127};               /* FILTR SHAPE: LP, BP, HP */
 static const uint8_t PB_DRUM_ID[3] = {P_E1, P_E3, P_LEVEL};     /* tono, caída, volumen */
@@ -2515,7 +2575,7 @@ static const char *const PB_DRUM_L[3] = {"Tono", "Caída", "Volumen"};
 
 static uint32_t pb_ed_trk(void)
 {
-    return pu.epage == 3u ? PB_BASS_TRK : pu.epage == 2u ? PB_DRUM_TRK : pu.epage ? PB_MEL_TRK : PB_CHORD_TRK;
+    return pu.epage == 4u ? PB_BASS_TRK : pu.epage == 3u ? PB_DRUM_TRK : pb_ins_trk(pu.epage);
 }
 static uint32_t pb_mac_eng(uint32_t ti)
 {
@@ -2628,10 +2688,10 @@ static void pb_tp_turn(uint32_t ti, uint32_t id, int32_t d)     /* los rangos la
 #define PB_MD_CUT 2                              /* N_MDST: CUT */
 static const uint8_t PB_ENV_ID[2][4] = {{P_ATK, P_DEC, P_SUS, P_REL}, {0, P_EG2_ATK, P_EG2_DEC, P_EG2_SUS}};
 static const char *const PB_ENV_L[2][4] = {{"Ataque", "Caída", "Sostén", "Final"}, {"Cantidad", "Ataque", "Caída", "Sostén"}};
-static struct { uint8_t ok; int16_t v[9]; } pb_envmem[2][PB_NFAM];   /* por instrumento y familia */
+static struct { uint8_t ok; int16_t v[9]; } pb_envmem[3][PB_NFAM];   /* por instrumento (acordes, melodía, loop) y familia */
 static const uint8_t PB_ENVMEM_ID[8] = {P_ATK, P_DEC, P_SUS, P_REL, P_EG2_ATK, P_EG2_DEC, P_EG2_SUS, P_EG2_REL};
 
-static uint32_t pb_env_trk(void) { return pb.mel ? PB_MEL_TRK : PB_CHORD_TRK; }
+static uint32_t pb_env_trk(void) { return pb_ins_trk(pb_ins()); }   /* (Port 34) también el loop */
 static uint32_t pb_fenv_slot(uint32_t ti)       /* el lugar de la matriz: el nuestro, o uno libre, o el 4 */
 {
     const int16_t *p = trk[ti].p;
@@ -2664,7 +2724,7 @@ static void pb_fenv_set(uint32_t ti, int32_t a)
 }
 static void pb_env_save(uint32_t dest)           /* al girar: la de esta familia */
 {
-    uint32_t ti = dest ? PB_MEL_TRK : PB_CHORD_TRK, f = pb_snd[dest].fam % PB_NFAM, i;
+    uint32_t ti = pb_ins_trk(dest), f = pb_ins_fam(dest) % PB_NFAM, i;
     for (i = 0; i < 8u; i++)
         pb_envmem[dest][f].v[i] = trk[ti].p[PB_ENVMEM_ID[i]];
     pb_envmem[dest][f].v[8] = (int16_t)pb_fenv_amt(ti);
@@ -2672,7 +2732,7 @@ static void pb_env_save(uint32_t dest)           /* al girar: la de esta familia
 }
 static void pb_env_load(uint32_t dest)           /* al llegar a la familia: la suya, si ya la tenía */
 {
-    uint32_t ti = dest ? PB_MEL_TRK : PB_CHORD_TRK, f = pb_snd[dest].fam % PB_NFAM, i;
+    uint32_t ti = pb_ins_trk(dest), f = pb_ins_fam(dest) % PB_NFAM, i;
     if (!pb_envmem[dest][f].ok)
         return;
     for (i = 0; i < 8u; i++)
@@ -2691,15 +2751,14 @@ static void pb_line2(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c)
 }
 static void pb_draw_env(void)
 {
-    uint32_t ti = pb_env_trk(), f = pb_snd[pb.mel].fam;
+    uint32_t ti = pb_env_trk(), f = pb_ins_fam(pb_ins());
     const int16_t *p = trk[ti].p;
     int32_t x0 = 10, w = 220, y0 = 160, h = 104, i;
     char b[48];
-    pb_head("ENV", pu.ppage ? (pb.mel ? "filtro · melodía" : "filtro · acordes") : (pb.mel ? "amplitud · melodía" : "amplitud · acordes"),
-            0, PB_GRAY);
+    pb_head("ENV", pu.ppage ? "filtro" : "amplitud", 0, PB_GRAY);   /* (v4.65) el instrumento va en el tag */
     strcpy(b, PB_FAMS[f].name);
     strcat(b, " · ");
-    strncat(b, pb_snd_preset_name(pb.mel), sizeof b - strlen(b) - 1u);
+    strncat(b, pb_snd_preset_name(pb_ins()), sizeof b - strlen(b) - 1u);
     pb_text(8, 38, &AF_S, b, PB_GRAY, PB_BG, 'l');
     cv_rect(x0, y0 - h, w, h, PB_RGB(0x18, 0x18, 0x1a));
     if (!pu.ppage) {
@@ -2781,7 +2840,7 @@ static void pb_env_turn(uint32_t k, int32_t d)
         pb_tp_turn(ti, PB_ENV_ID[pu.ppage][k - 1u], d);
         trk[ti].p[P_EG2_REL] = trk[ti].p[P_REL];
     }
-    pb_env_save(pb.mel);
+    pb_env_save(pb_ins());
 }
 
 /* ------------------------------------------------------------------ LFO --- */
@@ -2800,7 +2859,7 @@ static const char *pb_ldest_name(const pb_lfoset *L)
         return "vocal";
     return PB_LDEST[L->dest % PB_NLD];
 }
-static const char *const PB_LTGT[4] = {"acordes", "melodía", "batería", "todos"};
+static const char *const PB_LTGT[5] = {"acordes", "melodía", "batería", "todos", "loop"};   /* (Port 34) loop al final */
 static const char *const PB_LSYNC[3] = {"libre", "compás", "acorde"};
 static const char *pb_lsync_name(const pb_lfoset *L) { return L->sync == 2u && L->tgt == 1u ? "nota" : PB_LSYNC[L->sync % 3u]; }
 
@@ -2867,15 +2926,15 @@ static void pb_draw_lfo(void)
         strcat(b, L->sync == 1u ? " (alineada a la canción)" : L->sync == 2u ? (L->tgt == 1u ? " (con cada nota)" : " (con cada acorde)") : "");
         pb_text(8, 176, &AF_S, b, PB_GRAY, PB_BG, 'l');
     }
-    pb_text(8, 192, &AF_S, "SELECT: instrumento y fase", PB_GRAY, PB_BG, 'l');
+    pb_hint("SELECT instrumento y fase", PB_GRAY);
 }
 static void pb_lfo_legend(uint32_t g, pb_slot *L)
 {
     static char dp[8];
     const pb_lfoset *F = &pb_lfo[pu.ppage & 1u];
+    L[0] = (pb_slot){"Forma", PB_LSHAPE[F->shape % 5u], 0};   /* (Port 34, v4.65) K1 fijo: la forma en los dos grupos */
     if (g) {
-        L[0] = (pb_slot){"", "", 0};
-        L[1] = (pb_slot){"Instrum.", PB_LTGT[F->tgt % 4u], 0};
+        L[1] = (pb_slot){"Instr.", PB_LTGT[F->tgt % 5u], 0};
         L[2] = (pb_slot){"Fase", pb_lsync_name(F), 0};
         L[3] = (pb_slot){"", "", 0};
         return;
@@ -2883,8 +2942,7 @@ static void pb_lfo_legend(uint32_t g, pb_slot *L)
     if (F->depth)
         pb_num(F->depth, dp);
     else
-        strcpy(dp, "off");
-    L[0] = (pb_slot){"Forma", PB_LSHAPE[F->shape % 5u], 0};
+        strcpy(dp, "no");                        /* (v4.65) off → no */
     L[1] = (pb_slot){"Rapidez", PB_LRATE[F->rate % PB_NLRATE], 0};
     L[2] = (pb_slot){"Prof.", dp, 0};
     L[3] = (pb_slot){"Dest.", pb_ldest_name(F), 0};
@@ -2894,9 +2952,9 @@ static void pb_lfo_turn(uint32_t k, int32_t d, uint32_t g)
 {
     pb_lfoset *F = &pb_lfo[pu.ppage & 1u];
     int32_t s = d > 0 ? 1 : -1;
-    if (g) {
+    if (g && k != 1u) {                          /* (v4.65) K1 sigue siendo la forma */
         if (k == 2u)
-            F->tgt = pb_wrapu(F->tgt, s, 4u);
+            F->tgt = pb_wrapu(F->tgt, s, 5u);
         else if (k == 3u)
             F->sync = pb_wrapu(F->sync, s, 3u);
         return;
@@ -2925,19 +2983,20 @@ static float pb_flog2(float x)                   /* log2, para el dibujo (±0.01
     return e + m * (1.3465f - 0.3465f * m);
 }
 static void pb_fx_plot(int32_t x0, int32_t y0, int32_t w, int32_t h) { cv_rect(x0, y0, w, h, PB_RGB(0x18, 0x18, 0x1a)); }
-static void pb_fx_sends(uint32_t id, int32_t y)  /* acordes · melodía · batería: su envío a este efecto */
+/* (Port 34, v4.65) los cuatro instrumentos y su envío a este efecto; en el grupo de envíos, el elegido (K2) en negrita,
+ * y su barra en blanco al moverla (K3) */
+static void pb_fx_sends(uint32_t id, int32_t y)
 {
-    static const char *const N[3] = {"acordes", "melodía", "batería"};
-    static const uint8_t T[3] = {PB_CHORD_TRK, PB_MEL_TRK, PB_DRUM_TRK};
+    static const uint8_t FI[4] = {0, 1, 0, 2};
     uint32_t i, g1 = pb_grp() == 1u;
-    for (i = 0; i < 3u; i++) {
-        int32_t x = 8 + (int32_t)i * 76, w = 70, v = trk[T[i]].p[id];
-        uint32_t hot = g1 && pb_hot(i + 2u);
-        if (id == P_REV && pb_frz.on)
-            v = pb_frz.send[i];
-        pb_text(x, y, &AF_S, N[i], hot ? PB_ACC : PB_GRAY, PB_BG, 'l');
+    for (i = 0; i < 4u; i++) {
+        int32_t x = 8 + (int32_t)i * 57, w = 52, v = trk[PB_SEND_TRK[i]].p[id];
+        uint32_t on = g1 && i == pu.sendi;
+        if (id == P_REV && pb_frz.on && i != 2u)
+            v = pb_frz.send[FI[i]];
+        pb_text(x, y, on ? &AF_M : &AF_S, PB_SEND_NAME[i], on ? (pb_hot(2u) ? PB_ACC : PB_INK) : PB_GRAY, PB_BG, 'l');
         cv_rect(x, y + 4, w, 4, PB_LINE);
-        cv_rect(x, y + 4, w * clamp(v, 0, 127) / 127, 4, hot ? PB_INK : PB_ACC);
+        cv_rect(x, y + 4, w * clamp(v, 0, 127) / 127, 4, on && pb_hot(3u) ? 0xFFFFu : PB_ACC);
     }
 }
 static float pb_rev_sec(int32_t size) { return 0.5f * pb_fexp2((float)size * 0.0333f); }   /* HALL: 0.5 s .. 4 s a 90 .. 9 s */
@@ -2980,7 +3039,7 @@ static void pb_draw_fx(void)
             strcat(b, " · cinta: vaivén y saturación");
         pb_text(8, 140, &AF_S, b, PB_GRAY, PB_BG, 'l');
         pb_fx_sends(P_DLY, 160);
-        pb_text(8, 192, &AF_S, "SELECT: envíos de cada instrumento", PB_GRAY, PB_BG, 'l');
+        pb_hint("SELECT envíos", PB_GRAY);
     } else if (pg == 1u) {                       /* reverb: la cola en 10 s */
         int32_t sz = pb_frz.on ? pb_frz.size : song.g[G_RSIZE], top = h - 20, i, bri = 30 + 70 * (127 - song.g[G_RDAMP]) / 127;
         float sec = pb_rev_sec(sz), tail = pb_frz.on ? 10.0f : sec, pre = (float)pb_fxs[3] * 0.0018f;
@@ -3015,7 +3074,7 @@ static void pb_draw_fx(void)
         }
         pb_text(8, 140, &AF_S, b, pb_frz.on ? PB_ACC : PB_GRAY, PB_BG, 'l');
         pb_fx_sends(P_REV, 160);
-        pb_text(8, 192, &AF_S, "SELECT: envíos · SEL + FX: congelar", PB_GRAY, PB_BG, 'l');
+        pb_hint("SELECT envíos · SEL+FX congela", PB_GRAY);
     } else if (pg == 2u) {                       /* modulación: la onda que mueve el retardo */
         static const char *const D[4] = {"una voz que se desafina y vuelve", "la realimentación da el silbido",
                                          "barre fases: un vaivén hueco", "tres voces, a los lados"};
@@ -3038,7 +3097,7 @@ static void pb_draw_fx(void)
             }
         pb_text(8, 140, &AF_S, D[pb_fxs[2] & 3], PB_GRAY, PB_BG, 'l');
         pb_fx_sends(P_CHOR, 160);
-        pb_text(8, 192, &AF_S, "SELECT: envíos de cada instrumento", PB_GRAY, PB_BG, 'l');
+        pb_hint("SELECT envíos", PB_GRAY);
     } else {                                     /* master: la respuesta (filtro DJ y brillo) */
         float lp = pb_mst[0] < 0 ? 20000.0f * pb_fexp2((float)-pb_mst[0] / 50.0f * -7.4f) : 20000.0f,
               hp = pb_mst[0] > 0 ? 10.0f * pb_fexp2((float)pb_mst[0] / 50.0f * 8.64f) : 10.0f, Q = pb_mst[0] > 3 || pb_mst[0] < -3 ? 4.0f : 0.7f;
@@ -3066,7 +3125,7 @@ static void pb_draw_fx(void)
             cv_rect(x, 164, 108, 4, PB_LINE);
             cv_rect(x, 164, 108 * v / 100, 4, pb_hot((uint32_t)i + 2u) ? PB_INK : PB_ACC);
         }
-        pb_text(8, 192, &AF_S, "K1: a la izquierda pasa bajos; a la derecha, altos", PB_GRAY, PB_BG, 'l');
+        pb_hint("K1 ← pasa bajos · pasa altos →", PB_GRAY);
     }
 }
 
@@ -3093,14 +3152,17 @@ static void pb_filt_text(uint32_t ti, uint32_t k, char *b)
     else
         pb_tp_text(ti, k == 1u ? P_IA : P_IB, b);
 }
-static void pb_vbar(int32_t cx, uint32_t pct, const char *l, int hot)   /* una barra vertical con su nombre abajo */
+/* una barra vertical (v4.65: sin rótulo abajo, el pie lo dice; la que se mueve, en blanco); fac: dónde estaba de
+ * fábrica (una marca gris al lado), o −1 */
+static void pb_vbar(int32_t cx, uint32_t pct, int32_t fac, int hot)
 {
     int32_t top = 88, bot = 166, y = bot - (int32_t)(pct > 100u ? 100u : pct) * (bot - top) / 100;
-    uint16_t c = hot ? PB_INK : PB_ACC;
+    uint16_t c = hot ? 0xFFFFu : PB_ACC;
     cv_rect(cx - 1, top, 2, bot - top, PB_RGB(0x2c, 0x2c, 0x2a));
     cv_rect(cx - 5, y, 10, bot - y, c);
     cv_rect(cx - 13, y - 1, 26, 3, c);
-    pb_text(cx, 180, &AF_S, l, hot ? PB_INK : PB_GRAY, PB_BG, 'c');
+    if (fac >= 0 && fac != (int32_t)pct)
+        cv_rect(cx + 15, bot - (fac > 100 ? 100 : fac) * (bot - top) / 100 - 1, 6, 2, PB_GRAY);
 }
 static int32_t pb_lg2q8(uint32_t v)          /* log2 en Q8 (la mantisa, lineal) */
 {
@@ -3137,7 +3199,7 @@ static void pb_draw_drumsnd(void)
 {
     uint32_t ds = pb.song.part[pb.part].drum & PV_DRUM_STYLE, i;
     char b[48];
-    pb_head("EDIT", "sonido de la batería", 0, PB_GRAY);
+    pb_head("EDIT", "sonido", 0, PB_GRAY);   /* (v4.65) el instrumento va en el tag */
     pb_text(8, 52, &AF_M, PB_KITS[pb_kit_now(ds)], 0xFFFFu, PB_BG, 'l');
     if (pb_kit)
         strcpy(b, "elegido aquí · todas las partes");
@@ -3151,8 +3213,8 @@ static void pb_draw_drumsnd(void)
     }
     pb_clip(8, 72, &AF_S, b, PB_ACC, PB_BG, 224);
     for (i = 0; i < 3u; i++)
-        pb_vbar(90 + (int32_t)i * 58, pb_tp_pct(PB_DRUM_TRK, PB_DRUM_ID[i]), PB_DRUM_L[i], pb_hot(i + 2u));
-    pb_text(8, 198, &AF_S, "K1 o PRESETS: kit · ritmo: HOME P3", PB_GRAY, PB_BG, 'l');   /* (Port 31, v4.60) */
+        pb_vbar(90 + (int32_t)i * 58, pb_tp_pct(PB_DRUM_TRK, PB_DRUM_ID[i]), -1, pb_hot(i + 2u));
+    pb_hint("PRESETS kit · ritmo en HOME P3", PB_GRAY);
 }
 /* (Port 22) EDIT P4: el sonido del bajo, como P1 y P2 (sin filtro propio) */
 static void pb_draw_basssnd(void)
@@ -3160,7 +3222,7 @@ static void pb_draw_basssnd(void)
     const pb_fam *F = &PB_BFAMS[pb_bas.fam % PB_NBFAM];
     const pb_pre *P = pb_bas_pre();
     uint32_t i, me;
-    pb_head("EDIT", "sonido del bajo", 0, PB_GRAY);
+    pb_head("EDIT", "sonido", 0, PB_GRAY);
     pb_text(8, 52, &AF_M, F->name, 0xFFFFu, PB_BG, 'l');
     for (i = 0; i < F->n && F->n > 1u; i++)
         cv_rect(232 - (int32_t)(F->n - i) * 11 + 4, 42, 7, 7, i == pb_bas.var ? PB_ACC : PB_RGB(0x3a, 0x3a, 0x3c));
@@ -3168,70 +3230,123 @@ static void pb_draw_basssnd(void)
         pb_text(8, 72, &AF_M, "sin pista propia", PB_ACC, PB_BG, 'l');
         pb_text(8, 110, &AF_S, "el bajo suena con el sonido", PB_GRAY, PB_BG, 'l');
         pb_text(8, 124, &AF_S, "de los acordes (piano solo)", PB_GRAY, PB_BG, 'l');
-        pb_text(8, 198, &AF_S, "PRESETS: un bajo propio", PB_GRAY, PB_BG, 'l');
+        pb_hint("PRESETS un bajo propio", PB_GRAY);
         return;
     }
     pb_text(8, 72, &AF_M, pb_bas_name(), PB_ACC, PB_BG, 'l');
     pb_text(232, 72, &AF_S, ENGINES[P->eng]->name, PB_GRAY, PB_BG, 'r');
     me = pb_mac_eng(PB_BASS_TRK);
     for (i = 0; i < 4u; i++)
-        pb_vbar(32 + (int32_t)i * 58, pb_tp_pct(PB_BASS_TRK, PB_MAC_ID[me][i]), PB_MAC_L[me][i], pb_hot(i + 1u));
-    pb_text(8, 198, &AF_S, "PRESETS · ALGORITHM", PB_GRAY, PB_BG, 'l');
+        pb_vbar(32 + (int32_t)i * 58, pb_tp_pct(PB_BASS_TRK, PB_MAC_ID[me][i]), -1, pb_hot(i + 1u));
+    pb_hint("PRESETS familia · ALGORITHM variante", PB_GRAY);
 }
+static void pb_fac_take(uint32_t d)
+{
+    uint32_t ti = pb_ins_trk(d), me = pb_mac_eng(ti), k;
+    for (k = 0; k < 4u; k++)
+        pb_fac[d][k] = trk[ti].p[PB_MAC_ID[me][k]];
+}
+static int pb_edited(uint32_t d)
+{
+    uint32_t ti = pb_ins_trk(d), me = pb_mac_eng(ti), k;
+    for (k = 0; k < 4u; k++)
+        if (trk[ti].p[PB_MAC_ID[me][k]] != pb_fac[d][k])
+            return 1;
+    return 0;
+}
+static void pb_fac_restore(uint32_t d)
+{
+    uint32_t ti = pb_ins_trk(d), me = pb_mac_eng(ti), k;
+    for (k = 0; k < 4u; k++)
+        trk[ti].p[PB_MAC_ID[me][k]] = pb_fac[d][k];
+}
+static int32_t pb_fac_pct(uint32_t ti, uint32_t id, int16_t v)   /* el valor de fábrica, 0..100 en su rango */
+{
+    int16_t keep = trk[ti].p[id];
+    int32_t r;
+    trk[ti].p[id] = v;
+    r = (int32_t)pb_tp_pct(ti, id);
+    trk[ti].p[id] = keep;
+    return r;
+}
+/* (Port 34, v4.65) P1 acordes, P2 melodía, P3 loop: la familia, la variante (con * si está editada) y el motor;
+ * SELECT: macros · filtro (K2 tipo, K3 corte, K4 resonancia) · drive (K2). K1 es la primera macro en los tres */
 static void pb_draw_edit(void)
 {
-    uint32_t dest = pu.epage, f, i, ti, me;
+    uint32_t dest = pu.epage, f, i, ti, me, nv, g = pb_grp();
     const pb_fam *F;
-    if (dest == 2u) {
+    char b[40];
+    if (dest == 3u) {
         pb_draw_drumsnd();
         return;
     }
-    if (dest == 3u) {
+    if (dest == 4u) {
         pb_draw_basssnd();
         return;
     }
-    f = pb_snd[dest].fam;
+    f = pb_ins_fam(dest);
     F = &PB_FAMS[f];
     ti = pb_ed_trk();
     me = pb_mac_eng(ti);
-    pb_head("EDIT", dest ? "sonido de la melodía" : "sonido de los acordes", 0, PB_GRAY);
+    nv = pb_ins_var(dest) % F->n;
+    pb_head("EDIT", "sonido", 0, PB_GRAY);
     pb_text(8, 52, &AF_M, F->name, 0xFFFFu, PB_BG, 'l');
-    pb_text(8, 72, &AF_M, pb_snd_preset_name(dest), PB_ACC, PB_BG, 'l');
+    strncpy(b, pb_snd_preset_name(dest), sizeof b - 2u);
+    b[sizeof b - 2u] = 0;
+    if (pb_edited(dest))
+        strcat(b, "*");
+    pb_text(8, 72, &AF_M, b, PB_ACC, PB_BG, 'l');
     pb_text(232, 72, &AF_S, ENGINES[pb_snd_pre(dest)->eng]->name, PB_GRAY, PB_BG, 'r');
     for (i = 0; i < F->n; i++)                     /* las variantes: un punto cada una */
-        cv_rect(232 - (int32_t)(F->n - i) * 11 + 4, 42, 7, 7, i == pb_snd[dest].var ? PB_ACC : PB_RGB(0x3a, 0x3a, 0x3c));
-    if (pb_grp() == 1u) {
+        cv_rect(232 - (int32_t)(F->n - i) * 11 + 4, 42, 7, 7, i == nv ? PB_ACC : PB_RGB(0x3a, 0x3a, 0x3c));
+    if (g >= 1u) {
         pb_filt_plot(ti, 8, 84, 224, 92);
-        pb_text(8, 198, &AF_S, dest ? "filtro extra, después del sonido · melodía" : "filtro extra, después del sonido · acordes",
-                PB_GRAY, PB_BG, 'l');
+        if (g == 2u) {
+            pb_tp_text(ti, P_DIST, b + 20);
+            strcpy(b, "drive ");
+            strcat(b, b + 20);
+            pb_text(14, 100, &AF_S, b, pb_hot(2u) ? 0xFFFFu : PB_INK, PB_RGB(0x18, 0x18, 0x1a), 'l');
+        }
+        pb_hint(g == 1u ? "filtro fijo · SELECT drive" : "saturación · SELECT macros", PB_GRAY);
         return;
     }
     for (i = 0; i < 4u; i++)
-        pb_vbar(32 + (int32_t)i * 58, pb_tp_pct(ti, PB_MAC_ID[me][i]), PB_MAC_L[me][i], pb_hot(i + 1u));
-    pb_text(8, 198, &AF_S, "PRESETS · ALGORITHM · SELECT: filtro extra", PB_GRAY, PB_BG, 'l');
+        pb_vbar(32 + (int32_t)i * 58, pb_tp_pct(ti, PB_MAC_ID[me][i]), pb_fac_pct(ti, PB_MAC_ID[me][i], pb_fac[dest][i]),
+                pb_hot(i + 1u));
+    pb_hint(pb_edited(dest) ? "SEL+ALGORITHM fábrica · SELECT filtro" : "ALGORITHM variante · SELECT filtro", PB_GRAY);
 }
 static void pb_edit_legend(uint32_t g, pb_slot *L)
 {
     static char v[4][16];
-    uint32_t ti = pb_ed_trk(), k;
-    if (pu.epage == 2u) {
-        L[0] = (pb_slot){"Kit", pb_kit ? PB_KITS[(pb_kit - 1u) % PV_NKIT] : "estilo", 0};
+    uint32_t ti = pb_ed_trk(), k, me;
+    if (pu.epage == 3u) {
+        L[0] = (pb_slot){"Kit", pb_kit ? PB_KITS[(pb_kit - 1u) % PV_NKIT] : "Estilo", 0};
         for (k = 0; k < 3u; k++) {
             pb_tp_text(ti, PB_DRUM_ID[k], v[k + 1u]);
             L[k + 1u] = (pb_slot){PB_DRUM_L[k], v[k + 1u], 0};
         }
         return;
     }
-    if (pu.epage == 3u && pb_bas_pre()->eng == PB_BASS_CHORDS)
+    if (pu.epage == 4u && pb_bas_pre()->eng == PB_BASS_CHORDS)
         return;
-    for (k = 0; k < 4u; k++) {
-        if (g) {
-            pb_filt_text(ti, k, v[k]);
-            L[k] = (pb_slot){PB_FILT_L[k], v[k], 0};
-        } else {
-            pb_tp_text(ti, PB_MAC_ID[pb_mac_eng(ti)][k], v[k]);
-            L[k] = (pb_slot){PB_MAC_L[pb_mac_eng(ti)][k], v[k], 0};
+    me = pb_mac_eng(ti);
+    pb_tp_text(ti, PB_MAC_ID[me][0], v[0]);
+    L[0] = (pb_slot){PB_MAC_L[me][0], v[0], 0};         /* K1: la primera macro, en los tres grupos */
+    if (g == 1u) {                                      /* filtro: tipo, corte, resonancia */
+        for (k = 1; k < 4u; k++) {
+            pb_filt_text(ti, k - 1u, v[k]);
+            L[k] = (pb_slot){PB_FILT_L[k - 1u], v[k], 0};
         }
+        return;
+    }
+    if (g == 2u) {                                      /* drive */
+        pb_filt_text(ti, 3u, v[1]);
+        L[1] = (pb_slot){PB_FILT_L[3], v[1], 0};
+        return;
+    }
+    for (k = 1; k < 4u; k++) {
+        pb_tp_text(ti, PB_MAC_ID[me][k], v[k]);
+        L[k] = (pb_slot){PB_MAC_L[me][k], v[k], 0};
     }
 }
 static void pb_kit_step(int32_t d)           /* K1 / PRESETS en P3: estilo, acústica … tambores, en loop; se escucha */
@@ -3250,28 +3365,29 @@ static void pb_edit_turn(uint32_t k, int32_t d, uint32_t g)
     uint32_t ti = pb_ed_trk();
     if (k < 1u || k > 4u)
         return;
-    if (pu.epage == 2u) {
+    if (pu.epage == 3u) {
         if (k == 1u)
             pb_kit_step(d > 0 ? 1 : -1);
         else
             pb_tp_turn(ti, PB_DRUM_ID[k - 2u], d);
         return;
     }
-    if (pu.epage == 3u && pb_bas_pre()->eng == PB_BASS_CHORDS)
+    if (pu.epage == 4u && pb_bas_pre()->eng == PB_BASS_CHORDS)
         return;
-    if (!g) {
+    if (!g || k == 1u) {                          /* (v4.65) K1 es la primera macro en los tres grupos */
         pb_tp_turn(ti, PB_MAC_ID[pb_mac_eng(ti)][k - 1u], d);
         return;
     }
-    if (k == 4u) {
-        pb_tp_turn(ti, P_DIST, d);
+    if (g == 2u) {                                /* drive */
+        if (k == 2u)
+            pb_tp_turn(ti, P_DIST, d);
         return;
     }
-    pb_filt_start(ti);
-    if (k == 1u)
+    pb_filt_start(ti);                            /* filtro: K2 tipo, K3 corte, K4 resonancia */
+    if (k == 2u)
         trk[ti].p[P_IC] = PB_FSHAPE[clamp((int32_t)pb_ftype(ti) + (d > 0 ? 1 : -1), 0, 2)];
     else
-        pb_tp_turn(ti, k == 2u ? P_IA : P_IB, d);
+        pb_tp_turn(ti, k == 3u ? P_IA : P_IB, d);
 }
 static void pb_legend(uint32_t g, pb_slot *L)
 {
@@ -3332,7 +3448,7 @@ static void pb_legend(uint32_t g, pb_slot *L)
         if (c == -1) {
             uint32_t u = pb_uses(pb.sprog);
             if (g == 1u)
-                L[1] = (pb_slot){"Duplicar", pu.bdup ? "sí" : "no", 0};
+                L[1] = (pb_slot){"Copiar", pu.bdup ? "sí" : "no", 0};
             else if (g == 2u)
                 L[1] = (pb_slot){"Borrar", u ? "en uso" : pu.bkill ? "sí" : "no", (uint8_t)(u ? 1 : 0)};
             else {
@@ -3405,7 +3521,7 @@ static void pb_legend(uint32_t g, pb_slot *L)
         uint8_t lk = (pt->flags & PV_PF_LOCK) != 0;
         if (g == 1u) {
             L[1] = (pb_slot){"Modo", PB_MSHORT[pt->key.mode % PV_NMODES], lk};
-            L[2] = (pb_slot){"Bloquear", lk ? "sí" : "no", 0};
+            L[2] = (pb_slot){"Fijar", lk ? "sí" : "no", 0};
         } else if (g == 2u)
             L[1] = (pb_slot){"Borrar", pu.kill ? "sí" : "no", lk};
         else {
@@ -3425,8 +3541,8 @@ static void pb_grp_name(uint32_t g, char *b, uint32_t n)
     pb_slot L[4];
     const char *s = "";
     uint32_t i, k = 0;
-    if ((pu.scr == PB_EDIT && pu.epage < 2u) || pu.scr == PB_LOOP) {   /* (Port 29) EDIT: lo que es cada grupo, no su K2 */
-        s = pu.scr == PB_LOOP ? pl_grp_label(g) : g ? "filtro extra" : "sonido";
+    if ((pu.scr == PB_EDIT && pu.epage < 3u) || pu.scr == PB_LOOP) {   /* (Port 29) EDIT: lo que es cada grupo, no su K2 */
+        s = pu.scr == PB_LOOP ? pl_grp_label(g) : g == 2u ? "drive" : g ? "filtro" : "sonido";
         for (; *s && k + 1u < n; s++)
             b[k++] = *s;
         b[k] = 0;
@@ -3482,6 +3598,29 @@ static int pb_no_knobs(const pb_slot *L, uint32_t gn)   /* (Port 33, v4.65) la p
 {
     return gn <= 1u && !L[0].l[0] && !L[1].l[0] && !L[2].l[0] && !L[3].l[0];
 }
+/* (Port 34, v4.65) el rótulo de una perilla: «K#» chico (AF_X) y el rótulo a su lado, centrados en cx; si no cabe en la
+ * casilla (55 px) se recorta con … y se anota en pb_footlong (las pruebas lo revisan) */
+static uint32_t pb_footlong;
+static void pb_klabel(uint32_t i, int32_t cx, int32_t y, const char *l, const aafont_t *f, uint16_t c, uint16_t bg)
+{
+    char kk[3] = "K1";
+    int32_t w1, w2, x1;
+    kk[1] = (char)('1' + i);
+    pb_tr_raw = 1;
+    w1 = pb_w(&AF_X, kk);
+    pb_tr_raw = 0;
+    w2 = l[0] ? pb_w(f, l) : 0;
+    if (w1 + 3 + w2 > 55) {
+        w2 = 55 - w1 - 3;
+        pb_footlong++;
+    }
+    x1 = l[0] ? cx - (w1 + 3 + w2) / 2 : cx - w1 / 2;
+    pb_tr_raw = 1;
+    pb_text(x1, y, &AF_X, kk, c, bg, 'l');
+    pb_tr_raw = 0;
+    if (l[0])
+        pb_clip(x1 + w1 + 3, y, f, l, c, bg, w2 + 1);
+}
 static void pb_footer(void)
 {
     pb_slot L[4];
@@ -3509,10 +3648,8 @@ static void pb_footer(void)
     cv_rect(0, 207, 240, 33, PB_BAR);
     for (i = 0; i < 4u; i++) {
         int32_t x = 4 + (int32_t)i * 58, cx = x + 28;
-        char kn[24] = "K1 ";
         uint32_t hot = L[i].l[0] && pb_hot(i + 1u);
         uint16_t bg = PB_BAR;
-        kn[1] = (char)('1' + i);
         if (i)
             cv_rect(x - 2, 211, 1, 25, PB_LINE);
         if (L[i].lock) {
@@ -3531,21 +3668,16 @@ static void pb_footer(void)
             cv_rect(x - 1, 209, 57, 29, PB_ACC);
             bg = PB_ACC;
         }
-        if (i == 0u && !L[0].l[0]) {                      /* K1 sin uso (SEQ "+ nueva") */
-            pb_text(cx, 219, &AF_S, "K1", PB_UNUSED, bg, 'c');
+        if (!L[i].l[0]) {                                 /* (Port 34, v4.65) perilla sin uso: «K#» y «—» */
+            pb_klabel(i, cx, 219, "", &AF_S, PB_UNUSED, bg);
+            pb_text(cx, 234, &AF_M, "—", PB_UNUSED, bg, 'c');
             continue;
         }
         if (i == 0u && !L[0].v[0]) {                      /* (Port 31, v4.60) K1 que recorre: su nombre, solo y en grande */
-            strcat(kn, L[0].l);
-            pb_text(cx, 227, pb_w(&AF_M, kn) <= 55 ? &AF_M : &AF_S, kn, hot ? PB_DARK : PB_GRAY, bg, 'c');
+            pb_klabel(i, cx, 227, L[0].l, &AF_M, hot ? PB_DARK : PB_GRAY, bg);
             continue;
         }
-        if (!L[i].l[0]) {
-            pb_text(cx, 219, &AF_S, kn, PB_UNUSED, bg, 'c');
-            continue;
-        }
-        strcat(kn, L[i].l);
-        pb_text(cx, 219, &AF_S, kn, hot ? PB_DARK : PB_GRAY, bg, 'c');
+        pb_klabel(i, cx, 219, L[i].l, &AF_S, hot ? PB_DARK : PB_GRAY, bg);
         if (L[i].v[0])
             pb_clip(cx - pb_w(&AF_M, L[i].v) / 2 < x ? x : cx - pb_w(&AF_M, L[i].v) / 2, 235, &AF_M, L[i].v,
                     hot ? PB_DARK : PB_INK, bg, 54);
@@ -5024,6 +5156,10 @@ static void pibot_input(void)
         pb_pet_poke();                            /* (y despierta a la mascota) */
     }
     pb_lfo_slots();                               /* las LFO de πbot en la matriz de cada pista */
+    if (pb_mel_loop && pu.scr != PB_EDIT && pu.scr != PB_PAR && pu.scr != PB_ARP) {
+        pb_keys_off();                            /* (Port 34) fuera de los editores de sonido, el teclado vuelve a la melodía */
+        pb_mel_loop = 0;
+    }
     pb.shift = (uint8_t)held;
     pb_undo_frame();
     pl_frame();                                   /* (Port 30) el LOOP: guarda lo grabado, el foco */
@@ -5134,15 +5270,19 @@ static void pibot_input(void)
         }
         else if (b == B_EDIT) {                   /* EDIT: acordes → melodía → batería → bajo; el teclado va con P1, P2 y P4 */
             if (pu.scr == PB_EDIT)
-                pu.epage = (uint8_t)((pu.epage + 1u) % 4u);
+                pu.epage = (uint8_t)((pu.epage + 1u) % 5u);   /* (Port 34) acordes › melodía › loop › batería › bajo */
             else {
                 pb.seq = pb.rec = 0;
                 pu.scr = PB_EDIT;
                 pu.epage = pb.mel;
             }
-            if (pu.epage < 2u && pb.mel != pu.epage)
+            if (pu.epage < 2u && (pb.mel != pu.epage || pb_mel_loop))
                 pb_set_mel(pu.epage);
-            if (pu.epage == 3u && pb.mel)        /* (Port 22) el bajo se escucha con los acordes */
+            if (pu.epage == 2u && !pb_mel_loop) {   /* (Port 34, v4.65) el loop: el teclado en melodía, con su sonido */
+                pb_set_mel(1);
+                pb_mel_loop = 1;
+            }
+            if (pu.epage == 4u && pb.mel)        /* (Port 22) el bajo se escucha con los acordes */
                 pb_set_mel(0);
         }
         else if (b == B_SAVE) {                   /* SAVE: canciones → plantillas → generador, en loop */
