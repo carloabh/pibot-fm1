@@ -851,3 +851,84 @@ Carlo: la mascota siempre en la misma esquina, y que a veces se transforme en al
   mismo que la pantalla entera.
 - Pruebas: siempre en x 224; se ven las dos transformaciones; el número nunca encima del texto; las de antes (salta,
   baila, duerme, no está sobre el arte) siguen.
+
+## Metales (v4.62)
+
+- Familia nueva al final de la lista (las canciones guardadas no cambian de sonido): **Metales**, con macros Brillo · Subida · Grano · Golpe.
+  - Brillo: dónde queda el filtro. Subida: la nota entra desde abajo, hasta 3 semitonos, en 35–145 ms (el «scoop»). Grano: aspereza de sampler de 8 bits (la amplitud se cuantiza en escalones). Golpe: cuánto se abre el filtro en el ataque antes de cerrarse.
+  - Variantes: **Fairlight** (el riff de Running Up That Hill: un cello de la librería del Fairlight CMI, tocado corto, que entra desde abajo y con grano), **Sintética** (metales de sintetizador, abiertos), **Stab** (golpe corto y brillante), **Suave** (cerrado, tipo corno).
+  - Síntesis: dos sierras apenas desafinadas y una cuadrada una octava abajo → pasa altos 110 Hz → formante a 750 Hz → pasa bajos con envolvente propia → (grano).
+- Para acercarse más al disco: delay 1/16 con pocas repeticiones, reverb placa corta (~1 s), y tocar las notas cortas.
+- Para el port: Skiff no trae este sonido tal cual. Lo más cercano es un preset de metales analógico con envolvente de altura (pitch envelope) para la subida y el motor LO-FI o un bitcrusher para el grano. Si no hay forma de cuantizar la amplitud, mejor dejar Fairlight sin grano que gastar CPU.
+
+## Metal FM (v4.63)
+
+- Familia nueva al final (después de Metales): **Metal FM**, macros Brillo · Subida · Vibrato · Ondula. Copia el BRASS de JAZZY (motor FM6, patch de fábrica F4 «BRASS SECT») tocado con la LFO de JAZZY en PITCH +1, FILTER +3, seno, 1,18 Hz, TRIG, fade 10 ms.
+  - El patch (tools/gen_fm6_patches.py de JAZZY): algoritmo 5 del DX7 (tres pares moduladora→portadora), todas las razones 1, feedback 5 en el OP6. Portadoras OL 98/92/88, con detune +2 y −2 en la 2ª y la 3ª. Moduladoras OL 80/78/72, que atacan más lento que las portadoras y bajan a L2/L3 (es el «blat» de los metales). Envolvente de altura L1 = 46, que en msfa son −1,5 semitonos y suben a 0 con rate 80.
+  - Unidades de JAZZY (voice.c): la altura va en 1/16 de semitono y `lfo·PITCH·3 >> 15`, así que PITCH +1 = ±3/16 semitono ≈ ±19 cents. FILTER +3 = ±3 pasos de corte de 127.
+  - Prototipo: Brillo escala el índice de las moduladoras (50 = el patch). Subida es la entrada desde abajo, hasta 3 semitonos (50 = 1,5 st, sube en 45 ms). Vibrato es la LFO de altura, hasta ±75 ct (25 = JAZZY +1). Ondula es la LFO del corte, hasta ±10 st de detune del filtro (28 ≈ JAZZY +3). La LFO arranca en fase 0 con cada nota.
+  - Variantes: **Jazzy** (el sonido de referencia), **Seca** (sin LFO), **Brillante**, **Corno**.
+  - No copiado: la LFO interna del patch DX (lfs 33, retardo 50, pmd 6, pms 3), un vibrato retardado de pocos cents.
+- Para el port: Skiff ya tiene FM6 con el banco del DX7. Sirve el mismo patch (se puede copiar de gen_fm6_patches.py de JAZZY, que es código abierto; conviene revisar su licencia antes de copiar los bytes) más una LFO por voz con disparo por nota hacia la altura y el corte. La LFO por voz es lo que hace falta: la LFO global de πbot va sincronizada al compás y no sirve para esto.
+
+## Firma de arranque (v4.64)
+
+- La pantalla de arranque ahora dice «Modular Formulaic Song Builder» y «by CCMUTE», centrado bajo πbot. Reemplaza a «firmware de acordes · FM-1». «> listo» bajó a y 226. No se traduce: va igual en los dos idiomas.
+- Para el port: en la pantalla de arranque del firmware, cambiar el subtítulo por esas dos líneas centradas.
+- **GLO › acerca de** (v4.64): es la tercera página de GLO; se llega apretando GLO otra vez después de «interpretación». Muestra:
+  - πbot, «Modular Formulaic Song Builder» y «by CCMUTE»
+  - Versión · M-VAVE FM-1
+  - Base: Skiff (fork)
+  - Autor: Carlo Alarcón
+  - Código: carloabh/pibot-fm1
+  - Gracias: Skiff · JAZZY
+
+  No tiene perillas ni grupos. La versión sale de la constante `PIBOT_VER`, que hay que subir en cada versión. En inglés el título es ABOUT y los rótulos son Version / Based on / Author / Code / Thanks.
+- Para el port: agregar `glo:2` a la familia GLO y dibujar la página fija. En el firmware conviene que la versión salga del mismo #define que use el build.
+
+## Sistema de pantallas (v4.65)
+
+Normalización de todas las pantallas. Estas reglas valen para el prototipo y para el firmware; conviene portarlas como funciones comunes y no pantalla por pantalla.
+
+1. **Encabezado:** `FAMILIA · Pn/m · [tag] · página`, con la página en minúsculas. Los nombres de las páginas aparecen al llegar, en todas las familias. GLO dejó de usar secciones plegadas en el cuerpo.
+2. **Tag de instrumento (uno solo):** dice a qué se aplica la pantalla, con un color fijo: ACORDES `#2F5F8A`, MELODÍA `#2E7D6B`, LOOP `#7E4A78`, BATERÍA `#8A6420`, TODOS `#55534d`.
+   - Va en EDIT P1–P4, ENV, LFO (su destino) y ARP (siempre ACORDES).
+   - Reemplaza «sonido de los acordes», «amplitud · melodía» y «instrumento: melodía · SEL cambia».
+   - El tag de modo del teclado (MELODÍA en HOME/SEQ) y REC no cambian.
+3. **El loop es un instrumento más:**
+   - EDIT P3 «loop», igual a la de melodía. Al entrar, el teclado queda en melodía, pero toca con el sonido del loop (`setInstr('mel','loop')`).
+   - ENV sigue al instrumento, así que también edita el loop.
+   - La LFO tiene el destino «loop» (índice 4, agregado al final). Ojo: «melodía» ya no mueve el loop, y una canción guardada que contaba con eso hay que ajustarla.
+   - Los envíos de FX incluyen al loop (punto 5).
+   - EDIT ahora tiene 4 páginas: acordes · melodía · loop · batería.
+4. **K1 fijo por página:** SELECT cambia solo K2–K4. Cambia en:
+   - EDIT: K1 es la 1ª macro también en filtro y drive. Filtro = K2 tipo · K3 corte · K4 reson. Drive pasa a un 3er grupo (K2).
+   - LFO: K1 forma en los dos grupos.
+   - FX: K1 tipo en los dos grupos.
+   - GLO P1: K1 tempo. GLO P2: K1 metrónomo.
+5. **Envíos de FX:** en el grupo de envíos, K2 elige el instrumento (acordes · melodía · loop · batería) y K3 fija cuánto manda. Las cuatro barras siempre están a la vista y la elegida va en negrita.
+6. **Color por función:**
+   - verde `#5DCAA5` = valor
+   - blanco `HOTC` = lo que se está moviendo, cuando eso ya es verde (faders, curvas, barras); antes no se distinguía
+   - verde de resalte = texto activo
+   - morado = fila elegida
+   - naranjo = modulación o aviso
+   - rojo = REC
+7. **Línea de ayuda:** `hint()` va siempre en y=200, gris, 10 px, recortada a 224 px, con el formato «BOTÓN acción · BOTÓN acción». Reemplaza a unas siete variantes. En GLO dice qué hace la fila que estás moviendo.
+8. **Pie:**
+   - «K#» va a 8 px y el rótulo a 10 px, así caben 7 letras sin encoger. La prueba registra en `FOOTLONG` cualquier rótulo que no quepa; hoy está vacío en es y en.
+   - Glosario de cambios: Bloquear→Fijar, Duplicar→Copiar, Pre-ret.→Pre-ret, F. corte→Corte, F. reson.→Reson., Instrum.→Instr., Ch ac./Ch mel→Can. A/Can. M, Nombres→Nombre, Métrica→Compás, Entrada→Cuenta. En inglés, Language pasa a Lang. en el pie.
+   - Las perillas sin uso muestran «—». El pie se oculta cuando la página no tiene perillas (GLO › acerca de).
+   - «off» pasa a «no» (ENV filtro, LFO).
+9. **Variantes editadas:** una marca gris al lado de cada fader indica el valor de fábrica, y un «*» junto al nombre avisa que la variante se editó (también en los avisos). SEL + ALGORITHM la devuelve a fábrica. Es la misma idea del F n / OWN de JAZZY.
+10. **Motor a la vista:** junto a la variante aparece con qué se hace el sonido: «muestras · Steinway B», «FM 2 op.», «FM 6 op. · alg. 5» o «síntesis». Sirve para mapear cada familia a un motor de Skiff.
+11. **Mayúsculas:** los nombres van con mayúscula inicial (kits: Acústica, Lo-fi, Cuarto…; valor «Estilo»); las páginas y los valores van en minúscula; las secciones en MAYÚSCULAS.
+12. **Batería (EDIT P4):** Tono crece desde el centro porque tiene signo. Las marcas grises indican el valor de partida (Caída 100 %, Volumen 80). Se quitaron los rótulos bajo los faders, igual que en las otras páginas de EDIT.
+13. **GLO:**
+    - Las filas salen de `GLO_ROWS()`, de donde también sale el pie, así que los dos dicen lo mismo.
+    - Plural correcto («+1 semitono»).
+    - «Entrada» pasa a «Cuenta», «Métrica» a «Compás» e «Idioma» a «Idioma de pantalla».
+    - La versión de «acerca de» es `PIBOT_VER = 'v4.65'`.
+14. **Ayuda HTML** al día: Metales, Metal FM, EDIT P3 loop, filtro/drive, envíos, LFO loop, GLO P3 y las reglas de K1, tag y línea de ayuda.
+
+Verificado: 177/177 pruebas del núcleo; recorrido de las 27 pantallas con sus grupos, en es y en (sin rótulos encogidos ni texto sin traducir); grabación y prioridad del loop; persistencia del idioma; y una prueba funcional del loop en EDIT (macros, filtro, drive, restaurar a fábrica, envío de FX, destino de LFO y K1 fijo en GLO).

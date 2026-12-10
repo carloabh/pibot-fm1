@@ -1256,7 +1256,7 @@ render(4000);
   tap(PB.HOME); tap(PB.GLO); tap(PB.GLO); grp(1); render(100);
   const k4 = foot(3);
   turn(EN.K4, 1); render(100);
-  check("v4.61: GLO P2, K4 Idioma: cambia a inglés", k4 === "Idioma=español" && ex.web_pb_lang() === 1 && footT(3) === "Language=English", `${k4} → ${footT(3)}`);
+  check("v4.61: GLO P2, K4 Idioma: cambia a inglés", k4 === "Idioma=español" && ex.web_pb_lang() === 1 && footT(3) === "Lang.=English", `${k4} → ${footT(3)}`);
   png("v461-glo-en");
   tap(PB.HOME); tap(PB.ENV); render(100);
   const env = [0, 1, 2, 3].map((k) => footT(k).split("=")[0]);

@@ -31,7 +31,7 @@ add({'sí':'yes','no':'no','off':'off','abierto':'open','cerrado':'closed','bajo
 'sierra':'saw','cuadr.':'square','aleat.':'random','corte':'cutoff','afinación':'pitch','paneo':'pan','eco':'echo','espacio':'space','libre':'free',
 'compás':'bar','acorde':'chord','nota':'note','nunca':'never','en vivo':'live','siempre':'always','pop':'pop','clásico':'classic','antes':'before',
 'repartida':'spread','repart.':'spread','después':'after','altern.':'altern.','mediant.':'mediant.','neoclás.':'neoclass.','bloque':'block','rasgueo':'strum',
-'arriba':'up','abajo':'down','ar-ab':'up-dn','arriba-abajo':'up-down','azar':'random','acústica':'acoustic','cuarto':'room','escobillas':'brushes',
+'arriba':'up','abajo':'down','ar-ab':'up-dn','arriba-abajo':'up-down','azar':'random','acústica':'acoustic','Acústica':'Acoustic','Lo-fi':'Lo-fi','Cuarto':'Room','Escobillas':'Brushes','Electro':'Electro','Tambores':'Toms','Estilo':'Style','cuarto':'room','escobillas':'brushes',
 'tambores':'toms','electro':'electro','lo-fi':'lo-fi','808':'808','repite':'repeats','se detiene':'stops','detiene':'stops','sin cuenta':'none','fijo':'fixed',
 'tono':'key','personal':'personal','directa':'direct','fuerte':'strong','suave':'soft','media':'medium','cada 2':'every 2','cada 3':'every 3','cada 4':'every 4',
 '1º':'1st','alterna':'alternate','fund.':'root','1ª':'1st','2ª':'2nd','3ª':'3rd','otro':'other','en uso':'in use','estilo':'style','elegido aquí':'set here',
@@ -48,7 +48,7 @@ add({'sí':'yes','no':'no','off':'off','abierto':'open','cerrado':'closed','bajo
 add({'Piano':'Piano','EP':'EP','Pad':'Pad','Órgano':'Organ','Cuerdas':'Strings','Pluck':'Pluck','Campana':'Bell','Drone':'Drone',
 'Cola':'Grand','Vertical':'Upright','Íntimo':'Intimate','Síntesis':'Synth','Limpio':'Clean','Oscuro':'Dark','Lo-fi':'Lo-fi','Cálido':'Warm','Vidrio':'Glass',
 'Nube':'Cloud','Jazz':'Jazz','Iglesia':'Church','Suave':'Soft','Rock':'Rock','Solo':'Solo','Lentas':'Slow','Pizz':'Pizz','Arpa':'Harp','Kalimba':'Kalimba',
-'Seco':'Dry','Tubular':'Tubular','Celesta':'Celesta','Gamelán':'Gamelan','Órbita':'Orbit','Tierra':'Earth','Coral':'Choir','Viento':'Wind','Steinway B':'Steinway B',
+'Seco':'Dry','Tubular':'Tubular','Celesta':'Celesta','Gamelán':'Gamelan','Órbita':'Orbit','Tierra':'Earth','Coral':'Choir','Viento':'Wind','Steinway B':'Steinway B','Metales':'Brass','Subida':'Scoop','Grano':'Grain','Fairlight':'Fairlight','Sintética':'Synth','Stab':'Stab','Metal FM':'FM Brass','ACERCA DE':'ABOUT','acerca de':'about','glo|Versión':'Version','glo|Base':'Based on','glo|Autor':'Author','glo|Código':'Code','glo|Gracias':'Thanks','Idioma':'Lang.','Idioma de pantalla':'Screen language','Copiar':'Copy','Fijar':'Lock','Pre-ret':'Pre-dly','Cuenta':'Count','Compás':'Meter','Nombre':'Names','Can. A':'Ch C','Can. M':'Ch M','Instr.':'Instr.','Envío':'Send','Corte':'Cutoff','Reson.':'Reson.','Vibrato':'Vibrato','Ondula':'Wobble','Jazzy':'Jazzy','Seca':'Dry','Brillante':'Bright','Corno':'Horn',
 'muestras · vertical Knight':'samples · Knight upright'})
 # --- secciones y canciones ---
 add({'Verso':'Verse','Coro':'Chorus','Puente':'Bridge','Pre':'Pre','Intro':'Intro','Outro':'Outro','Trans.':'Trans.','Coda':'Coda','Demo pivote':'Pivot demo',
@@ -126,6 +126,16 @@ T = [
 ['{} (dos pulsos)','{} (two beats)'],['fase: {}','phase: {}'],['instrumento: {}','target: {}'],['sobre {}','over {}'],['{} Hz en Do central','{} Hz at middle C'],['teclado · {}','keyboard · {}'],
 ['el gajo {}','the {} slice'],['{} · última parte','{} · last part'],['vuelta {}','pass {}'],['idea {}','idea {}'],['canción {}','song {}'],['fuerza {}','vel {}'],['gajo · {}','slice {}'],['toma · {}','take {}'],['{} partes','{} parts'],['en {}','in {}'],['{} justo','{} on beat'],
 ]
+W.update({'ALGORITHM variante':'ALGORITHM variant','SEL+ALGORITHM fábrica':'SEL+ALGORITHM factory','SELECT drive':'SELECT drive','SELECT macros':'SELECT macros',
+'SELECT filtro':'SELECT filter','drive':'drive','FM 2 op.':'FM 2 op.','FM 6 op. · alg. 5':'FM 6 op. · alg. 5','síntesis':'synthesis','muestras · Knight':'samples · Knight','instr.':'instr.','nombre':'names',
+'GLO otra vez: siguiente página':'GLO again: next page','pulsos por minuto de toda la canción':'beats per minute, whole song','sube o baja toda la canción':'moves the whole song up or down',
+'repite: vuelve al inicio · detiene: para':'repeats: back to start · stops: ends','compases de cuenta antes de sonar':'count-in bars before playing','cómo se escriben los acordes':'how chords are spelled',
+'pulsos por compás de la canción':'beats per bar','clic en cada pulso':'click on every beat','la melodía no sale de la escala':'melody stays in the scale','canal MIDI de los acordes':'MIDI channel for chords',
+'canal MIDI de la melodía':'MIDI channel for melody','corre el teclado de la melodía':'shifts the melody keyboard','dibujo en pantalla mientras suena':'drawing on screen while playing','idioma de la pantalla':'screen language',
+'saturación antes del filtro':'saturation before the filter','SEL acordes ↔ melodía':'SEL chords ↔ melody','EDIT P3 loop':'EDIT P3 loop','PRESETS kit':'PRESETS kit','ritmo en HOME P3':'rhythm in HOME P3',
+'SELECT envíos':'SELECT sends','SEL+FX congela':'SEL+FX freezes','SELECT instrumento y fase':'SELECT instrument and phase','semitono':'semitone','sonido':'sound','filtro':'filter','LOOP':'LOOP','BATERÍA':'DRUMS','ACORDES':'CHORDS','MELODÍA':'MELODY','TODOS':'ALL',
+'K1 ← pasa bajos':'K1 ← low-pass','pasa altos →':'high-pass →','envíos':'sends','macros':'macros','saturación · SELECT macros':'saturation · SELECT macros','K2 estilo · OCT+ copia a todas':'K2 style · OCT+ copies to all','sin batería':'no drums','filtro fijo · SELECT drive':'fixed filter · SELECT drive'})
+T += [['filtro fijo de {}','fixed filter for {}'],['de fábrica: {}','factory: {}'],['OCT+ a la canción, tras parte {}','OCT+ to the song, after part {}']]
 json.dump({'_doc':'Textos de pantalla de πbot (prototipo y firmware). El código escribe en español; se traduce al dibujar. words: texto entero (o "pantalla|texto" cuando cambia según la pantalla). templates: [español, inglés], {} = parte variable, que a su vez se traduce.',
            'words':W,'templates':T}, open(os.path.join(os.path.dirname(__file__),'strings.json'),'w'), ensure_ascii=False, indent=1)
 print(len(W), len(T))
