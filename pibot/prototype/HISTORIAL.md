@@ -1004,3 +1004,25 @@ parámetros de Skiff, sin DSP nuevo (`pb_xsnd_set`).
   SEL + ALGORITHM la devuelve; Stab y Seca muestran sus diferencias.
 - **No verificado:** cómo suenan y cuánta CPU usan en el FM-1. El CRUSH y la LFO ya existen en Skiff, pero Metal FM
   usa FM6, que es el motor más pesado.
+
+## Port 37: comienzo limpio y GLO «primeros pasos» (decidido con Carlo)
+Carlo: la canción precargada («Demo pivote») confunde al empezar. Se acordó tener un comienzo limpio y una página de
+ayuda en GLO con los pasos para empezar, y nada más.
+- **Comienzo limpio:** al encender sin nada guardado, πbot abre la canción «Nueva». Tiene una sección vacía (Verso)
+  en C mayor, a 90 BPM, sin batería. El teclado toca desde el primer momento. La demo y las otras canciones de
+  fábrica siguen en SAVE › canciones. Si hay un autoguardado, se abre eso, como antes.
+- **Núcleo:** función nueva `pv_song_clean`, con 4 pruebas (ahora son 181).
+- **GLO P3 «primeros pasos»:** ocho pasos numerados, sin perillas. «Acerca de» pasa a P4.
+  1. Blanca: un acorde de la tonalidad
+  2. Blanca + negra: 7, 9, sus4, inversión…
+  3. SEQ, REC: escribe tus acordes
+  4. PLAY: escucha la canción
+  5. HOME, en +: OCT+ agrega una sección
+  6. HOME K3: la tonalidad de la sección
+  7. SAVE P2 plantillas · P3 generador
+  8. EDIT el sonido · FX los efectos
+- Los textos están en inglés en `build_strings.py`. La fuente no tiene « », así que el paso 5 va sin comillas.
+- **Pruebas:** el arranque limpio (una sección vacía, sin batería; la primera blanca toca C), las 4 páginas de GLO y
+  el recorrido en inglés. Las pruebas que suponían la demo al encender ahora la cargan desde SAVE.
+- **Pendiente en el prototipo:** el prototipo todavía abre «Demo pivote» y no tiene la página de pasos. Hay que
+  llevarle `pv_song_clean` y GLO P3 la próxima vez que se compile.

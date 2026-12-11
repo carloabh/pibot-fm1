@@ -66,7 +66,7 @@ static struct {
     uint8_t spage, scur, tsel;               /* SAVE: la página, la canción y la plantilla elegidas */
     uint8_t sel_down;                        /* SEL apretado: desde sel_t; al soltar sin usarlo, cambia el teclado */
     uint32_t sel_t;
-    uint8_t gpage;                           /* GLO: 0 canción, 1 interpretación, 2 acerca de */
+    uint8_t gpage;                           /* GLO: 0 canción, 1 interpretación, 2 primeros pasos (Port 37), 3 acerca de */
     int8_t transp;                           /* GLO: cuánto se transpuso la canción (sólo para mostrarlo) */
     uint32_t flash_until;                    /* al cambiar de página, el encabezado muestra las páginas un momento */
     uint8_t kill;                            /* borrar: "sí" puesto, OCT+ confirma */
@@ -577,8 +577,8 @@ static uint32_t pb_grp_count(void)
         return pu.epage < 3u ? 3u : 1u;          /* (Port 34, v4.65) sonido · filtro · drive; batería y bajo: uno */
     if (pu.scr == PB_PAR)
         return pb_pp()->ng;
-    if (pu.scr == PB_GLO)                       /* canción e interpretación: 2 grupos; acerca de: uno */
-        return pu.gpage == 2u ? 1u : 2u;
+    if (pu.scr == PB_GLO)                       /* canción e interpretación: 2 grupos; primeros pasos y acerca de: uno */
+        return pu.gpage >= 2u ? 1u : 2u;
     if (pu.scr == PB_SEQ)                       /* la sección y cada acorde: 3 grupos; "+" y la nueva, uno */
         return pb.seqnew ? 1u : pb.csel < (int)pb.song.prog[pb.sprog].n ? 3u : 1u;
     if (pu.scr == PB_PIVOT)
@@ -690,7 +690,7 @@ static int pb_fam_pages(const char *const **nm, uint32_t *nn, uint32_t *cur)
     static const char *const EDIT[5] = {"acordes", "melodía", "loop", "batería", "bajo"},
                              *const FX[4] = {"delay", "reverb", "mod.", "master"}, *const ENV[2] = {"amplitud", "filtro"},
                              *const LFO[2] = {"LFO 1", "LFO 2"}, *const ARP[2] = {"patrón", "detalle"},
-                             *const GLO[3] = {"canción", "interpret.", "acerca de"};
+                             *const GLO[4] = {"canción", "interpret.", "pasos", "acerca de"};   /* (Port 37) */
     if (pu.scr < PB_NSCR)
         *nm = PB_PAGE_NAME, *nn = PB_NSCR, *cur = pu.scr;
     else if (pu.scr == PB_SAVE)
@@ -702,7 +702,7 @@ static int pb_fam_pages(const char *const **nm, uint32_t *nn, uint32_t *cur)
     else if (pu.scr == PB_ARP)
         *nm = ARP, *nn = 2u, *cur = pu.apage;
     else if (pu.scr == PB_GLO)
-        *nm = GLO, *nn = 3u, *cur = pu.gpage;
+        *nm = GLO, *nn = 4u, *cur = pu.gpage;
     else
         return 0;
     *cur %= *nn;
@@ -718,8 +718,8 @@ static void pb_head(const char *name, const char *ctx, const char *right, uint16
                               : pu.scr == PB_PAR ? pu.ppage : pu.scr == PB_ARP ? pu.apage : pu.scr));
         if (pu.scr == PB_ARP)
             pg[3] = '2';
-        if (pu.scr == PB_GLO)                            /* (v4.64) */
-            pg[3] = '3';
+        if (pu.scr == PB_GLO)                            /* (v4.64; Port 37: cuatro) */
+            pg[3] = '4';
         if (pu.scr == PB_EDIT)
             pg[3] = '5';
         if (pu.scr == PB_PAR)
@@ -1649,14 +1649,33 @@ static uint32_t pb_meter_mute(char *b, uint32_t full)
 #endif
 static void pb_draw_glo(void)
 {
-    static const char *const NAME[3] = {"canción", "interpretación", "acerca de"};
+    static const char *const NAME[4] = {"canción", "interpretación", "primeros pasos", "acerca de"};
     pb_grow R[8];
     uint32_t i, n, G = pb_grp();
     int32_t y = 40;
     const char *help = 0;
     char b[64];
-    pb_head("GLO", NAME[pu.gpage % 3u], 0, PB_GRAY);
-    if (pu.gpage == 2u) {                         /* (v4.64) acerca de: la firma, la versión y los créditos */
+    pb_head("GLO", NAME[pu.gpage % 4u], 0, PB_GRAY);
+    if (pu.gpage == 2u) {                         /* (Port 37) primeros pasos: lo mínimo para empezar, en orden */
+        static const char *const STEP[8] = {"Blanca: un acorde de la tonalidad",
+                                            "Blanca + negra: 7, 9, sus4, inversión…",
+                                            "SEQ, REC: escribe tus acordes",
+                                            "PLAY: escucha la canción",
+                                            "HOME, en +: OCT+ agrega una sección",
+                                            "HOME K3: la tonalidad de la sección",
+                                            "SAVE P2 plantillas · P3 generador",
+                                            "EDIT el sonido · FX los efectos"};
+        for (i = 0; i < 8u; i++) {
+            b[0] = (char)('1' + i);
+            b[1] = 0;
+            pb_text(12, y, &AF_S, b, PB_ACC, PB_BG, 'l');
+            pb_clip(26, y, &AF_S, STEP[i], PB_INK, PB_BG, 206);
+            y += 19;
+        }
+        pb_hint("GLO otra vez: siguiente página", PB_GRAY);
+        return;
+    }
+    if (pu.gpage == 3u) {                         /* (v4.64) acerca de: la firma, la versión y los créditos */
         static const char *const ROW[5][2] = {{"Versión", ""}, {"Base", "Skiff (fork)"}, {"Autor", "Carlo Alarcón"},
                                              {"Código", "carloabh/pibot-fm1"}, {"Gracias", "Skiff · JAZZY"}};
         uint32_t k, r, j;
@@ -4953,7 +4972,7 @@ static void pb_seq_oct(int d)
 /* GLO: canción K1 tempo · K2 transponer · K3 al terminar; grupo 2: K2 nombres · K3 métrica. Interpretación: K1 metrónomo */
 static void pb_glo_turn(uint32_t k, int32_t d, uint32_t g)
 {
-    if (pu.gpage == 2u)                           /* (v4.64) acerca de: sin perillas */
+    if (pu.gpage >= 2u)                           /* (v4.64) primeros pasos y acerca de: sin perillas */
         return;
     if (pu.gpage == 1u) {
         if (k == 1u)                              /* el metrónomo (pb_tick, con el clic de Skiff); K1 en los dos grupos */
@@ -5545,7 +5564,7 @@ static void pibot_input(void)
         }
         else if (b == B_GLO) {                    /* GLO: canción ↔ interpretación */
             if (pu.scr == PB_GLO)
-                pu.gpage = (uint8_t)((pu.gpage + 1u) % 3u);   /* (v4.64) canción › interpretación › acerca de */
+                pu.gpage = (uint8_t)((pu.gpage + 1u) % 4u);   /* canción › interpretación › primeros pasos › acerca de */
             else {
                 pb.seq = pb.rec = 0;
                 pu.scr = PB_GLO;

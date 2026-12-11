@@ -1536,7 +1536,7 @@ static void pibot_boot(void)
         pb.kind[PB_BLACK_NOTE[i]] = 'b';
         pb.idx[PB_BLACK_NOTE[i]] = (int8_t)i;
     }
-    pv_factory_load(0, &pb.song);
+    pv_song_clean(&pb.song);                 /* (Port 37) el comienzo limpio; las de fábrica, en SAVE */
     pl_boot();                               /* (Port 30) el LOOP, vacío */
     host_tracks_init();                      /* pistas vacías: el secuenciador de Skiff no toca nada propio */
     pb_snd_apply(0);                         /* (Port 21) los sonidos de fábrica (pibot_ui.c pb_snd: Piano y Viento), */

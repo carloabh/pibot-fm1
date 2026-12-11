@@ -459,6 +459,22 @@ int main(void) {
         CHECK(strcmp(f.prog[0].name, "Verso") == 0 && strcmp(f.prog[1].name, "Puente") == 0, "fábrica con nombres de la lista: %s %s", f.prog[0].name, f.prog[1].name);
     }
 
+    /* (port 37) el comienzo limpio: una sección vacía en C mayor, sin batería; tocarla no da acordes ni se cuelga */
+    {
+        static pv_song cs;
+        static pv_player cq;
+        int t3, ch3 = 0;
+        pv_song_clean(&cs);
+        CHECK(cs.nprog == 1 && cs.npart == 1 && cs.prog[0].n == 0 && cs.prog[0].role == PV_R_VERSO, "limpia: 1 sección vacía");
+        CHECK(cs.part[0].key.tonic == 0 && cs.part[0].key.mode == PV_MAJOR && cs.part[0].drum == 0 && cs.bpm == 90, "limpia: C mayor, sin batería, 90");
+        CHECK(strcmp(cs.prog[0].name, "Verso") == 0 && strcmp(cs.name, "Nueva") == 0, "limpia: %s · %s", cs.prog[0].name, cs.name);
+        pv_player_start(&cq, &cs, 0);
+        for (t3 = 0; t3 < 400; t3++)
+            if (pv_player_tick(&cq) & PV_EV_CHORD)
+                ch3++;
+        CHECK(ch3 == 0, "limpia: sin acordes al tocarla (%d)", ch3);
+    }
+
     printf("%d/%d pruebas OK\n", total - fails, total);
     printf("Demo: %s\n", seq);
     return fails ? 1 : 0;

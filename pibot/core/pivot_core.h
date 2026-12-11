@@ -289,6 +289,7 @@ int  pv_template_apply(pv_song *s, int t, pv_key key);
 /* ---------- Canciones de fábrica ---------- */
 int  pv_factory_count(void);
 void pv_factory_load(int i, pv_song *out);
+void pv_song_clean(pv_song *out);           /* (port 37) una sección vacía en C mayor, sin batería */
 
 /* ================= Generador procedural (pivot_gen.c) =================
  * Estilos de género y de artista: vocabulario con pesos, preferencias de salto y reglas por rol.

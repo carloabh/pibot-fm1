@@ -115,6 +115,17 @@ add({  # (Port 34, v4.65) lo que el recorrido en inglés encontró sin traducir
 'bajo':'bass','BAJO':'BASS','sala':'room','salón':'hall','shimmer':'shimmer','coro':'chorus','flanger':'flanger','ensamble':'ensemble',
 'ping-pong':'ping-pong','cinta':'tape','Leslie':'Leslie','Vibrato':'Vibrato','Lo-fi':'Lo-fi','Drive':'Drive','loop':'loop',
 })
+add({  # (Port 37) GLO P3 primeros pasos y el comienzo limpio
+'primeros pasos':'first steps','Nueva':'New',
+'Blanca: un acorde de la tonalidad':'White key: a chord of the key',
+'Blanca + negra: 7, 9, sus4, inversión…':'White + black key: 7, 9, sus4, inversion…',
+'SEQ, REC: escribe tus acordes':'SEQ, REC: write your chords',
+'PLAY: escucha la canción':'PLAY: hear the song',
+'HOME, en +: OCT+ agrega una sección':'HOME, on +: OCT+ adds a section','pasos':'steps',
+'HOME K3: la tonalidad de la sección':'HOME K3: the section\'s key',
+'SAVE P2 plantillas · P3 generador':'SAVE P2 templates · P3 generator',
+'EDIT el sonido · FX los efectos':'EDIT the sound · FX the effects',
+})
 T = [
 ['{} semitonos','{} semitones'],['{} compases','{} bars'],['1 compás','1 bar'],['{} comp','{} bar'],['{} comp.','{} bar'],['{} tiempos','{} beats'],['1 tiempo','1 beat'],
 ['{} ms a {} BPM','{} ms at {} BPM'],['cola {}','tail {}'],['{}× en la canción','{}× in the song'],['está {} veces en la canción','{} times in the song'],

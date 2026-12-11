@@ -10,7 +10,7 @@ progresiones por estilo, batería curada por estilo y métrica, melodía encima.
 ## Dónde está cada cosa
 - `core/`: el núcleo musical en C99, sin malloc ni libc (acordes, voicing, partes, modulación, generador,
   batería, métrica). Es la fuente de verdad musical. Pruebas: `cc -std=c99 -Wall -O1 -o /tmp/tc tests/test_core.c
-  core/pivot_core.c core/pivot_gen.c core/pivot_drum.c && /tmp/tc` (177 pruebas, deben pasar todas).
+  core/pivot_core.c core/pivot_gen.c core/pivot_drum.c && /tmp/tc` (181 pruebas, deben pasar todas).
 - `prototype/`: el prototipo de navegador (v4.65). `pibot.html` se abre directo; `index.src.html` es su interfaz
   (JS) y `wasm_api.c` el puente al núcleo. Es la referencia de comportamiento y diseño de cada pantalla.
   `HISTORIAL.md` explica cada versión y por qué.
@@ -42,4 +42,4 @@ Los avisos son pequeños: una línea corta y gris; nada de mensajes grandes. Men
 - Un cambio que Carlo notaría al tocar (respuesta de las teclas, qué hace un botón, qué muestra una pantalla):
   primero se le explica por qué y se le pregunta.
 - Todo cambio queda anotado en `pibot/prototype/HISTORIAL.md`.
-- Si se toca `pibot/core/`, las 177 pruebas tienen que seguir pasando.
+- Si se toca `pibot/core/`, las 181 pruebas tienen que seguir pasando.

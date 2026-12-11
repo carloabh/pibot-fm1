@@ -64,6 +64,14 @@ png("0-arranque");
 render(1300);
 check("a los 2,6 s se va sola", ex.web_pb_boot() === 0);
 png("1-inicio");
+// (Port 37) el comienzo limpio: una sección vacía (Verso) en C, sin batería; PLAY no toca acordes. Las pruebas que
+// siguen usan la demo de fábrica (SAVE › canciones 1), cargada como la carga SAVE
+{ const cs0 = (p) => { const m = new Uint8Array(mem.buffer); let e = p; while (m[e]) e++; return Buffer.from(m.subarray(p, e)).toString("utf8"); };
+check("al encender por primera vez: canción «Nueva», una sección vacía en C, sin batería", cs0(ex.web_pb_song_name()) === "Nueva" && ex.web_pb_npart() === 1 && ex.web_pb_tonic() === 0 && (ex.web_pb_part_drum(0) & 31) === 0, `${cs0(ex.web_pb_song_name())} ${ex.web_pb_npart()} partes`); }
+keyDown(WHITE[0]); render(300);
+{ const c0 = last(); check("… y la 1ª blanca ya toca C (el teclado no necesita canción)", c0.length >= 3 && c0[0] % 12 === 0, JSON.stringify(c0)); }
+keyUp(WHITE[0]); render(600);
+ex.web_pb_factory(0); render(200);
 
 // ---- una blanca: el acorde del grado I de la tonalidad de la parte
 const tonic = ex.web_pb_tonic();
@@ -1313,10 +1321,13 @@ render(4000);
   const p = [ex.web_pb_gpage()]; png("glo-p1");
   const t0 = foot(0); grp(1); const t1 = foot(0); png("glo-p1-g2"); grp(0);
   tap(PB.GLO); p.push(ex.web_pb_gpage()); const m0 = foot(0); grp(1); const m1 = foot(0); turn(EN.K3, 1); render(60); png("glo-p2-ayuda"); turn(EN.K3, -1); grp(0);
-  tap(PB.GLO); p.push(ex.web_pb_gpage()); render(100); png("glo-p3");
+  tap(PB.GLO); p.push(ex.web_pb_gpage()); render(100); png("glo-p3-pasos");
+  const emptyP = [0, 1, 2, 3].every((k) => foot(k) === "=");
+  tap(PB.GLO); p.push(ex.web_pb_gpage()); render(100); png("glo-p4");
   const empty = [0, 1, 2, 3].every((k) => foot(k) === "=");
   tap(PB.GLO); p.push(ex.web_pb_gpage());
-  check("v4.64: GLO canción › interpretación › acerca de › canción", p.join() === "0,1,2,0", p.join());
+  check("Port 37: GLO canción › interpretación › primeros pasos › acerca de › canción", p.join() === "0,1,2,3,0", p.join());
+  check("Port 37: primeros pasos: sin perillas (sin pie)", emptyP);
   check("v4.65: K1 fijo en la página: Tempo en P1 y Metro en P2, en los dos grupos", t0.startsWith("Tempo=") && t1 === t0 && m0.startsWith("Metro=") && m1 === m0, `${t0} ${t1} ${m0} ${m1}`);
   check("v4.65: GLO acerca de no tiene perillas (sin pie)", empty);
   tap(PB.HOME); render(100);
@@ -1389,7 +1400,7 @@ render(4000);
   tap(PB.HOME); tap(PB.GLO); tap(PB.GLO); for (let i = 0; i < 4 && ex.web_pb_grp() !== 1; i++) { ex.web_enc(0, 1); render(80); }
   turn(EN.K4, 1); render(100);
   ex.web_pb_trmiss_clear();
-  for (const [b, n] of [[PB.HOME, 4], [PB.SEQ, 2], [PB.EDIT, 5], [PB.FX, 4], [PB.ENV, 2], [PB.LFO, 2], [PB.ARP, 2], [PB.GLO, 3], [PB.SAVE, 3]]) {
+  for (const [b, n] of [[PB.HOME, 4], [PB.SEQ, 2], [PB.EDIT, 5], [PB.FX, 4], [PB.ENV, 2], [PB.LFO, 2], [PB.ARP, 2], [PB.GLO, 4], [PB.SAVE, 3]]) {
     tap(PB.HOME); if (b !== PB.HOME) tap(b);
     for (let i = 0; i < n; i++) { render(1600); ex.web_pb_redraw(); grps(); for (const k of [EN.K1, EN.K2, EN.K3, EN.K4]) { turn(k, 1); ex.web_pb_redraw(); turn(k, -1); } tap(b); }
   }
