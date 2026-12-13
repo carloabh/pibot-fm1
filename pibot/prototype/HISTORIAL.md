@@ -1116,3 +1116,10 @@ ningún lado) y era difícil de controlar. Se acordó una mezcla en EDIT, sin pa
 - **Sin verificar en el aparato:** la conversión del volumen viejo del loop supone que la fuerza escala la amplitud en
   forma lineal; el oído lo dirá en el FM-1.
 - **Pendiente en el prototipo:** el prototipo todavía no tiene la mezcla.
+
+## Port 42: sin la portada de Skiff al encender (pedido por Carlo)
+- Al encender, Skiff mostraba su portada («Skiff», su versión, «on Felucca», sus autores) unos 0,43 s antes del logo de
+  πbot. Con πbot (`PIBOT`), `draw_splash` (ui_draw.c, marcado «(πbot)») deja la pantalla en negro ese rato: el
+  arranque, la espera y el teclado callado siguen igual; después viene el logo de πbot como antes.
+- Los créditos a Skiff siguen en GLO «acerca de» (Base: Skiff) y en el pie de la página del simulador.
+- **Prueba:** en el simulador, la pantalla al encender es lisa (con la portada de antes, la prueba falla).

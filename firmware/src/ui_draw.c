@@ -1221,6 +1221,12 @@ static void draw_splash(void)
     int32_t h = SPL_PAD - AF_M_CAP_Y + SPL_PITCH + AF_M.h;     /* a band: its two lines, the descenders in */
     int32_t lb = h - SPL_PAD - AF_M_CAP_H - AF_M_CAP_Y;         /* the bottom band's last line: its top */
     lcd_fill(0, 0, 240, 240, T_BG);
+#if PIBOT
+    (void)lb;                                    /* (πbot, Port 42) sin la portada de Skiff: la pantalla en negro mientras
+                                                  * arranca (430 ms); después, el logo de πbot. Los créditos siguen en GLO
+                                                  * «acerca de» y en el pie de la página */
+    return;
+#endif
     lcd_fill(SPL_X0, SPL_X0, SPL_SQ, SPL_SQ, T_RAISE);
     splash_band(SPL_X0, (uint32_t)h, SPL_PAD - AF_M_CAP_Y, SPLASH_LINES, AL_V, SPL_PAD,
                 SPL_PAD + SPL_PITCH + AF_M_CAP_H, "splash name + version SPL_PAD from the top");

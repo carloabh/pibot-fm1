@@ -57,6 +57,11 @@ const png = (name) => {
 };
 
 // ---- arranque
+{
+  const fb = new Uint16Array(mem.buffer, ex.web_screen(), 240 * 240);
+  png("00-encendido");
+  check("Port 42: al encender, sin la portada de Skiff (la pantalla lisa hasta el logo de πbot)", fb.every((v) => v === fb[0]));
+}
 render(1500);
 check("arranca en silencio", peak < 0.01, `pico ${peak.toFixed(3)}`);
 check("al encender: la pantalla de arranque", ex.web_pb_boot() === 1);
