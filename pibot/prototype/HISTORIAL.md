@@ -1026,3 +1026,26 @@ ayuda en GLO con los pasos para empezar, y nada más.
   el recorrido en inglés. Las pruebas que suponían la demo al encender ahora la cargan desde SAVE.
 - **Pendiente en el prototipo:** el prototipo todavía abre «Demo pivote» y no tiene la página de pasos. Hay que
   llevarle `pv_song_clean` y GLO P3 la próxima vez que se compile.
+
+## Port 38: el loop y la melodía comparten instrumento (decidido con Carlo)
+Carlo: grababa el loop oyendo la flauta de la melodía, y al reproducirlo sonaba la caja de música del loop. πbot es
+para registrar ideas (melodías sobre acordes), no para tocar en vivo, así que lo que se graba tiene que ser lo que
+suena después. Se acordó un solo instrumento para los dos.
+- **Un instrumento:** el loop suena siempre con el instrumento de la melodía. Su pista (la 5) es una copia de la de la
+  melodía (la 2): el motor, el preset y todos sus parámetros (macros, ENV, filtro, envíos, la LFO de πbot). Sigue en su
+  propia pista para que lo que se toca en vivo no le quite voces. Se copia cada cuadro, sólo si algo cambió
+  (`pl_snd_apply`).
+- **El teclado:** fuera del modo acorde toca siempre la melodía, en todas las pantallas.
+- **Dónde se cambia:** EDIT melodía, o PRESETS/ALGORITHM en LOOP. Es el mismo ajuste, y el aviso dice
+  «melodía y loop: …».
+- **EDIT:** queda en 4 páginas: acordes › melodía › batería › bajo. Ya no hay página «loop».
+- **FX:** los envíos son 3 (acordes, melodía, batería). El loop usa los de la melodía.
+- **LFO:** los destinos son acordes, melodía, batería y todos. «Melodía» mueve también el loop. Una LFO guardada con
+  destino «loop» pasa a «melodía».
+- **El volumen del loop** (LOOP K3) sigue aparte, para dejarlo más bajo que lo que se toca encima.
+- **Canciones guardadas:** el formato no cambia. El sonido del loop que tenían guardado (registro v6, `tl`; `pl.snd` en
+  el bloque del loop) ya no se lee: suenan con el de la melodía.
+- **Pruebas:** el loop copia la pista de la melodía (al encender, al editar una macro, con SEL + ALGORITHM, al moverle un
+  envío y después de encender otra vez), el teclado en EDIT melodía suena en la pista 2, PRESETS en LOOP cambia los
+  dos, EDIT P3 batería y P4 bajo, y los 3 envíos de FX.
+- **Pendiente en el prototipo:** el prototipo todavía tiene un sonido de loop aparte (Celesta) y la página EDIT loop.

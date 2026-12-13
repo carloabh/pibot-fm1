@@ -478,36 +478,36 @@ tap(EDITB);
 check("EDIT otra vez: la melodía, y el teclado pasa a melodía", ex.web_pb_mel() === 1 && ex.web_pb_snd(1) === 0x800);
 turn(PRESETS, -1); turn(PRESETS, 1);
 check("PRESETS en la melodía: vuelve a Viento (FLUTE de SAMPLE)", ex.web_pb_snd(1) === 0x800 && (ex.web_pb_trk_sound(1) & 0xFFFF) === 0x0204);
-// (Port 34, v4.65) EDIT P3: el loop, un instrumento más; el teclado en melodía toca con su sonido, en la pista 5
-tap(EDITB);
-check("EDIT P3: el loop (Campana · MUSIC BOX), el teclado en melodía", ex.web_pb_scr() === 7 && ex.web_pb_mel() === 1 && cstr(ex.web_pb_tag()) === "LOOP" && ex.web_pl(23) === 0x604, `${cstr(ex.web_pb_tag())} ${ex.web_pl(23).toString(16)}`);
+// (Port 38) el loop suena con el instrumento de la melodía: su pista (la 5) es una copia de la de la melodía
+check("Port 38: el loop tiene el sonido de la melodía (FLUTE de SAMPLE en la pista 5)", ex.web_pl(23) === (ex.web_pb_trk_sound(1) & 0xFFFF), `${ex.web_pl(23).toString(16)} ${ex.web_pb_trk_sound(1).toString(16)}`);
 {
   keyDown(WHITE[2]); render(200);
   const lv = ex.web_pb_voices(8), mv = ex.web_pb_voices(5);
   keyUp(WHITE[2]); render(600);
-  check("EDIT P3: el teclado suena en la pista del loop, no en la de la melodía", lv === 1 && mv === 0, `loop ${lv} melodía ${mv}`);
+  check("Port 38: en EDIT melodía el teclado suena en la pista de la melodía", lv === 0 && mv === 1, `loop ${lv} melodía ${mv}`);
   const f0 = cstr(ex.web_pb_foot(0));
-  turn(EN.K1, 2); render(60);
-  const ed = cstr(ex.web_pb_foot(0));
-  png("39a-edit-loop-editada");
+  turn(EN.K1, -3); render(60);
+  const ed = cstr(ex.web_pb_foot(0)), same = () => Array.from({ length: 150 }, (_, i) => i).every(i => ex.web_pb_tp(1, i) === ex.web_pb_tp(4, i));
+  check("Port 38: la macro editada en la melodía también queda en el loop", ed !== f0 && same(), ed);
+  png("39a-edit-melodia-editada");
   ex.web_buttons(SELMASK); render(60); ex.web_enc(ALGO, 1); render(80); ex.web_buttons(0); render(60);
-  check("v4.65: SEL + ALGORITHM devuelve las macros de fábrica (la variante no cambia)", cstr(ex.web_pb_foot(0)) === f0 && ed !== f0 && ex.web_pl(23) === 0x604 && cstr(ex.web_pb_toast()).startsWith("de fábrica:"), `${f0} → ${ed} → ${cstr(ex.web_pb_foot(0))} · ${cstr(ex.web_pb_toast())}`);
+  check("v4.65: SEL + ALGORITHM devuelve las macros de fábrica (la variante no cambia)", cstr(ex.web_pb_foot(0)) === f0 && ed !== f0 && ex.web_pb_snd(1) === 0x800 && same() && cstr(ex.web_pb_toast()).startsWith("de fábrica:"), `${f0} → ${ed} → ${cstr(ex.web_pb_foot(0))} · ${cstr(ex.web_pb_toast())}`);
 }
 tap(EDITB);
-check("EDIT P4: la batería (kit del estilo)", ex.web_pb_scr() === 7 && ex.web_pb_edit(0) === 0 && cstr(ex.web_pb_tag()) === "BATERÍA");
+check("EDIT P3: la batería (kit del estilo)", ex.web_pb_scr() === 7 && ex.web_pb_edit(0) === 0 && cstr(ex.web_pb_tag()) === "BATERÍA");
 turn(EN.K1, 1);
-check("EDIT P4 K1: kit Acústica (STD de Skiff) para todas las partes", ex.web_pb_edit(0) === 1 && ex.web_pb_edit(3) === 0 && cstr(ex.web_pb_toast()) === "batería: Acústica", cstr(ex.web_pb_toast()));
+check("EDIT P3 K1: kit Acústica (STD de Skiff) para todas las partes", ex.web_pb_edit(0) === 1 && ex.web_pb_edit(3) === 0 && cstr(ex.web_pb_toast()) === "batería: Acústica", cstr(ex.web_pb_toast()));
 turn(PRESETS, 1);
-check("PRESETS en P4: el kit siguiente (808: KIT 80)", ex.web_pb_edit(0) === 2 && ex.web_pb_edit(3) === 4, `${ex.web_pb_edit(3)}`);
+check("PRESETS en P3: el kit siguiente (808: KIT 80)", ex.web_pb_edit(0) === 2 && ex.web_pb_edit(3) === 4, `${ex.web_pb_edit(3)}`);
 const tn0 = ex.web_pb_edit(5);
 turn(EN.K2, 2);
-check("EDIT P4 K2: el tono de la batería", ex.web_pb_edit(5) === tn0 + 8, `${tn0} → ${ex.web_pb_edit(5)}`);
+check("EDIT P3 K2: el tono de la batería", ex.web_pb_edit(5) === tn0 + 8, `${tn0} → ${ex.web_pb_edit(5)}`);
 png("39-edit-bateria");
 turn(PRESETS, -2);
 check("PRESETS atrás: el kit del estilo otra vez", ex.web_pb_edit(0) === 0);
-// (Port 22) EDIT P5: el bajo en su pista; el teclado vuelve a acordes para escucharlo
+// (Port 22) EDIT P4: el bajo en su pista; el teclado vuelve a acordes para escucharlo
 tap(EDITB);
-check("EDIT P5: el bajo (de fábrica: Cuerda, PICK BASS de FM6, en la pista 3)", ex.web_pb_mel() === 0 && ex.web_pb_bass() === (1 << 16 | 0x100) && (ex.web_pb_trk_sound(2) & 0xFFFF) === 0x0C0C, `${ex.web_pb_bass().toString(16)} ${ex.web_pb_trk_sound(2).toString(16)}`);
+check("EDIT P4: el bajo (de fábrica: Cuerda, PICK BASS de FM6, en la pista 3)", ex.web_pb_mel() === 0 && ex.web_pb_bass() === (1 << 16 | 0x100) && (ex.web_pb_trk_sound(2) & 0xFFFF) === 0x0C0C, `${ex.web_pb_bass().toString(16)} ${ex.web_pb_trk_sound(2).toString(16)}`);
 png("39b-edit-bajo");
 keyDown(WHITE[0]); render(300);
 check("el bajo suena en su pista y los acordes sin él", ex.web_pb_voices(6) === 1 && chordVoices() === last().length - 1, `bajo ${ex.web_pb_voices(6)} acordes ${chordVoices()} de ${last().length}`);
@@ -611,11 +611,13 @@ const sd0 = ex.web_tp(0, PDLY);
 turn(EN.K3, 3);
 check("FX delay, envíos: K2 acordes (de partida), K3 cuánto manda", cstr(ex.web_pb_foot(1)) === "Instr.=acordes" && ex.web_tp(0, PDLY) > sd0, `${cstr(ex.web_pb_foot(1))} ${sd0} → ${ex.web_tp(0, PDLY)}`);
 {
-  const sl0 = ex.web_tp(4, PDLY);
-  turn(EN.K2, 2); turn(EN.K3, 2);
-  check("v4.65: K2 elige el loop y K3 mueve su envío (la pista 5); K1 sigue siendo el tipo", cstr(ex.web_pb_foot(1)) === "Instr.=loop" && ex.web_tp(4, PDLY) > sl0 && cstr(ex.web_pb_foot(0)).startsWith("Tipo="), `${cstr(ex.web_pb_foot(1))} ${sl0} → ${ex.web_tp(4, PDLY)} ${cstr(ex.web_pb_foot(0))}`);
-  png("32a-fx-envio-loop");
-  turn(EN.K3, -2); turn(EN.K2, -2);
+  const sl0 = ex.web_tp(4, PDLY), sm0 = ex.web_tp(1, PDLY);
+  turn(EN.K2, 1); turn(EN.K3, 2); render(60);
+  check("Port 38: K2 elige la melodía y K3 mueve su envío; el loop (pista 5) lo sigue; K1 sigue siendo el tipo", cstr(ex.web_pb_foot(1)) === "Instr.=melodía" && ex.web_tp(1, PDLY) > sm0 && ex.web_tp(4, PDLY) === ex.web_tp(1, PDLY) && cstr(ex.web_pb_foot(0)).startsWith("Tipo="), `${cstr(ex.web_pb_foot(1))} ${sl0} → ${ex.web_tp(4, PDLY)} ${cstr(ex.web_pb_foot(0))}`);
+  turn(EN.K2, 2);
+  check("Port 38: los envíos son tres (acordes, melodía, batería): K2 da la vuelta", cstr(ex.web_pb_foot(1)) === "Instr.=acordes", cstr(ex.web_pb_foot(1)));
+  png("32a-fx-envio-melodia");
+  turn(EN.K2, 1); turn(EN.K3, -2); turn(EN.K2, -1); render(60);
 }
 png("32-fx-delay");
 tap(FXB);
@@ -1081,7 +1083,15 @@ render(4000);
   check("LOOP: sin loop, nada que guardar ni tocar", ex.web_pl(0) === 0 && ex.web_pl(1) === 0);
   goScr(3);
   check("LOOP: HOME P4 es el loop (la rueda)", ex.web_pb_scr() === 3 && ex.web_pl(6) === 0, `pantalla ${ex.web_pb_scr()}`);
-  check("LOOP: el sonido de fábrica es Campana · MUSIC BOX en la pista 5", ex.web_pl(13) === 0x601 && ex.web_pl(23) === 0x604, ex.web_pl(23).toString(16));
+  check("Port 38: el loop suena con el instrumento de la melodía (pista 5 = pista 2)", ex.web_pl(23) === (ex.web_pb_trk_sound(1) & 0xFFFF), `${ex.web_pl(23).toString(16)} ${ex.web_pb_trk_sound(1).toString(16)}`);
+  {
+    const s0 = ex.web_pb_snd(1);
+    turn(PRESETS, 1); render(100);
+    check("Port 38: PRESETS en LOOP cambia el instrumento de la melodía y del loop, y lo dice", ex.web_pb_snd(1) !== s0 && ex.web_pl(23) === (ex.web_pb_trk_sound(1) & 0xFFFF) && cstr(ex.web_pb_toast()).startsWith("melodía y loop: "), cstr(ex.web_pb_toast()));
+    png("loop-presets");
+    turn(PRESETS, -1); render(100);
+    check("Port 38: … y vuelve", ex.web_pb_snd(1) === s0 && ex.web_pl(23) === (ex.web_pb_trk_sound(1) & 0xFFFF));
+  }
   png("loop-rueda-vacia");
 
   // grabar una toma de canción: Verso, vuelta 1
@@ -1365,11 +1375,12 @@ render(4000);
   tap(PB.HOME); render(100);
 }
 
-// ---- (Port 35) el sonido del loop (macros, envío, ENV: los parámetros de su pista) va en el autoguardado ----
+// ---- (Port 35) el sonido (macros, envío, ENV: los parámetros de cada pista) va en el autoguardado; (Port 38) el loop,
+// copia de la melodía ----
 {
   const PB = { EDIT: 4, HOME: 6 };
-  tap(PB.HOME); tap(PB.EDIT); tap(PB.EDIT); tap(PB.EDIT); render(100);
-  const isLoop = cstr(ex.web_pb_tag()) === "LOOP";
+  tap(PB.HOME); tap(PB.EDIT); tap(PB.EDIT); render(100);
+  const isLoop = cstr(ex.web_pb_tag()) === "MELODÍA";
   turn(EN.K1, -5); turn(EN.K2, 4); render(100);
   tap(PB.HOME); tap(PB.EDIT); render(100); turn(EN.K1, 3); turn(EN.K3, -2);   // y las macros de acordes (el mismo error)
   tap(PB.HOME); render(4500);
@@ -1390,7 +1401,8 @@ render(4000);
   if (e3._initialize) e3._initialize();
   e3.web_nor_erase(); e3.web_boot();
   const ed = lp.filter((v, i) => v !== e3.web_pb_tp(T[i >> 8], i & 255)).length;
-  check("Port 35: el sonido editado del loop y de los acordes (macros) sigue igual al encender otra vez", isLoop && ed > 0 && dif.length === 0, `${ed} editados; ${dif.join(" ")}`);
+  const mirror = Array.from({ length: 150 }, (_, i) => i).every(i => e2.web_pb_tp(1, i) === e2.web_pb_tp(4, i));
+  check("Port 35: el sonido editado de la melodía (y el loop) y de los acordes sigue igual al encender otra vez", isLoop && ed > 0 && dif.length === 0 && mirror, `${ed} editados; ${dif.join(" ")}`);
 }
 
 // ---- (Port 34, v4.65) en inglés, todas las pantallas, páginas y grupos: ningún texto sin traducir (TRMISS) ----

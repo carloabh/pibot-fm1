@@ -233,7 +233,7 @@ static void pb_store_use(void)                   /* lo leído pasa a ser la canc
             pb_lfo[i].rate %= PB_NLRATE;
             pb_lfo[i].depth = pb_lfo[i].depth > 100u ? 100u : pb_lfo[i].depth;
             pb_lfo[i].dest %= PB_NLD;
-            pb_lfo[i].tgt %= 5u;                  /* (Port 34) 4: el loop */
+            pb_lfo[i].tgt = (uint8_t)(pb_lfo[i].tgt % 5u == 4u ? 1u : pb_lfo[i].tgt % 5u);   /* (Port 38) el loop (4): la melodía */
             pb_lfo[i].sync %= 3u;
         }
     }
@@ -324,11 +324,9 @@ static void pb_store_sounds(void)
     pb_snd_apply(0);
     pb_snd_apply(1);
     pb_bass_apply();
-    pl_snd_apply();                              /* (Port 30) el sonido del loop */
     for (i = 0; i < 3u; i++)                     /* dentro de los rangos de Skiff */
         pb_st_tp_load(&trk[PB_ST_TRK[i]], pb_strec.tp[i]);
-    if (pb_strec.ver >= 6u)                       /* (Port 35) el loop; las de antes: el de fábrica de su variante */
-        pb_st_tp_load(&trk[PB_LOOP_TRK], pb_strec.tl);
+    pl_snd_apply();                              /* (Port 38) el loop: el de la melodía (lo guardado en tl no se lee) */
     for (i = 0; i < sizeof PB_ST_G; i++)
         song.g[PB_ST_G[i]] = (int16_t)clamp(pb_strec.gp[i], GP[PB_ST_G[i]].min, GP[PB_ST_G[i]].max);
     song.g[G_BPM] = pb.song.bpm;

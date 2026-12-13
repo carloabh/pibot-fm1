@@ -53,7 +53,7 @@ secuenciador y su interfaz por los de πbot.
 | Viento | SAMPLE FLUTE (melodía de fábrica) / SAX, WHEEL SOFT FLUTE / CLARINET, ANALOG SYNTH BRASS |
 | Solista | ANALOG NEON LEAD / SAW LEAD, LOFI PULSE LD, VOICE VOX LEAD |
 | Bajo (pista 3, EDIT P4) | FM6 PICK BASS (de fábrica), PHYS UPRIGHT; ANALOG SUB / SQR / NIGHT BASS, LOFI TRI BASS; FM6 FM BASS / DARK MATTER, PHASE PD BASS; WHEEL PEDAL BASS; o con los acordes |
-| Loop (pista 5, HOME P4) | Campana SAMPLE MUSIC BOX (de fábrica); cualquier sonido de la melodía con PRESETS/ALGORITHM |
+| Loop (pista 5, HOME P4) | (Port 38) el mismo instrumento de la melodía: su pista es una copia de la pista 2; PRESETS/ALGORITHM en LOOP cambian los dos |
 | Batería | DRUM (kits de Skiff); los 13 estilos curados de πbot mandan las notas GM |
 
 ## Decisiones abiertas

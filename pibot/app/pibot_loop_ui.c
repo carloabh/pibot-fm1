@@ -242,31 +242,22 @@ static void pl_dur_txt(uint32_t d, char *b)
 }
 
 /* ------------------------------------------------------------ el sonido --- */
-static void pl_snd_apply(void)               /* PRESETS y ALGORITHM en LOOP: una familia y variante de la melodía */
+/* (Port 38) el loop suena con el instrumento de la melodía: su pista es una copia de la de la melodía (el motor y todos
+ * sus parámetros: preset, macros, ENV, filtro, envíos, la LFO de πbot). Cada cuadro (pibot_input) y al cambiar de
+ * sonido; sólo escribe si algo cambió. Su volumen propio va en la fuerza de las notas (pl.vol), no en la pista */
+static void pl_snd_apply(void)
 {
-    const pb_pre *P;
+    const track_t *m = &trk[PB_MEL_TRK];
     track_t *t = &trk[PB_LOOP_TRK];
-    int32_t lv;
-    pl.snd.fam %= PB_NFAM;
-    pl.snd.var %= PB_FAMS[pl.snd.fam].n;
-    P = &PB_FAMS[pl.snd.fam].v[pl.snd.var];
-    if (t->eng_req % NENGINES != P->eng)
-        set_engine_of(t, P->eng);
-    apply_preset_to(t, P->pre);
-    if (P->x == PB_X_LEAD)
-        pb_lead_set(t);
-    if (P->x == PB_X_VPAD)
-        pb_vpad_set(t);
-    pb_xsnd_set(t, P->x);                        /* (Port 36) Metales, Metal FM */
-    if (P->eng == PB_VOX && !t->p[P_E2])
-        t->p[P_E1] = t->p[P_E0];
-    if (P->x != PB_X_LEAD)
-        t->p[P_VOICE] = V_POLY;
-    t->p[P_AMODE] = 0;
-    lv = PB_LV_MEL + P->lv;
-    t->p[P_LEVEL] = (int16_t)(lv < 1 ? 1 : lv > 127 ? 127 : lv);
-    pb_env_load(2u);                             /* (Port 34) la envolvente que esta familia ya tenía en el loop */
-    pb_fac_take(2u);                             /* (Port 34) sus macros de fábrica (EDIT P3) */
+    if (t->eng_req != m->eng_req || t->preset != m->preset) {   /* el preset, con lo que carga fuera de p (FM6: su patch) */
+        if (t->eng_req != m->eng_req)
+            set_engine_of(t, m->eng_req % NENGINES);
+        apply_preset_to(t, m->preset);
+    }
+    if (memcmp(t->p, m->p, sizeof t->p)) {
+        memcpy(t->p, m->p, sizeof t->p);
+        t->p[P_AMODE] = 0;                       /* (el ARP es el de πbot, no el de la pista) */
+    }
 }
 static void pl_hear_note(uint32_t note, uint32_t vel, uint32_t ms)   /* se escucha (fuera de la canción) */
 {
@@ -286,24 +277,14 @@ static void pl_hear(int s, uint32_t i)       /* loopHear: la nota de la vuelta q
     v = (uint32_t)N->v * pl.vol / 100u;
     pl_hear_note(pl_pitch(N->n, pl.km[s], pb.song.part[part].key), v < 19u ? 19u : v, d < 120u ? 120u : d > 600u ? 600u : d);
 }
-static void pl_snd_turn(uint32_t fam, int32_t d)
+static void pl_snd_turn(uint32_t fam, int32_t d)   /* (Port 38) PRESETS y ALGORITHM en LOOP: el de la melodía, el mismo */
 {
-    char t[48] = "loop: ";
-    if (fam) {
-        pl.snd.fam = (uint8_t)((((int32_t)pl.snd.fam + d) % (int32_t)PB_NFAM + (int32_t)PB_NFAM) % (int32_t)PB_NFAM);
-        pl.snd.var = 0;
-    } else {
-        int32_t n = PB_FAMS[pl.snd.fam].n;
-        pl.snd.var = (uint8_t)((((int32_t)pl.snd.var + d) % n + n) % n);
-    }
+    char t[48] = "melodía y loop: ";
+    pb_snd_step(1u, (int)fam, d);
     pl_snd_apply();
-    strcat(t, PB_FAMS[pl.snd.fam].name);
+    strcat(t, PB_FAMS[pb_snd[1].fam].name);
     strcat(t, " · ");
-    {
-        const pb_pre *P = &PB_FAMS[pl.snd.fam].v[pl.snd.var];
-        strncat(t, P->x == PB_X_LEAD ? "GLIDE LEAD" : P->x == PB_X_VPAD ? "VOX PAD" : ENGINES[P->eng]->presets[P->pre].name,
-                sizeof t - strlen(t) - 1u);
-    }
+    strncat(t, pb_snd_preset_name(1u), sizeof t - strlen(t) - 1u);
     pb_toast(t);
     pl_hear_note(72, 76, 350);
 }

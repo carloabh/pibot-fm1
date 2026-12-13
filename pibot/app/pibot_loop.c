@@ -33,7 +33,7 @@ static struct {
     uint16_t off[PL_NSLOT], used;            /* dónde empieza cada uno en pool (en orden); cuántas hay en total */
     pl_note pool[PL_NMAX];
     uint8_t follow, vol, qs, qg;             /* sigue el tono, volumen 0..100, cuantizar: intensidad %, grilla */
-    struct { uint8_t fam, var; } snd;        /* el sonido (PRESETS y ALGORITHM en LOOP) */
+    struct { uint8_t fam, var; } snd;        /* (Port 38: ya no se usa; el loop suena como la melodía) se guarda igual */
 } pl;
 
 /* la reproducción y la grabación (el lado del audio) */
@@ -564,7 +564,7 @@ static void pl_defaults(void)
     pl.vol = 80;
     pl.qs = 100;
     pl.qg = 0;
-    pl.snd.fam = 6;                              /* Campana · MUSIC BOX: lo más parecido a la Celesta del prototipo */
+    pl.snd.fam = 6;                              /* (Port 38: ya no se usa; el loop suena como la melodía) */
     pl.snd.var = 1;
 }
 /* leer: 1 si el bloque es de esta canción y está sano (si no, el loop queda vacío, con lo de fábrica) */
