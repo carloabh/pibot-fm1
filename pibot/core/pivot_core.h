@@ -46,6 +46,17 @@ typedef struct {
     uint8_t mul;    /* multiplicador de la base en cuartos: 4 = ×1, 7 = ×1.75 */
 } pv_chord;
 
+/* N.C. (sin acorde): un acorde puede callar la armonía y dejar sólo el bajo (la nota grave que tendría: su
+ * fundamental, o la de su inversión), o callar todo. La batería no depende de esto. El estado va en los bits 4-5 de
+ * deg (el grado usa 0..6): cabe en las canciones guardadas, cuyos acordes quedan todos en «suena». Leer el grado
+ * siempre con pv_chord_deg */
+enum { PV_NC_ON, PV_NC_BASS, PV_NC_SIL, PV_NNC };
+#define PV_NC_SHIFT 4
+#define PV_NC_BITS  0x30
+#define pv_chord_deg(c) ((c)->deg & 7)
+int  pv_chord_nc(const pv_chord *c);
+void pv_chord_set_nc(pv_chord *c, int nc);
+
 #define PV_MAX_CHORDS   16
 #define PV_MAX_PROGS    12
 #define PV_MAX_PARTS    24
@@ -157,6 +168,8 @@ int  pv_prog_add(pv_song *s, uint8_t role);
 int  pv_prog_variant(pv_song *s, int p);
 int  pv_prog_delete(pv_song *s, int p);          /* -1 si alguna parte la usa */
 int  pv_part_add(pv_song *s, int prog, pv_key key, int at);
+int  pv_prog_add_nc(pv_song *s);           /* una sección «N.C.»: un compás en silencio; su índice o -1 */
+int  pv_prog_is_nc(const pv_prog *p);      /* la sección no tiene ningún acorde que suene entero */
 int  pv_part_add_role(pv_song *s, uint8_t role, pv_key key, int at); /* reusa o crea progresión */
 void pv_part_delete(pv_song *s, int i);
 int  pv_part_move(pv_song *s, int i, int dir);

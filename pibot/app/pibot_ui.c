@@ -591,7 +591,7 @@ static uint32_t pb_grp_count(void)
     return pb_on_part() ? 3u : 1u;
 }
 static uint32_t pb_grp(void) { return pu.grps[pu.scr] < pb_grp_count() ? pu.grps[pu.scr] : pb_grp_count() - 1u; }
-static uint32_t pb_add_count(void) { return pb.song.nprog + PV_NROLES; }
+static uint32_t pb_add_count(void) { return pb.song.nprog + PV_NROLES + 1u; }   /* (Port 40) y al final «nueva: N.C.» */
 /* la fila "+": una sección que existe, o "nueva: rol" */
 static void pb_add_label(char *b, uint32_t n)
 {
@@ -602,7 +602,7 @@ static void pb_add_label(char *b, uint32_t n)
     else {
         memcpy(b, "nueva: ", 8);
         k = 7;
-        s = pv_role_label(pb.song.naming, (uint8_t)(i - pb.song.nprog));
+        s = i - pb.song.nprog < PV_NROLES ? pv_role_label(pb.song.naming, (uint8_t)(i - pb.song.nprog)) : "N.C.";
     }
     while (*s && k + 1u < n)
         b[k++] = *s++;
@@ -647,6 +647,47 @@ static void pb_num(uint32_t v, char *b)
         b[i] = t[n - 1u - i];
     b[n] = 0;
 }
+
+/* (Port 40) los nombres de un acorde que calla (N.C.): «N.C.», y si deja el bajo, cuál («N.C. · bajo G»). El grado
+ * solo («V», para la celda de SEQ) y la función (la de otra: gris) */
+static void pb_nc_bass(pv_key k, const pv_chord *c, char *b)
+{
+    pv_resolved r;
+    pv_chord t = *c;
+    pv_chord_set_nc(&t, PV_NC_ON);
+    pv_resolve(k, &t, &r);
+    pv_note_name(k, (uint8_t)((r.root_pc + (t.inv > 0 && t.inv < r.n ? r.iv[t.inv] : 0u)) % 12u), b);
+}
+static void pb_cname(pv_key k, const pv_chord *c, char *b)
+{
+    int nc = pv_chord_nc(c);
+    if (nc == PV_NC_ON) {
+        pv_chord_name(k, c, b);
+        return;
+    }
+    strcpy(b, "N.C.");
+    if (nc == PV_NC_BASS) {
+        strcat(b, " · bajo ");
+        pb_nc_bass(k, c, b + strlen(b));
+    }
+}
+static void pb_croman(pv_key k, const pv_chord *c, char *b)
+{
+    if (pv_chord_nc(c) == PV_NC_ON)
+        pv_roman(k, c, b);
+    else
+        strcpy(b, "N.C.");
+}
+static void pb_cdeg(pv_key k, const pv_chord *c, char *b)
+{
+    pv_chord t = *c;
+    t.qual = PV_Q_AUTO;
+    t.ext &= PV_X_PAR;
+    t.inv = 0;
+    pv_chord_set_nc(&t, PV_NC_ON);
+    pv_roman(k, &t, b);
+}
+static uint32_t pb_cfn(pv_key k, const pv_chord *c) { return pv_chord_nc(c) != PV_NC_ON ? 3u : pv_function(k, c) & 3u; }
 
 /* --------------------------------------------------------------- dibujo --- */
 /* el encabezado (head del prototipo): nombre, la página "P1/3", el contexto y a la derecha lo que pasa; al cambiar de
@@ -1038,7 +1079,7 @@ static void pb_draw_pivot(void)
         }
         for (c = 0; c < n; c++) {
             uint32_t pl = now && P->idx == c && !P->in_mod;
-            pv_roman(pt->key, &pg->ch[c], L[ne].s);
+            pb_croman(pt->key, &pg->ch[c], L[ne].s);   /* (Port 40) N.C. */
             L[ne].c = pl ? PB_ACC : PB_INK;
             L[ne].box = 0;
             L[ne].under = (int)c >= rep_from || (int)c < inc;
@@ -1415,7 +1456,7 @@ static void pb_draw_seq(void)
     for (i = 0; i <= tot; i += click)                     /* los tiempos; el compás, más largo */
         cv_rect(8 + (int32_t)(i * (uint32_t)avail / T), y0 + h + 4, 1, i % bar ? 4 : 8, PB_LINE);
     for (i = 0; i < n; i++) {
-        uint32_t l = pv_chord_steps(pb.song.meter, P, (int)i), fn = pv_function(K, &P->ch[i]) & 3u;
+        uint32_t l = pv_chord_steps(pb.song.meter, P, (int)i), fn = pb_cfn(K, &P->ch[i]), nc = (uint32_t)pv_chord_nc(&P->ch[i]);
         int32_t on = (int32_t)i == sel, kill = on && pu.ckill;
         int32_t w;
         uint16_t bg = kill ? PB_PINK : on ? PB_FNC[fn] : PB_LINE;
@@ -1431,12 +1472,17 @@ static void pb_draw_seq(void)
             cv_frame(x + 2, y0 + 2, w - 4, h - 4, 0xFFFFu);
             cv_rect(x, y0 + h + 1, (int32_t)(pw > (uint32_t)w ? (uint32_t)w : pw), 2, 0xFFFFu);
         }
-        pv_roman(K, &P->ch[i], b);
+        pb_croman(K, &P->ch[i], b);
         if (pb_w(&AF_M, b) <= w - 6)
-            pb_text(x + 3, y0 + 22, &AF_M, b, on ? PB_DARK : PB_INK, bg, 'l');
+            pb_text(x + 3, y0 + 22, &AF_M, b, on ? PB_DARK : nc ? PB_GRAY : PB_INK, bg, 'l');
         else
-            pb_clip(x + 3, y0 + 22, &AF_S, b, on ? PB_DARK : PB_INK, bg, w - 4);
-        pb_mul(P->ch[i].mul, b);
+            pb_clip(x + 3, y0 + 22, &AF_S, b, on ? PB_DARK : nc ? PB_GRAY : PB_INK, bg, w - 4);
+        b[0] = 0;
+        if (nc == PV_NC_BASS) {                          /* (Port 40) sólo bajo: su grado, antes del largo */
+            pb_cdeg(K, &P->ch[i], b);
+            strcat(b, " ");
+        }
+        pb_mul(P->ch[i].mul, b + strlen(b));
         pb_clip(x + 3, y0 + 39, &AF_S, b, on ? PB_DARK : PB_GRAY, bg, w - 4);
         start += l;
     }
@@ -1479,18 +1525,18 @@ static void pb_draw_seq(void)
                 PB_BG, 'l');
     } else if (pu.ckill) {
         strcpy(b, "¿borrar ");
-        pv_chord_name(K, &P->ch[sel], b + strlen(b));
+        pb_cname(K, &P->ch[sel], b + strlen(b));
         strcat(b, "?");
         pb_clip(8, 128, &AF_M, b, PB_PINK, PB_BG, 224);
         pb_text(8, 146, &AF_S, "OCT+ lo borra", PB_GRAY, PB_BG, 'l');
     } else {
-        uint32_t fn = pv_function(K, &P->ch[sel]) & 3u;
+        uint32_t fn = pb_cfn(K, &P->ch[sel]);
         strcpy(t, "acorde ");
         pb_num((uint32_t)sel + 1u, t + 7);
         strcat(t, "/");
         pb_num(n, b);
         strcat(t, b);
-        pv_chord_name(K, &P->ch[sel], b);
+        pb_cname(K, &P->ch[sel], b);
         pb_clip(8, 128, &AF_M, b, PB_INK, PB_BG, 220 - pb_w(&AF_S, t));
         pb_text(232, 128, &AF_S, t, PB_GRAY, PB_BG, 'r');
         pb_dur(pv_chord_steps(pb.song.meter, P, sel), b);
@@ -3724,8 +3770,10 @@ static void pb_legend(uint32_t g, pb_slot *L)
         if (c >= (int32_t)P->n)
             return;
         if (g == 1u) {
-            pv_roman(pb_seq_key(), &P->ch[c], v1);
+            static const char *const NC[PV_NNC] = {"sí", "bajo", "N.C."};
+            pb_cdeg(pb_seq_key(), &P->ch[c], v1);     /* (Port 40) el grado solo; y si suena */
             L[1] = (pb_slot){"Grado", v1, 0};
+            L[2] = (pb_slot){"Suena", NC[pv_chord_nc(&P->ch[c])], 0};
         } else if (g == 2u)
             L[1] = (pb_slot){"Borrar", pu.ckill ? "sí" : "no", 0};
         else {
@@ -4948,11 +4996,13 @@ static void pb_seq_turn(uint32_t k, int32_t d, uint32_t g)
             int nt = pv_chord_ntones(C);
             C->inv = (int8_t)(((C->inv + d) % nt + nt) % nt);
         } else if (g == 1u && k == 2u) {
-            C->deg = (uint8_t)(((C->deg + d) % 7 + 7) % 7);
+            C->deg = (uint8_t)((C->deg & PV_NC_BITS) | (((pv_chord_deg(C) + d) % 7 + 7) % 7));   /* (Port 40) su N.C. queda */
             C->alt = 0;
             if (C->inv >= pv_chord_ntones(C))
                 C->inv = 0;
-        } else if (g == 2u && k == 2u)
+        } else if (g == 1u && k == 3u)            /* (Port 40) suena · sólo bajo · N.C. */
+            pv_chord_set_nc(C, (int)clamp((int32_t)pv_chord_nc(C) + (d > 0 ? 1 : -1), PV_NC_ON, PV_NC_SIL));
+        else if (g == 2u && k == 2u)
             pu.ckill = d > 0;
     }
 }
@@ -5405,13 +5455,17 @@ static void pb_oct(int d)
         if (d <= 0)
             return;
         if (i >= pb.song.nprog) {
-            p = pv_prog_add(&pb.song, (uint8_t)(i - pb.song.nprog));
+            p = i - pb.song.nprog < PV_NROLES ? pv_prog_add(&pb.song, (uint8_t)(i - pb.song.nprog)) : pv_prog_add_nc(&pb.song);
             if (p < 0) {
                 pb_toast("banco lleno (12)");
                 return;
             }
         }
         a = pv_part_add(&pb.song, p, pb.song.part[nt - 1u].key, -1);
+        if (a >= 0 && pv_prog_is_nc(&pb.song.prog[p])) {   /* (Port 40) la parte N.C.: una vuelta, sin batería */
+            pb.song.part[a].loops = 1;
+            pb.song.part[a].drum = 0;
+        }
         if (a >= 0)
             pl_part_ins((uint32_t)a);             /* (Port 30; al final: nada que correr) */
         if (a < 0) {

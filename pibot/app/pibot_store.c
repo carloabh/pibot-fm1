@@ -62,8 +62,9 @@ static int pb_song_ok(pv_song *s)
         if (P->n > PV_MAX_CHORDS || P->role >= PV_NROLES || !P->base)
             return 0;
         for (i = 0; i < P->n; i++)
-            if (P->ch[i].deg > 6)
-                return 0;
+            if (pv_chord_deg(&P->ch[i]) > 6 || (P->ch[i].deg & ~(7 | PV_NC_BITS)) ||
+                (P->ch[i].deg & PV_NC_BITS) >> PV_NC_SHIFT >= PV_NNC)
+                return 0;                        /* (Port 40) el grado y su N.C. */
         P->name[9] = 0;
     }
     for (i = 0; i < s->npart; i++) {

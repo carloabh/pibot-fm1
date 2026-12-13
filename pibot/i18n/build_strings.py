@@ -3,7 +3,7 @@ import json, os
 W = {}
 def add(d): W.update(d)
 # --- encabezados, páginas y botones ---
-add({'canción':'song','pivote':'pivot','batería':'drums','loop':'loop','melodía y loop':'melody and loop','secciones':'sections','acordes':'chords','melodía':'melody',
+add({'canción':'song','pivote':'pivot','batería':'drums','loop':'loop','melodía y loop':'melody and loop','Suena':'Plays','N.C.':'N.C.','secciones':'sections','acordes':'chords','melodía':'melody',
 'delay':'delay','reverb':'reverb','mod.':'mod.','master':'master','amplitud':'amplitude','filtro':'filter','patrón':'pattern','detalle':'detail',
 'interpret.':'perform.','interpretación':'performance','canciones':'songs','plantillas':'templates','generador':'generator','modulación':'modulation',
 'MELODÍA':'MELODY','ACORDES':'CHORDS','BATERÍA':'DRUMS','TODOS':'ALL','−ACORDES':'−CHORDS','−BATERÍA':'−DRUMS','CANCIÓN':'SONG','INTERPRETACIÓN':'PERFORMANCE',

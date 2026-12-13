@@ -883,10 +883,17 @@ static void pl_draw_wheel(void)
             int32_t yc = PL_CY - PL_RIN + 26;
             const pv_player *P = &pb.pl;
             uint32_t lp = pb.song.part[F.dq.part].loops;
-            pv_chord_name(P->cur_key, &P->cur, b);
-            pb_text(PL_CX, yc, &AF_M, b, PB_INK, PB_BG, 'c');
-            pv_roman(P->cur_key, &P->cur, b);
-            strcat(b, "  en ");
+            pb_croman(P->cur_key, &P->cur, b);   /* (Port 40) N.C.: «N.C.»; abajo, el bajo que queda */
+            if (pv_chord_nc(&P->cur) == PV_NC_ON)
+                pv_chord_name(P->cur_key, &P->cur, b);
+            pb_text(PL_CX, yc, &AF_M, b, pv_chord_nc(&P->cur) ? PB_GRAY : PB_INK, PB_BG, 'c');
+            b[0] = 0;
+            if (pv_chord_nc(&P->cur) == PV_NC_BASS) {
+                strcpy(b, "bajo ");
+                pb_nc_bass(P->cur_key, &P->cur, b + 5);
+            } else if (pv_chord_nc(&P->cur) == PV_NC_ON)
+                pv_roman(P->cur_key, &P->cur, b);
+            strcat(b, b[0] ? "  en " : "en ");
             pv_key_name(P->cur_key, b + strlen(b));
             pb_text(PL_CX, yc + 15, &AF_S, b, P->in_mod ? PB_PINK : PB_GRAY, PB_BG, 'c');
             strcpy(b, pb.song.prog[F.dq.prog].name);

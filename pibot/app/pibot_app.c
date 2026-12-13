@@ -294,7 +294,7 @@ static void pa_step(int32_t t0)              /* un paso del arpegio (arpRun) a t
 static void pa_bass(void)                    /* el bajo sostenido, el que pide el modo (no en rasgueo) */
 {
     uint32_t b = 0, x = pb_as.x[pb_as.mode][1];
-    if (pb_as.mode != 1u && pa.n && x)
+    if (pb_as.mode != 1u && pa.n && (x || pa.n == 1u))   /* (Port 40) N.C. sólo bajo: el bajo suena siempre */
         b = pa.cur[0] - (x == 2u && pa.cur[0] >= 12u ? 12u : 0u);
     if (b == pa.bass)
         return;

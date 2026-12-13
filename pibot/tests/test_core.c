@@ -475,6 +475,70 @@ int main(void) {
         CHECK(ch3 == 0, "limpia: sin acordes al tocarla (%d)", ch3);
     }
 
+    /* (port 40) N.C.: un acorde calla la armonía (sólo bajo) o todo; la sección N.C.; la modulación es directa */
+    {
+        static pv_song ns2;
+        static pv_player nq;
+        pv_key C = {0, PV_MAJOR}, G = {7, PV_MAJOR};
+        pv_chord a = {4, 0, PV_Q_AUTO, PV_X_SEV, 0, 4}, b = a;
+        uint8_t nt[PV_MAX_NOTES + 1];
+        pv_voice_state vs = {0};
+        pv_resolved r1, r2;
+        CHECK(pv_chord_nc(&a) == PV_NC_ON, "nc: de partida suena");
+        pv_chord_set_nc(&b, PV_NC_BASS);
+        CHECK(pv_chord_nc(&b) == PV_NC_BASS && pv_chord_deg(&b) == 4, "nc: sólo bajo guarda el grado");
+        pv_resolve(C, &a, &r1); pv_resolve(C, &b, &r2);
+        CHECK(r1.root_pc == r2.root_pc && r1.n == r2.n, "nc: el estado no cambia el acorde que resuelve");
+        CHECK(pv_voice(C, &b, &vs, nt) == 1 && nt[0] % 12 == 7 && vs.nup == 0, "nc: sólo bajo da una nota, G, sin tocar las voces");
+        b.inv = 1;
+        CHECK(pv_voice(C, &b, &vs, nt) == 1 && nt[0] % 12 == 11, "nc: sólo bajo con inversión: B");
+        pv_chord_set_nc(&b, PV_NC_SIL);
+        CHECK(pv_voice(C, &b, &vs, nt) == 0, "nc: silencio, ninguna nota");
+        pv_chord_set_nc(&b, PV_NC_ON);
+        CHECK(b.deg == 4, "nc: volver a «suena» deja el grado como estaba");
+        {   /* la conducción de voces sigue desde el último que sonó */
+            pv_voice_state v1 = {0}, v2 = {0};
+            pv_chord one = {0, 0, PV_Q_AUTO, 0, 0, 4}, four = {3, 0, PV_Q_AUTO, 0, 0, 4}, sil = one;
+            uint8_t x1[8], x2[8];
+            pv_chord_set_nc(&sil, PV_NC_SIL);
+            pv_voice(C, &one, &v1, x1); pv_voice(C, &four, &v1, x1);
+            pv_voice(C, &one, &v2, x2); pv_voice(C, &sil, &v2, x2); pv_voice(C, &four, &v2, x2);
+            CHECK(memcmp(x1, x2, 4) == 0, "nc: tras un silencio, IV se enlaza con I como sin él");
+        }
+        /* una canción: Verso (I V N.C.) en C, después la sección N.C., después Coro en G */
+        pv_song_clean(&ns2);
+        ns2.prog[0].n = 3;
+        ns2.prog[0].ch[0] = (pv_chord){0, 0, PV_Q_AUTO, 0, 0, 4};
+        ns2.prog[0].ch[1] = (pv_chord){4, 0, PV_Q_AUTO, 0, 0, 4};
+        ns2.prog[0].ch[2] = (pv_chord){4, 0, PV_Q_AUTO, 0, 0, 4};
+        pv_chord_set_nc(&ns2.prog[0].ch[2], PV_NC_BASS);
+        int ncp = pv_prog_add_nc(&ns2);
+        CHECK(ncp == 1 && strcmp(ns2.prog[ncp].name, "N.C.") == 0 && ns2.prog[ncp].n == 1 && pv_prog_is_nc(&ns2.prog[ncp]), "nc: la sección N.C.");
+        CHECK(!pv_prog_is_nc(&ns2.prog[0]), "nc: el verso no es una sección N.C.");
+        int ncp2 = pv_prog_add_nc(&ns2);
+        CHECK(strcmp(ns2.prog[ncp2].name, "N.C. 2") == 0, "nc: la segunda se llama %s", ns2.prog[ncp2].name);
+        int pu2 = pv_prog_add(&ns2, PV_R_PUENTE);
+        CHECK(strcmp(ns2.prog[pu2].name, "Puente") == 0, "nc: un puente nuevo no se numera por las N.C. (%s)", ns2.prog[pu2].name);
+        ns2.prog[pu2].n = 1; ns2.prog[pu2].ch[0] = (pv_chord){0, 0, PV_Q_AUTO, 0, 0, 4};
+        ns2.part[0].loops = 1;
+        pv_part_add(&ns2, ncp, C, -1);
+        pv_part_add(&ns2, pu2, G, -1);
+        ns2.part[1].loops = 1; ns2.part[2].loops = 1;
+        ns2.part[0].trans = PV_TR_PIVOT; ns2.part[1].trans = PV_TR_DOMINANT;
+        CHECK(pv_mod_spec(&ns2, 0).trans == PV_TR_DIRECT, "nc: el verso termina en N.C.: directo");
+        CHECK(pv_mod_spec(&ns2, 1).trans == PV_TR_DIRECT, "nc: desde la sección N.C.: directo");
+        {
+            pv_chord mc[3]; pv_key mk[3];
+            CHECK(pv_modulation(&ns2, 1, mc, mk) == 0, "nc: sin acordes de modulación");
+        }
+        pv_player_start(&nq, &ns2, 0);
+        int got[8], gn[8], k2 = 0;
+        for (int t4 = 0; t4 < 200 && k2 < 5; t4++)
+            if (pv_player_tick(&nq) & PV_EV_CHORD) { got[k2] = pv_chord_nc(&nq.cur); gn[k2] = nq.nnotes; k2++; }
+        CHECK(k2 == 5 && got[0] == PV_NC_ON && got[2] == PV_NC_BASS && gn[2] == 1 && got[3] == PV_NC_SIL && gn[3] == 0 && got[4] == PV_NC_ON && gn[4] > 1,
+              "nc: suena I, V, sólo bajo, silencio, el coro (%d %d %d %d · notas %d %d)", got[2], got[3], got[4], k2, gn[2], gn[3]);
+    }
+
     printf("%d/%d pruebas OK\n", total - fails, total);
     printf("Demo: %s\n", seq);
     return fails ? 1 : 0;

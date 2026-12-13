@@ -39,7 +39,7 @@ static uint8_t tri_from(int third, int fifth) {
 void pv_resolve(pv_key key, const pv_chord *c, pv_resolved *o) {
     uint8_t mode = (c->ext & PV_X_PAR) ? pv_parallel_mode(key.mode) : key.mode;
     const uint8_t *sc = pv_scale(mode);
-    int d = c->deg % 7;
+    int d = pv_chord_deg(c) % 7;
     int dt = mod12(sc[(d + 2) % 7] - sc[d]);
     int df = mod12(sc[(d + 4) % 7] - sc[d]);
     int ds = mod12(sc[(d + 6) % 7] - sc[d]);
@@ -250,6 +250,9 @@ int pv_voice(pv_key key, const pv_chord *c, pv_voice_state *vs, uint8_t *notes) 
     int bass = 36 + mod12(r.root_pc + binv);
     if (c->ext & PV_X_PED) bass = 36 + key.tonic % 12;        /* pedal de tónica */
     if (bass > 44) bass -= 12;
+    int nc = pv_chord_nc(c);                                  /* N.C.: nada, o sólo el bajo; la conducción de voces */
+    if (nc == PV_NC_SIL) return 0;                            /* sigue desde el último acorde que sonó */
+    if (nc == PV_NC_BASS) { notes[0] = (uint8_t)bass; return 1; }
 
     int pcs[7], m = 0;
     for (int i = 0; i < r.n; i++) {
@@ -466,6 +469,20 @@ static int slen(const char *a) { int n = 0; while (a[n]) n++; return n; }
 
 static void autoname(pv_song *s, int idx);
 
+int pv_chord_nc(const pv_chord *c) {
+    int v = (c->deg & PV_NC_BITS) >> PV_NC_SHIFT;
+    return v < PV_NNC ? v : PV_NC_SIL;
+}
+void pv_chord_set_nc(pv_chord *c, int nc) {
+    if (nc < 0 || nc >= PV_NNC) nc = PV_NC_ON;
+    c->deg = (uint8_t)((c->deg & ~PV_NC_BITS) | (nc << PV_NC_SHIFT));
+}
+int pv_prog_is_nc(const pv_prog *p) {
+    if (!p->n) return 0;
+    for (int i = 0; i < p->n; i++) if (pv_chord_nc(&p->ch[i]) == PV_NC_ON) return 0;
+    return 1;
+}
+
 int pv_prog_add(pv_song *s, uint8_t role) {
     if (s->nprog >= PV_MAX_PROGS) return -1;
     pv_prog *p = &s->prog[s->nprog];
@@ -481,9 +498,24 @@ void pv_song_set_naming(pv_song *s, uint8_t naming) { if (naming < PV_NNAMING) s
 static void autoname(pv_song *s, int idx) {
     pv_prog *p = &s->prog[idx];
     int count = 0;
-    for (int i = 0; i < s->nprog; i++) if (i != idx && s->prog[i].role == p->role) count++;
+    for (int i = 0; i < s->nprog; i++) if (i != idx && s->prog[i].role == p->role && !pv_prog_is_nc(&s->prog[i])) count++;
     sname(p->name, pv_role_label(s->naming, p->role), sizeof p->name);
     if (count) { int l = slen(p->name); if (l < 8) { p->name[l] = ' '; p->name[l + 1] = (char)('1' + count); p->name[l + 2] = 0; } }
+}
+
+/* la sección «N.C.» (rol puente, que no cuenta al numerar los puentes): un compás en silencio; «N.C. 2» si ya hay */
+int pv_prog_add_nc(pv_song *s) {
+    int count = 0;
+    for (int i = 0; i < s->nprog; i++) if (pv_prog_is_nc(&s->prog[i])) count++;
+    int idx = pv_prog_add(s, PV_R_PUENTE);
+    if (idx < 0) return -1;
+    pv_prog *p = &s->prog[idx];
+    pv_chord c = {0, 0, PV_Q_AUTO, 0, 0, 4};
+    pv_chord_set_nc(&c, PV_NC_SIL);
+    p->base = 16; p->n = 1; p->ch[0] = c;
+    sname(p->name, "N.C.", sizeof p->name);
+    if (count) { p->name[4] = ' '; p->name[5] = (char)('1' + (count > 8 ? 8 : count)); p->name[6] = 0; }
+    return idx;
 }
 
 void pv_prog_set_role(pv_song *s, int idx, uint8_t role) {
@@ -656,9 +688,16 @@ int pv_common_tone(pv_key a, pv_key b) {
 pv_modspec pv_mod_spec(const pv_song *s, int i) {
     const pv_part *P = &s->part[i];
     pv_modspec o = { P->trans, !(P->flags & PV_PF_NOV7), (uint8_t)((P->flags & PV_PF_PLACE) >> PV_PF_PLACE_SH) };
+    int nx = (i + 1) % s->npart;
+    {   /* N.C.: si la parte termina sin acorde o la siguiente empieza sin acorde, el cambio de tonalidad es directo */
+        const pv_prog *pa = &s->prog[P->prog], *pb = &s->prog[s->part[nx].prog];
+        if ((pa->n && pv_chord_nc(&pa->ch[pa->n - 1]) != PV_NC_ON) || (pb->n && pv_chord_nc(&pb->ch[0]) != PV_NC_ON)) {
+            o.trans = PV_TR_DIRECT;
+            return o;
+        }
+    }
     int st = (P->flags & PV_PF_STYLE) >> PV_PF_STYLE_SH;
     if (!st || st >= PV_NMS) return o;
-    int nx = (i + 1) % s->npart;
     pv_key a = P->key, b = s->part[nx].key;
     int iv = (b.tonic - a.tonic + 12) % 12, par = a.mode != b.mode;
     int step = !par && (iv == 1 || iv == 2), med = iv == 3 || iv == 4 || iv == 8 || iv == 9 || (iv == 0 && par);

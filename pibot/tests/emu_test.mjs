@@ -363,6 +363,61 @@ tap(RECB);
 check("REC desde HOME: abre la sección escribiendo", ex.web_pb_scr() === 4 && ex.web_pb_rec() === 1 && ex.web_pb_csel() === 0);
 tap(HOMEB);
 
+// ---- (Port 40) N.C.: en SEQ, K3 del grupo 2 (Suena): sí › bajo › N.C.; la sección N.C. en el «+» de HOME
+{
+  const ncOf = (p, i) => (ex.web_pb_pc_deg(p, i) >> 4) & 3;
+  while (ex.web_pb_row() !== 0) turn(EN.K1, -1);
+  const p0 = ex.web_pb_part_prog(0), n0c = ex.web_pb_prog_n(p0), dg = ex.web_pb_pc_deg(p0, 0) & 7;
+  tap(SEQB);
+  turn(EN.K1, -n0c);
+  for (let i = 0; i < 3 && !cstr(ex.web_pb_foot(1)).startsWith("Grado="); i++) turn(0, 1);
+  check("Port 40: SEQ grupo 2: K2 Grado y K3 Suena (de partida, sí)", ex.web_pb_csel() === 0 && cstr(ex.web_pb_foot(2)) === "Suena=sí" && ncOf(p0, 0) === 0, `${cstr(ex.web_pb_foot(1))} ${cstr(ex.web_pb_foot(2))}`);
+  turn(EN.K3, 1);
+  check("Port 40: K3: sólo bajo (el grado queda)", ncOf(p0, 0) === 1 && (ex.web_pb_pc_deg(p0, 0) & 7) === dg && cstr(ex.web_pb_foot(2)) === "Suena=bajo", cstr(ex.web_pb_foot(2)));
+  png("50-seq-nc-bajo");
+  turn(EN.K2, 1);
+  check("Port 40: K2 cambia el grado y el acorde sigue en sólo bajo", ncOf(p0, 0) === 1 && (ex.web_pb_pc_deg(p0, 0) & 7) === (dg + 1) % 7);
+  turn(EN.K2, -1);
+  turn(EN.K3, 1);
+  check("Port 40: K3: N.C. (silencio)", ncOf(p0, 0) === 2 && cstr(ex.web_pb_foot(2)) === "Suena=N.C.", cstr(ex.web_pb_foot(2)));
+  turn(EN.K3, 1);
+  check("Port 40: K3 no pasa de N.C.", ncOf(p0, 0) === 2);
+  png("51-seq-nc");
+  // PLAY en SEQ: el primer acorde (N.C.) no suena; ni acordes ni bajo
+  const c0 = ex.web_pb_chords();
+  ex.web_buttons(1 << B.PLAY); render(60); ex.web_buttons(0); render(250);
+  const cv1 = chordVoices(), bv1 = ex.web_pb_voices(6);
+  check("Port 40: N.C. suena en silencio (sin acordes ni bajo)", ex.web_pb_chords() > c0 && cv1 === 0 && bv1 === 0, `acordes ${cv1} bajo ${bv1}`);
+  png("52-seq-nc-play");
+  ex.web_buttons(1 << B.PLAY); render(60); ex.web_buttons(0); render(1500);
+  turn(EN.K3, -1);
+  ex.web_buttons(1 << B.PLAY); render(60); ex.web_buttons(0); render(250);
+  const cv2 = chordVoices(), bv2 = ex.web_pb_voices(6);
+  check("Port 40: sólo bajo: suena el bajo, sin acordes", cv2 === 0 && bv2 === 1, `acordes ${cv2} bajo ${bv2}`);
+  ex.web_buttons(1 << B.PLAY); render(60); ex.web_buttons(0); render(1500);
+  turn(EN.K3, -1);
+  check("Port 40: K3 atrás: suena otra vez", ncOf(p0, 0) === 0);
+  ex.web_buttons(1 << B.PLAY); render(60); ex.web_buttons(0); render(250);
+  check("Port 40: … y se oyen sus acordes", chordVoices() > 0, `${chordVoices()}`);
+  ex.web_buttons(1 << B.PLAY); render(60); ex.web_buttons(0); render(1500);
+  turn(0, 2);
+  tap(HOMEB);
+  // HOME: «+» › K2 hasta «nueva: N.C.» › OCT+
+  const np = ex.web_pb_npart(), nprg = ex.web_pb_nprog();
+  while (ex.web_pb_row() !== np) turn(EN.K1, 1);
+  for (let i = 0; i < 30 && !cstr(ex.web_pb_foot(1)).endsWith("N.C."); i++) turn(EN.K2, 1);
+  check("Port 40: HOME «+»: la última opción es «nueva: N.C.»", cstr(ex.web_pb_foot(1)).endsWith("N.C."), cstr(ex.web_pb_foot(1)));
+  png("53-home-nueva-nc");
+  tap(BB.OCTUP);
+  check("Port 40: OCT+: la parte N.C. (una vuelta, sin batería, la tonalidad de la anterior)",
+        ex.web_pb_npart() === np + 1 && ex.web_pb_nprog() === nprg + 1 && cstr(ex.web_pb_prog_name(nprg)) === "N.C." &&
+        ex.web_pb_part_loops(np) === 1 && (ex.web_pb_part_drum(np) & 31) === 0 && ex.web_pb_part_tonic(np) === ex.web_pb_part_tonic(np - 1),
+        `${cstr(ex.web_pb_prog_name(nprg))} vueltas ${ex.web_pb_part_loops(np)} batería ${ex.web_pb_part_drum(np) & 31}`);
+  png("54-home-parte-nc");
+  turn(0, 2); turn(EN.K2, 1); tap(BB.OCTUP); turn(0, 1);
+  check("Port 40: … y se borra como cualquier parte", ex.web_pb_npart() === np, `${ex.web_pb_npart()}`);
+}
+
 // ---- GLO: la canción (tempo, transponer, final; grupo 2: nombres, métrica) y la interpretación (metrónomo)
 const GLOB = 5;
 tap(GLOB);

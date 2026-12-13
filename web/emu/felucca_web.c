@@ -682,6 +682,8 @@ EXPORT uint32_t web_pb_part_locked(uint32_t i) { return (pb.song.part[i].flags &
 EXPORT uint32_t web_pb_grp(void) { return pb_grp(); }
 EXPORT uint32_t web_pb_scr(void) { return pu.scr; }
 EXPORT uint32_t web_pb_part_drum(uint32_t i) { return pb.song.part[i].drum; }
+EXPORT uint32_t web_pb_part_loops(uint32_t i) { return pb.song.part[i].loops; }   /* (πbot, Port 40) */
+EXPORT const char *web_pb_prog_name(uint32_t p) { return pb.song.prog[p % PV_MAX_PROGS].name; }   /* (πbot, Port 40) */
 EXPORT uint32_t web_pb_part_flags(uint32_t i) { return pb.song.part[i].flags; }
 EXPORT uint32_t web_pb_mod_trans(uint32_t i) { return (uint32_t)pv_mod_spec(&pb.song, (int)i).trans; }
 EXPORT uint32_t web_pb_sprog(void) { return pb.seqnew ? 255u : pb.sprog; }   /* (πbot) SEQ */

@@ -1064,3 +1064,29 @@ grabando el loop el arte tapaba la rueda, que es lo que hay que mirar ahí.
 - **A medir en el FM-1:** cada paso del fundido avanza como mucho 40 ms. Si en el aparato un cuadro entero tarda más,
   el fundido dura un poco más que 240 ms, pero sigue viéndose por pasos.
 - **Pendiente en el prototipo:** el prototipo todavía cambia de golpe y muestra el arte grabando el loop.
+
+## Port 40: N.C., acordes que callan, y la sección N.C. (decidido con Carlo)
+Carlo: no había forma de escribir silencios en los acordes: cortes (*break*), una melodía que entra antes que la
+armonía, un final seco. Se acordó que cada acorde tenga un estado y que haya una sección en silencio. El nombre es
+N.C. (*no chord*), como en las partituras.
+- **Tres estados por acorde** (SEQ, grupo 2, K3 «Suena»): **sí** (como siempre), **bajo** (la armonía calla y queda el
+  bajo: la nota grave que tendría el acorde, su fundamental o la de su inversión) y **N.C.** (no suena nada). La
+  batería no depende de esto. El grado (K2), el largo y la inversión se siguen editando igual.
+- **En pantalla:** la celda de SEQ dice «N.C.» en gris; si deja el bajo, abajo va su grado («ii ×1»). Lo elegido dice
+  «N.C. · bajo D». La rueda del LOOP y la modulación de HOME dicen «N.C.».
+- **La sección N.C.:** en el «+» de HOME, la última opción es «nueva: N.C.». Crea una sección «N.C.» (un compás en
+  silencio) y la agrega como parte con una vuelta, sin batería y con la tonalidad de la parte anterior, para que el
+  teclado y el loop sigan en tono. El largo se da con K4 Vueltas. Una segunda se llama «N.C. 2». Tiene rol puente,
+  pero no cuenta al numerar los puentes.
+- **Núcleo:** el estado va en los bits 4-5 de `deg` (el grado usa 0..6), así que las canciones guardadas y sus loops
+  no cambian de formato: todos sus acordes quedan en «sí». `pv_chord_nc`, `pv_chord_set_nc`, `pv_prog_add_nc`,
+  `pv_prog_is_nc`; el grado se lee con `pv_chord_deg`. `pv_voice` da 0 notas (N.C.) o sólo el bajo, sin tocar la
+  conducción de voces: el acorde siguiente se enlaza con el último que sonó.
+- **Modulación:** si una parte termina en N.C. (o sólo bajo) o la siguiente empieza así, el cambio de tonalidad es
+  directo (`pv_mod_spec`).
+- **ARP:** en «sólo bajo» el bajo suena aunque el ARP tenga el bajo apagado.
+- **El generador y las plantillas** nunca crean N.C. **REC en SEQ** no tiene gesto para N.C.: se escribe un acorde y se
+  cambia con K3.
+- **Pruebas:** 16 del núcleo (ahora son 197) y 14 en el simulador: los tres estados en SEQ, que N.C. no suene, que
+  «sólo bajo» deje sólo el bajo, la sección N.C. desde HOME.
+- **Pendiente en el prototipo:** el prototipo todavía no tiene N.C.
