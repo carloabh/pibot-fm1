@@ -1090,3 +1090,29 @@ N.C. (*no chord*), como en las partituras.
 - **Pruebas:** 16 del núcleo (ahora son 197) y 14 en el simulador: los tres estados en SEQ, que N.C. no suene, que
   «sólo bajo» deje sólo el bajo, la sección N.C. desde HOME.
 - **Pendiente en el prototipo:** el prototipo todavía no tiene N.C.
+
+## Port 41: la mezcla, en EDIT P5 (decidido con Carlo)
+Carlo: el volumen de cada parte estaba repartido (la batería en EDIT P3, el loop en LOOP K3, los acordes y la melodía en
+ningún lado) y era difícil de controlar. Se acordó una mezcla en EDIT, sin paneo.
+- **EDIT P5 «mezcla»** (tag TODOS), la última página, para que EDIT siga abriendo en el instrumento que se toca. Cinco
+  barras a la vez. K1–K4: acordes, bajo, batería, loop (lo que suena solo); SELECT: K1 melodía (lo que se toca). La del
+  otro grupo se ve apagada. El teclado no cambia de modo en esta página. PRESETS y ALGORITHM no hacen nada.
+- **Los valores** son dB respecto del balance de fábrica (0 dB, la marca gris). De a 1 dB; con SEL, de a 0,5 dB.
+  Van de −24 dB a +6 dB; un paso más abajo, «apagado» (LEVEL 0). Arriba no pasa de lo que LEVEL de Skiff alcanza.
+- **Cambiar de sonido conserva la mezcla:** el preset nuevo trae su volumen de fábrica (`PB_LV_*` + el del preset) y se
+  le suma el de la mezcla.
+- **El bajo «con los acordes»:** su barra lleva candado y dice «acordes»; suena con el volumen de los acordes. Su valor
+  queda guardado para cuando vuelva a tener sonido propio.
+- **Los atajos son el mismo valor:** EDIT P3 K4 «Volumen» de la batería y LOOP K3 «Volumen» mueven la barra de la mezcla
+  y ahora se leen en dB.
+- **El loop:** su volumen pasa de la fuerza de las notas (`pl.vol`, 0..100 %) a la pista (`pl.mx`): el de fábrica de la
+  melodía más el suyo, aparte del de la melodía. Las notas suenan con la fuerza con que se grabaron. Los loops guardados
+  antes se convierten (el 80 % de fábrica queda en −2 dB; 0 %, apagado). El bloque del loop pasa a la versión 2.
+- **Guardado:** acordes, melodía y batería ya guardaban su LEVEL. La canción pasa a la versión 7 por el bajo
+  (`mxb`); las de antes abren con todo a 0 dB.
+- **Pruebas:** 20 en el simulador (las barras, el paso fino, apagado y vuelta, el tope, el preset que conserva la mezcla,
+  los atajos de la batería, el bajo con los acordes, y que todo vuelva al encender otra vez). Las pruebas del loop que
+  comparaban su pista con la de la melodía ya no comparan el volumen.
+- **Sin verificar en el aparato:** la conversión del volumen viejo del loop supone que la fuerza escala la amplitud en
+  forma lineal; el oído lo dirá en el FM-1.
+- **Pendiente en el prototipo:** el prototipo todavía no tiene la mezcla.

@@ -23,6 +23,11 @@
 #define PL_NSLOT 64u                         /* gajos y tomas (con los que el deshacer guarda) */
 #define PL_NQ 64u                            /* notas programadas (encender y apagar) */
 enum { PL_FREE, PL_GAJO, PL_TOMA };
+/* (Port 41) la mezcla (EDIT P5): el volumen de cada pista respecto del de fábrica, en pasos de LEVEL de Skiff (0,5 dB);
+ * debajo de PB_MX_MIN, apagada */
+#define PB_MX_MIN (-48)                      /* −24 dB */
+#define PB_MX_MAX 12                         /* +6 dB */
+#define PB_MX_OFF (-128)
 typedef struct { uint16_t t, d; uint8_t n, v; } pl_note;     /* t, d en 1/24 de semicorchea; n MIDI; v 1..127 */
 typedef struct { uint8_t ty, a, b; } pl_key;                 /* gajo: a = sección · toma: a = parte, b = vuelta */
 _Static_assert(sizeof(pl_note) == 6u, "una nota del loop: 6 bytes");
@@ -32,7 +37,9 @@ static struct {
     uint8_t km[PL_NSLOT], n[PL_NSLOT];       /* tónica | modo << 4 de cuando se grabó; cuántas notas */
     uint16_t off[PL_NSLOT], used;            /* dónde empieza cada uno en pool (en orden); cuántas hay en total */
     pl_note pool[PL_NMAX];
-    uint8_t follow, vol, qs, qg;             /* sigue el tono, volumen 0..100, cuantizar: intensidad %, grilla */
+    uint8_t follow;                          /* sigue el tono */
+    int8_t mx;                               /* (Port 41) su volumen en la mezcla (EDIT P5): pasos de 0,5 dB, PB_MX_* */
+    uint8_t qs, qg;                          /* cuantizar: intensidad %, grilla */
     struct { uint8_t fam, var; } snd;        /* (Port 38: ya no se usa; el loop suena como la melodía) se guarda igual */
 } pl;
 
@@ -427,7 +434,7 @@ static void pl_tick(void)
     R = pl_pend_of(pls.pid);
     if (R && R->touched && s >= 0 && (R->ty == PL_TOMA || (pl.key[s].ty == PL_GAJO && pl.key[s].a == R->a)))
         s = -1;                                  /* se está regrabando y ya tocaste: lo viejo calla */
-    if (s < 0 || !pl.vol)
+    if (s < 0 || pl.mx == PB_MX_OFF)         /* (Port 41) apagado en la mezcla: ni se encola */
         return;
     {
         const pl_note *A = pl_notes((uint32_t)s);
@@ -437,9 +444,7 @@ static void pl_tick(void)
             uint32_t vel;
             if (A[i].t < lo || A[i].t >= hi)
                 continue;
-            vel = (uint32_t)A[i].v * pl.vol / 100u;
-            if (!vel)
-                continue;
+            vel = A[i].v;                        /* (Port 41) el volumen va en la pista (la mezcla), no en la fuerza */
             pls.id++;
             pl_q((int32_t)((A[i].t - lo) * s16 / PL_LQ), pl_pitch(A[i].n, pl.km[s], K), vel, pls.id);
             pl_q((int32_t)((A[i].t - lo + A[i].d) * s16 / PL_LQ) - 1, 0, 0, pls.id);
@@ -512,7 +517,8 @@ static void pl_rec_set(uint32_t on, uint32_t gajo)
  *   cabecera  "PIL1", la firma de la canción, versión, cuántos, sigue el tono, volumen, cuantizar, el sonido
  *   por gajo o toma  tipo, a, b, tónica | modo << 4, cuántas notas · y sus notas: t, d (16 bits), altura, fuerza */
 #define PL_ST_MAGIC 0x314C4950u                  /* "PIL1" */
-typedef struct { uint32_t magic, song; uint8_t ver, nslot, follow, vol, qs, qg, fam, var; } pl_sthdr;
+typedef struct { uint32_t magic, song; uint8_t ver, nslot, follow, vol, qs, qg, fam, var; } pl_sthdr;   /* vol: (versión 2,
+                                              * Port 41) la mezcla del loop (int8); en la 1, la fuerza 0..100 */
 #define PL_ST_MAX (sizeof(pl_sthdr) + PL_NSLOT * 5u + PL_NMAX * 6u)
 static uint32_t pl_song_hash(const pv_song *s)
 {
@@ -529,9 +535,9 @@ static uint32_t pl_pack(uint8_t *o, uint32_t songh)
     memset(&H, 0, sizeof H);
     H.magic = PL_ST_MAGIC;
     H.song = songh;
-    H.ver = 1;
+    H.ver = 2;
     H.follow = pl.follow;
-    H.vol = pl.vol;
+    H.vol = (uint8_t)pl.mx;
     H.qs = pl.qs;
     H.qg = pl.qg;
     H.fam = pl.snd.fam;
@@ -558,10 +564,24 @@ static uint32_t pl_pack(uint8_t *o, uint32_t songh)
     memcpy(o, &H, sizeof H);
     return k;
 }
+/* (Port 41) el volumen viejo del loop (la fuerza de las notas, 0..100 %) en pasos de 0,5 dB: 40·log10(vol / 100), al más
+ * cercano; 0 era callado */
+static int8_t pl_vol_db(uint32_t vol)
+{
+    uint32_t x = 100u << 16;                     /* 100 · 10^(s / 40), en Q16 */
+    int32_t s = 0;
+    if (!vol)
+        return PB_MX_OFF;
+    while (s > PB_MX_MIN && (vol << 16) < (uint32_t)(((uint64_t)x * 63677u) >> 16)) {   /* medio paso: 10^(−1/80) */
+        x = (uint32_t)(((uint64_t)x * 61870u) >> 16);                                     /* un paso: 10^(−1/40) */
+        s--;
+    }
+    return (int8_t)s;
+}
 static void pl_defaults(void)
 {
     pl.follow = 1;
-    pl.vol = 80;
+    pl.mx = -4;                                  /* (Port 41) −2 dB: lo que sonaba con la fuerza al 80 % de antes */
     pl.qs = 100;
     pl.qg = 0;
     pl.snd.fam = 6;                              /* (Port 38: ya no se usa; el loop suena como la melodía) */
@@ -577,7 +597,7 @@ static int pl_unpack(const uint8_t *b, uint32_t len, uint32_t songh)
     if (len < sizeof H)
         return 0;
     memcpy(&H, b, sizeof H);
-    if (H.magic != PL_ST_MAGIC || H.ver != 1u || H.song != songh || H.nslot > PL_NSLOT)
+    if (H.magic != PL_ST_MAGIC || (H.ver != 1u && H.ver != 2u) || H.song != songh || H.nslot > PL_NSLOT)
         return 0;
     for (s = 0; s < H.nslot; s++) {              /* primero, que todo esté dentro de los límites */
         uint32_t n;
@@ -592,7 +612,11 @@ static int pl_unpack(const uint8_t *b, uint32_t len, uint32_t songh)
     }
     k = sizeof H;
     pl.follow = H.follow ? 1u : 0u;
-    pl.vol = H.vol > 100u ? 100u : H.vol;
+    if (H.ver == 1u)                             /* (Port 41) la fuerza de antes, en dB */
+        pl.mx = pl_vol_db(H.vol > 100u ? 100u : H.vol);
+    else
+        pl.mx = (int8_t)H.vol == PB_MX_OFF ? PB_MX_OFF : (int8_t)H.vol < PB_MX_MIN ? PB_MX_MIN
+              : (int8_t)H.vol > PB_MX_MAX ? PB_MX_MAX : (int8_t)H.vol;
     pl.qs = H.qs < 10u || H.qs > 100u ? 100u : H.qs;
     pl.qg = H.qg % 4u;
     pl.snd.fam = H.fam;                          /* (pibot_ui.c los pone dentro de rango) */
@@ -642,7 +666,7 @@ static uint32_t pl_data_hash(void)
         h = (h ^ b[i]) * 16777619u;
     for (i = 0; i < PL_NSLOT; i++)
         h = (h ^ (uint32_t)(pl.key[i].ty | pl.key[i].a << 8 | pl.key[i].b << 16) ^ (uint32_t)pl.n[i] << 24 ^ pl.km[i]) * 16777619u;
-    return (h ^ (uint32_t)(pl.follow | pl.vol << 1 | pl.qs << 8 | pl.qg << 15 | pl.snd.fam << 17 | pl.snd.var << 22)) * 16777619u;
+    return (h ^ (uint32_t)(pl.follow | (uint32_t)(uint8_t)pl.mx << 1 | pl.qs << 8 | pl.qg << 15 | pl.snd.fam << 17 | pl.snd.var << 22)) * 16777619u;
 }
 static void pl_boot(void)
 {

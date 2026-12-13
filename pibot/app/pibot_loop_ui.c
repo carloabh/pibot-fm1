@@ -244,9 +244,11 @@ static void pl_dur_txt(uint32_t d, char *b)
 /* ------------------------------------------------------------ el sonido --- */
 /* (Port 38) el loop suena con el instrumento de la melodía: su pista es una copia de la de la melodía (el motor y todos
  * sus parámetros: preset, macros, ENV, filtro, envíos, la LFO de πbot). Cada cuadro (pibot_input) y al cambiar de
- * sonido; sólo escribe si algo cambió. Su volumen propio va en la fuerza de las notas (pl.vol), no en la pista */
+ * sonido; sólo escribe si algo cambió. (Port 41) Su volumen, el de la mezcla (pl.mx): el de fábrica de la melodía más el
+ * suyo, aparte del de la melodía */
 static void pl_snd_apply(void)
 {
+    static int16_t p[P_COUNT];
     const track_t *m = &trk[PB_MEL_TRK];
     track_t *t = &trk[PB_LOOP_TRK];
     if (t->eng_req != m->eng_req || t->preset != m->preset) {   /* el preset, con lo que carga fuera de p (FM6: su patch) */
@@ -254,10 +256,11 @@ static void pl_snd_apply(void)
             set_engine_of(t, m->eng_req % NENGINES);
         apply_preset_to(t, m->preset);
     }
-    if (memcmp(t->p, m->p, sizeof t->p)) {
-        memcpy(t->p, m->p, sizeof t->p);
-        t->p[P_AMODE] = 0;                       /* (el ARP es el de πbot, no el de la pista) */
-    }
+    memcpy(p, m->p, sizeof p);
+    p[P_AMODE] = 0;                              /* (el ARP es el de πbot, no el de la pista) */
+    p[P_LEVEL] = pb_mx_lv(PB_MX_LOOP, pl.mx);
+    if (memcmp(t->p, p, sizeof p))
+        memcpy(t->p, p, sizeof p);
 }
 static void pl_hear_note(uint32_t note, uint32_t vel, uint32_t ms)   /* se escucha (fuera de la canción) */
 {
@@ -274,7 +277,7 @@ static void pl_hear(int s, uint32_t i)       /* loopHear: la nota de la vuelta q
     N = &pl_notes((uint32_t)s)[i];
     pl_ctx(&part, &prog, &llen);
     d = (uint32_t)pl_ms(N->d);
-    v = (uint32_t)N->v * pl.vol / 100u;
+    v = N->v;                                    /* (Port 41) el volumen va en la pista */
     pl_hear_note(pl_pitch(N->n, pl.km[s], pb.song.part[part].key), v < 19u ? 19u : v, d < 120u ? 120u : d > 600u ? 600u : d);
 }
 static void pl_snd_turn(uint32_t fam, int32_t d)   /* (Port 38) PRESETS y ALGORITHM en LOOP: el de la melodía, el mismo */
@@ -460,9 +463,9 @@ static void pl_turn(uint32_t k, int32_t d, uint32_t g)   /* loopKnob */
         if (g == 0u) {
             if (k == 2u)
                 pl.follow = d > 0;
-            if (k == 3u) {
-                int32_t v = (int32_t)pl.vol + d * (pb_sel_held() ? 1 : 5);
-                pl.vol = (uint8_t)(v < 0 ? 0 : v > 100 ? 100 : v);
+            if (k == 3u) {                       /* (Port 41) el del loop en la mezcla (EDIT P5), el mismo */
+                pb_mx_turn(PB_MX_LOOP, d);
+                pl_snd_apply();
             }
             if (k == 4u)
                 lu.kill = d > 0;
@@ -660,7 +663,7 @@ static void pl_legend(uint32_t g, pb_slot *L)    /* loopLegend */
             L[3] = (pb_slot){"Durac.", v3, 0};
             return;
         }
-        pb_num(pl.vol, v1);
+        pb_mx_text(pl.mx, v1);
         sq = F.q.ok ? pl_find(PL_TOMA, F.q.part, F.q.loop) : -1;
         L[1] = (pb_slot){"Sigue", pl.follow ? "tono" : "fijo", 0};
         L[2] = (pb_slot){"Volumen", v1, 0};
@@ -1203,7 +1206,7 @@ static uint32_t pl_sig(void)
     PL_MIX(lu.cur);
     PL_MIX(lu.rot);
     PL_MIX(lu.tgt.ty | lu.tgt.a << 8 | lu.tgt.b << 16);
-    PL_MIX(pl.used | pl.follow << 16 | pl.vol << 17);
+    PL_MIX(pl.used | pl.follow << 16 | (uint32_t)(uint8_t)pl.mx << 17);
     PL_MIX(pl.qs | pl.qg << 8 | pl.snd.fam << 12 | pl.snd.var << 18);
     for (i = 0; i < pl.used * sizeof(pl_note); i++)
         PL_MIX(b[i]);

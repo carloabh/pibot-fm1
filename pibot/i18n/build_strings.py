@@ -152,6 +152,9 @@ W.update({'ALGORITHM variante':'ALGORITHM variant','SEL+ALGORITHM fábrica':'SEL
 'saturación antes del filtro':'saturation before the filter','SEL acordes ↔ melodía':'SEL chords ↔ melody','EDIT P3 loop':'EDIT P3 loop','PRESETS kit':'PRESETS kit','ritmo en HOME P3':'rhythm in HOME P3',
 'SELECT envíos':'SELECT sends','SEL+FX congela':'SEL+FX freezes','SELECT instrumento y fase':'SELECT instrument and phase','semitono':'semitone','sonido':'sound','filtro':'filter','LOOP':'LOOP','BATERÍA':'DRUMS','ACORDES':'CHORDS','MELODÍA':'MELODY','TODOS':'ALL',
 'K1 ← pasa bajos':'K1 ← low-pass','pasa altos →':'high-pass →','envíos':'sends','macros':'macros','saturación · SELECT macros':'saturation · SELECT macros','K2 estilo · OCT+ copia a todas':'K2 style · OCT+ copies to all','sin batería':'no drums','filtro fijo · SELECT drive':'fixed filter · SELECT drive'})
+add({  # (Port 41) EDIT P5, la mezcla
+'mezcla':'mix','Loop':'Loop','la base':'backing','SELECT melodía · con SEL, fino':'SELECT melody · with SEL, fine',
+'SELECT la base · con SEL, fino':'SELECT backing · with SEL, fine'})
 T += [['filtro fijo de {}','fixed filter for {}'],['de fábrica: {}','factory: {}'],['OCT+ a la canción, tras parte {}','OCT+ to the song, after part {}']]
 json.dump({'_doc':'Textos de pantalla de πbot (prototipo y firmware). El código escribe en español; se traduce al dibujar. words: texto entero (o "pantalla|texto" cuando cambia según la pantalla). templates: [español, inglés], {} = parte variable, que a su vez se traduce.',
            'words':W,'templates':T}, open(os.path.join(os.path.dirname(__file__),'strings.json'),'w'), ensure_ascii=False, indent=1)

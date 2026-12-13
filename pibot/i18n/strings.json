@@ -673,7 +673,12 @@
   "macros": "macros",
   "saturación · SELECT macros": "saturation · SELECT macros",
   "K2 estilo · OCT+ copia a todas": "K2 style · OCT+ copies to all",
-  "filtro fijo · SELECT drive": "fixed filter · SELECT drive"
+  "filtro fijo · SELECT drive": "fixed filter · SELECT drive",
+  "mezcla": "mix",
+  "Loop": "Loop",
+  "la base": "backing",
+  "SELECT melodía · con SEL, fino": "SELECT melody · with SEL, fine",
+  "SELECT la base · con SEL, fino": "SELECT backing · with SEL, fine"
  },
  "templates": [
   [

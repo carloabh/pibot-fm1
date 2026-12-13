@@ -727,6 +727,7 @@ EXPORT int32_t web_pb_edit(uint32_t f)   /* (πbot) EDIT: kit, filtro de los aco
     default: return trk[3].p[P_E1];
     }
 }
+EXPORT int32_t web_pb_mx(uint32_t c) { return c < PB_NMX ? pb_mx_get(c) : pb_mxb; }   /* (πbot, Port 41) la mezcla */
 EXPORT int32_t web_pb_fenv(uint32_t t) { return pb_fenv_amt(t); }   /* (πbot) ENV: cuánto abre el filtro */
 EXPORT int32_t web_pb_lfo(uint32_t f)   /* (πbot) LFO 1: sus 6 ajustes, su fuente en acordes, fase, página */
 {
@@ -888,7 +889,7 @@ EXPORT int32_t web_pl(uint32_t f)
     case 5: return pls.rec | pls.gajo << 1;
     case 6: return lu.view;
     case 7: return pl.follow;
-    case 8: return pl.vol;
+    case 8: return pl.mx;                         /* (Port 41) el loop en la mezcla, pasos de 0,5 dB */
     case 9: return lu.cur;
     case 10: return lu.note;
     case 11: return lu.tgt.ty | lu.tgt.a << 8 | lu.tgt.b << 16;
@@ -944,7 +945,7 @@ EXPORT uint32_t web_pl_gated(uint32_t t)   /* las voces apretadas de la pista t 
 }
 EXPORT void web_pl_bpm(uint32_t b) { pb.song.bpm = (uint8_t)b; song.g[G_BPM] = (int16_t)b; pb_undo_prev = pb.song; }
 EXPORT void web_pl_clear(void) { pl_clear(); pl_keys_sync(); }
-EXPORT void web_pl_set(uint32_t f, int32_t v) { if (f == 0u) pl.follow = (uint8_t)v; if (f == 1u) pl.vol = (uint8_t)v; if (f == 2u) lu.cur = v; }
+EXPORT void web_pl_set(uint32_t f, int32_t v) { if (f == 0u) pl.follow = (uint8_t)v; if (f == 1u) pl.mx = (int8_t)v; if (f == 2u) lu.cur = v; }
 EXPORT uint32_t web_pl_save(void) { return (uint32_t)pb_save_song(); }
 EXPORT uint32_t web_pl_load(void) { uint32_t r = (uint32_t)pb_load_saved(); pb_undo_clear(); return r; }
 EXPORT const char *web_pl_prog_name(uint32_t p) { return pb.song.prog[p % PV_MAX_PROGS].name; }

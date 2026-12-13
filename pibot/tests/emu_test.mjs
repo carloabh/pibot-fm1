@@ -542,7 +542,7 @@ check("Port 38: el loop tiene el sonido de la melodía (FLUTE de SAMPLE en la pi
   check("Port 38: en EDIT melodía el teclado suena en la pista de la melodía", lv === 0 && mv === 1, `loop ${lv} melodía ${mv}`);
   const f0 = cstr(ex.web_pb_foot(0));
   turn(EN.K1, -3); render(60);
-  const ed = cstr(ex.web_pb_foot(0)), same = () => Array.from({ length: 150 }, (_, i) => i).every(i => ex.web_pb_tp(1, i) === ex.web_pb_tp(4, i));
+  const ed = cstr(ex.web_pb_foot(0)), same = () => Array.from({ length: 150 }, (_, i) => i).every(i => i % 148 === 0 || ex.web_pb_tp(1, i) === ex.web_pb_tp(4, i));   // (Port 41: menos el volumen, P_LEVEL 0)
   check("Port 38: la macro editada en la melodía también queda en el loop", ed !== f0 && same(), ed);
   png("39a-edit-melodia-editada");
   ex.web_buttons(SELMASK); render(60); ex.web_enc(ALGO, 1); render(80); ex.web_buttons(0); render(60);
@@ -577,6 +577,64 @@ turn(PRESETS, 2); turn(ALGO, 1);
 check("PRESETS y ALGORITHM: Sintético, SQR BASS", ex.web_pb_bass() === (1 << 16 | 0x201) && cstr(ex.web_pb_toast()) === "bajo: Sintético · SQR BASS", cstr(ex.web_pb_toast()));
 turn(ALGO, -1); turn(PRESETS, -1);
 check("de vuelta al de fábrica", ex.web_pb_bass() === (1 << 16 | 0x100));
+// (Port 41) EDIT P5, la mezcla: el volumen de cada pista respecto del de fábrica, en pasos de 0,5 dB (P_LEVEL de Skiff)
+{
+  const lv = (t) => ex.web_pb_tp(t, 0), mx = (c) => ex.web_pb_mx(c), MX = { CH: 0, BA: 1, DR: 2, LO: 3, ME: 4 };
+  const ftxt = () => [0, 1, 2, 3].map((k) => cstr(ex.web_pb_foot(k))).join(" | ");
+  tap(EDITB);
+  check("Port 41: EDIT P5 es la mezcla (TODOS), el teclado sigue en acordes", ex.web_pb_scr() === 7 && cstr(ex.web_pb_tag()) === "TODOS" && ex.web_pb_mel() === 0 && ex.web_pb_grp() === 0);
+  check("… de fábrica todo a 0 dB; el loop a −2 dB (la fuerza al 80 % de antes)", [0, 1, 2, 4].every((c) => mx(c) === 0) && mx(MX.LO) === -4 && ex.web_pl(8) === -4,
+        `${[0, 1, 2, 3, 4].map(mx)}`);
+  check("… K1–K4: acordes, bajo, batería, loop", ftxt() === "Acordes=0 dB | Bajo=0 dB | Batería=0 dB | Loop=−2 dB", ftxt());
+  const c0 = lv(0), b0 = lv(2), d0 = lv(3), s0 = ex.web_pb_snd(0);
+  turn(EN.K1, -2);
+  check("K1: los acordes, de a 1 dB (dos pasos de LEVEL)", mx(MX.CH) === -4 && lv(0) === c0 - 4 && cstr(ex.web_pb_foot(0)) === "Acordes=−2 dB", cstr(ex.web_pb_foot(0)));
+  ex.web_buttons(SELMASK); render(60); ex.web_enc(EN.K1, -1); render(60); ex.web_buttons(0); render(60);
+  check("SEL + K1: de a 0,5 dB", mx(MX.CH) === -5 && lv(0) === c0 - 5 && cstr(ex.web_pb_foot(0)) === "Acordes=−2.5 dB", cstr(ex.web_pb_foot(0)));
+  turn(EN.K2, 2); turn(EN.K3, -3); turn(EN.K4, 1);
+  render(100);
+  check("K2 bajo +2 dB, K3 batería −3 dB, K4 loop −1 dB (en su pista: el de fábrica de la melodía más el suyo)",
+        mx(MX.BA) === 4 && lv(2) === b0 + 4 && mx(MX.DR) === -6 && lv(3) === d0 - 6 && mx(MX.LO) === -2 && lv(4) === lv(1) - 2,
+        `${[0, 1, 2, 3, 4].map(mx)} · ${[0, 1, 2, 3, 4].map(lv)}`);
+  turn(PRESETS, 1); turn(ALGO, 1);
+  check("PRESETS y ALGORITHM en la mezcla: nada", ex.web_pb_snd(0) === s0 && ex.web_pb_bass() === (1 << 16 | 0x100));
+  png("39d-edit-mezcla");
+  ex.web_enc(0, 1); render(80);
+  check("SELECT: la melodía, en K1", ex.web_pb_grp() === 1 && cstr(ex.web_pb_foot(0)) === "Melodía=0 dB" && cstr(ex.web_pb_foot(1)) === "=", ftxt());
+  const m0 = lv(1);
+  turn(EN.K1, 1); render(100);
+  check("K1: la melodía +1 dB; el loop no se mueve con ella", mx(MX.ME) === 2 && lv(1) === m0 + 2 && lv(4) === m0 - 2, `${lv(1)} ${lv(4)}`);
+  png("39e-edit-mezcla-melodia");
+  turn(EN.K2, 3);
+  check("… K2 en ese grupo: nada", mx(MX.CH) === -5 && mx(MX.BA) === 4);
+  ex.web_enc(0, 1); render(80);
+  turn(EN.K3, -30);
+  check("debajo de −24 dB, apagada (LEVEL 0)", mx(MX.DR) === -128 && lv(3) === 0 && cstr(ex.web_pb_foot(2)) === "Batería=apagado", ftxt());
+  png("39f-edit-mezcla-apagada");
+  turn(EN.K3, 1);
+  check("… y vuelve desde −24 dB", mx(MX.DR) === -48 && lv(3) === d0 - 48);
+  turn(EN.K3, 31);
+  check("hasta +6 dB, no más", mx(MX.DR) === 12 && lv(3) === d0 + 12, `${mx(MX.DR)}`);
+  turn(EN.K3, -9);
+  // cambiar de sonido conserva la mezcla
+  tap(EDITB); turn(PRESETS, 1);
+  check("Port 41: otro preset de acordes, con su volumen de fábrica, y la mezcla se conserva", mx(MX.CH) === -5 && ex.web_pb_snd(0) !== s0, `${mx(MX.CH)}`);
+  turn(PRESETS, -1);
+  turn(ALGO, 1);
+  check("… y de vuelta (la misma variante), el mismo LEVEL de antes", lv(0) === c0 - 5 && ex.web_pb_snd(0) === s0, `${lv(0)} ${c0} ${ex.web_pb_snd(0).toString(16)}`);
+  tap(EDITB); tap(EDITB);
+  check("EDIT P3 K4 Volumen: el mismo de la mezcla, en dB", cstr(ex.web_pb_foot(3)) === "Volumen=−3 dB", cstr(ex.web_pb_foot(3)));
+  turn(EN.K4, 1);
+  check("… y lo mueve", mx(MX.DR) === -4, `${mx(MX.DR)}`);
+  tap(EDITB); turn(PRESETS, -1);                        // el bajo con los acordes: su barra no se mueve
+  tap(EDITB);
+  turn(EN.K2, 2);
+  check("el bajo con los acordes: K2 con candado («acordes»), no cambia", mx(MX.BA) === 4 && cstr(ex.web_pb_foot(1)) === "Bajo=acordes", ftxt());
+  png("39g-edit-mezcla-bajo-acordes");
+  tap(EDITB); tap(EDITB); tap(EDITB); tap(EDITB); turn(PRESETS, 1);
+  check("el bajo propio otra vez, con su +2 dB", ex.web_pb_bass() === (1 << 16 | 0x100) && lv(2) === b0 + 4, `${lv(2)} ${b0}`);
+  tap(EDITB);
+}
 tap(EDITB);
 check("EDIT P1 otra vez: vuelve el teclado a acordes", ex.web_pb_mel() === 0 && ex.web_pb_scr() === 7);
 const mk0 = ex.web_pb_edit(4);
@@ -870,6 +928,8 @@ render(4000);
   const nm = (() => { const m = new Uint8Array(e2.memory.buffer); let p = e2.web_pb_song_name(), q = p; while (m[q]) q++; return Buffer.from(m.subarray(p, q)).toString("utf8"); })();
   check("al encender: vuelve lo autoguardado (canción y tono de la parte)", nm === cstr(ex.web_pb_song_name()) && e2.web_pb_part_tonic(0) === ex.web_pb_part_tonic(0), `${nm}, tono ${e2.web_pb_part_tonic(0)}`);
   check("… y el bajo (EDIT P4)", e2.web_pb_bass() === ex.web_pb_bass(), `${e2.web_pb_bass().toString(16)}`);
+  check("Port 41: … y la mezcla (EDIT P5), también la del bajo y la del loop", [0, 1, 2, 3, 4].every((c) => e2.web_pb_mx(c) === ex.web_pb_mx(c)) && ex.web_pb_mx(1) === 4,
+        `${[0, 1, 2, 3, 4].map((c) => e2.web_pb_mx(c))} / ${[0, 1, 2, 3, 4].map((c) => ex.web_pb_mx(c))}`);
 }
 
 // ---- (Port 22) la mezcla de fábrica, escuchada: cada instrumento solo (los demás mudos), su sonoridad (la ventana de
@@ -1477,7 +1537,7 @@ render(4000);
   if (e3._initialize) e3._initialize();
   e3.web_nor_erase(); e3.web_boot();
   const ed = lp.filter((v, i) => v !== e3.web_pb_tp(T[i >> 8], i & 255)).length;
-  const mirror = Array.from({ length: 150 }, (_, i) => i).every(i => e2.web_pb_tp(1, i) === e2.web_pb_tp(4, i));
+  const mirror = Array.from({ length: 150 }, (_, i) => i).every(i => i % 148 === 0 || e2.web_pb_tp(1, i) === e2.web_pb_tp(4, i));   // (Port 41: menos el volumen)
   check("Port 35: el sonido editado de la melodía (y el loop) y de los acordes sigue igual al encender otra vez", isLoop && ed > 0 && dif.length === 0 && mirror, `${ed} editados; ${dif.join(" ")}`);
 }
 
