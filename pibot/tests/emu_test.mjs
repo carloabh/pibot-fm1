@@ -565,8 +565,27 @@ for (const [w, nm] of [[0, "43-arte-perspectiva"], [1, "44-arte-hexaedro"], [2, 
   png(nm);
   keyUp(WHITE[w]); render(100);
 }
-keyDown(BLACK[0]); render(700); png("48-arte-espiral"); keyUp(BLACK[0]); render(100);
-check("arte: al soltar, vuelve la pantalla", (ex.web_pb_art() & 1) === 0);
+keyDown(BLACK[0]); render(700); png("48-arte-espiral"); keyUp(BLACK[0]); render(300);
+check("arte: al soltar, vuelve la pantalla", (ex.web_pb_art() & 1) === 0 && (ex.web_pb_art() >>> 16) === 0, `${ex.web_pb_art() >>> 16}`);
+// (Port 39) el fundido: la pantalla se apaga hacia el fondo, después se enciende el arte; al soltar, al revés
+{
+  const fd = () => ex.web_pb_art() >>> 16, on = () => ex.web_pb_art() & 1;
+  keyDown(WHITE[2]); render(60);
+  const a = fd(), aOn = on();
+  png("49a-fundido-pantalla");
+  render(120);
+  const b = fd(), bOn = on();
+  png("49b-fundido-arte");
+  render(300);
+  check("Port 39: al tocar, primero se apaga la pantalla y después se enciende el arte", a > 0 && a < 120 && !aOn && b > 120 && b < 240 && bOn && fd() === 240, `${a} ${b} ${fd()}`);
+  keyUp(WHITE[2]); render(60);
+  const c = fd(), cOn = on();
+  png("49c-fundido-salida");
+  render(300);
+  check("Port 39: al soltar, el arte se apaga y vuelve la pantalla", c > 120 && c < 240 && cOn && fd() === 0 && !on(), `${c} ${fd()}`);
+  keyDown(WHITE[2]); render(40); keyUp(WHITE[2]); render(300);
+  check("Port 39: un toque corto no alcanza a mostrar el arte (sólo baja un poco la pantalla)", fd() === 0 && !on(), `${fd()}`);
+}
 
 // ---- SEL + FX: congela la reverb
 const rs0 = ex.web_pb_mix() >> 16;
@@ -1104,7 +1123,9 @@ render(4000);
   keyDown(WHITE[7]); render(200); keyUp(WHITE[7]);                             // F4 (65), dos semicorcheas
   waitAt(0, 0, 20); keyDown(WHITE[9]); render(100); keyUp(WHITE[9]);           // A4 (69)
   waitAt(0, 0, 30); keyDown(WHITE[0]); keyDown(WHITE[2]); keyDown(WHITE[4]);   // tres a la vez: se graban dos
-  render(150); png("loop-grabando"); keyUp(WHITE[0]); keyUp(WHITE[2]); keyUp(WHITE[4]);
+  render(150); png("loop-grabando");
+  check("Port 39: grabando el loop, el arte no tapa la rueda", (ex.web_pb_art() & 1) === 0 && (ex.web_pb_art() >>> 16) === 0 && (ex.web_pb_art() >> 8 & 255) === 1, `${ex.web_pb_art().toString(16)}`);
+  keyUp(WHITE[0]); keyUp(WHITE[2]); keyUp(WHITE[4]);
   waitAt(0, 1, 1); render(100);
   const T = notes(TOMA, 0, 0);
   check("LOOP: al terminar la vuelta, la toma queda (4 notas: de las tres juntas, dos)", T.length === 4, JSON.stringify(T));

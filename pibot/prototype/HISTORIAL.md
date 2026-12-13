@@ -1049,3 +1049,18 @@ suena después. Se acordó un solo instrumento para los dos.
   envío y después de encender otra vez), el teclado en EDIT melodía suena en la pista 2, PRESETS en LOOP cambia los
   dos, EDIT P3 batería y P4 bajo, y los 3 envíos de FX.
 - **Pendiente en el prototipo:** el prototipo todavía tiene un sonido de loop aparte (Celesta) y la página EDIT loop.
+
+## Port 39: el arte entra y sale con un fundido, y no tapa la grabación del loop (decidido con Carlo)
+Carlo: el arte le da identidad a πbot y se queda como está, pero el cambio a pantalla completa era brusco. Además,
+grabando el loop el arte tapaba la rueda, que es lo que hay que mirar ahí.
+- **Fundido:** al tocar, la pantalla se apaga hacia el fondo en 120 ms y después el arte se enciende en otros 120 ms.
+  Al soltar, al revés. Si se vuelve a tocar a mitad de camino, el fundido da la vuelta desde donde está, sin saltos. Un
+  toque corto (menos de 120 ms) sólo baja un poco la pantalla, sin mostrar el arte.
+- **Por qué pasa por el fondo:** πbot dibuja la pantalla en dos franjas de 120 px, sin guardarla. Mezclar la pantalla y
+  el arte pediría dibujar las dos en cada cuadro. Bajar el brillo de una franja ya dibujada es barato
+  (`pb_fade_band`), y sólo se hace durante el fundido.
+- **Grabando el loop:** en «en vivo», el arte ya no sale con REC de LOOP, como ya no salía en SEQ ni con REC de canción.
+- **Pruebas:** los pasos del fundido al tocar y al soltar, el toque corto, y que grabando el loop no sale el arte.
+- **A medir en el FM-1:** cada paso del fundido avanza como mucho 40 ms. Si en el aparato un cuadro entero tarda más,
+  el fundido dura un poco más que 240 ms, pero sigue viéndose por pasos.
+- **Pendiente en el prototipo:** el prototipo todavía cambia de golpe y muestra el arte grabando el loop.

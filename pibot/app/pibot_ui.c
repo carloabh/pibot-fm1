@@ -4422,9 +4422,41 @@ static void pb_art_release(void)
     if (!pb_art.n)
         pb_art.live = 0;
 }
-static int pb_art_on(void)                       /* artOn: siempre, o en vivo (no en SEQ ni grabando) */
+/* artOn: siempre, o en vivo (no en SEQ ni grabando; (Port 39) tampoco grabando el loop: ahí la rueda es lo que se mira) */
+static int pb_art_want(void)
 {
-    return pb_art.live && pb_art.n && (pb.art == 2u || (pb.art == 1u && pu.scr != PB_SEQ && !pb.rec));
+    return pb_art.live && pb_art.n && (pb.art == 2u || (pb.art == 1u && pu.scr != PB_SEQ && !pb.rec && !pls.rec));
+}
+/* (Port 39) el fundido entre la pantalla y el arte: v va de 0 (la pantalla) a 2·PB_FADE (el arte). En la primera mitad
+ * la pantalla se apaga hacia el fondo; en la segunda se enciende el arte (al soltar, al revés). Pasa por el fondo porque
+ * πbot dibuja la pantalla en dos franjas sin guardarla: mezclar las dos imágenes pediría dibujar las dos cada cuadro */
+#define PB_FADE 120u                             /* ms de cada mitad */
+static struct { uint16_t v; uint32_t t; } pb_fd;
+static void pb_fade_tick(void)                   /* (pibot_draw, cada vez) */
+{
+    uint32_t dt = fm1_ms - pb_fd.t, want = pb_art_want() ? 2u * PB_FADE : 0u;
+    pb_fd.t = fm1_ms;
+    if (dt > 40u)                                /* (sin dibujar un rato: igual se ven los pasos) */
+        dt = 40u;
+    if (pb_fd.v < want)
+        pb_fd.v = (uint16_t)(pb_fd.v + dt > want ? want : pb_fd.v + dt);
+    else if (pb_fd.v > want)
+        pb_fd.v = (uint16_t)(pb_fd.v < want + dt ? want : pb_fd.v - dt);
+}
+static int pb_fading(void) { return pb_fd.v != 0u && pb_fd.v != 2u * PB_FADE; }
+static int pb_art_on(void) { return pb_fd.v > PB_FADE; }   /* lo que se dibuja: el arte */
+static uint32_t pb_fade_pct(void)                /* el brillo de lo que se dibuja, 0..100 */
+{
+    uint32_t v = pb_fd.v;
+    return (v > PB_FADE ? v - PB_FADE : PB_FADE - v) * 100u / PB_FADE;
+}
+static void pb_fade_band(void)                   /* la franja recién dibujada, hacia el fondo */
+{
+    uint32_t i, n = cv_w * cv_h, pct = pb_fade_pct();
+    if (pct >= 100u)
+        return;
+    for (i = 0; i < n; i++)
+        cv_px[i] = swap16(ux_mix(PB_BG, swap16(cv_px[i]), (int32_t)pct));
 }
 static void pb_art_frame(void)                   /* la lámina de este cuadro (una vez, antes de las franjas) */
 {
@@ -4648,6 +4680,8 @@ static uint32_t pb_signature(void)
     PB_MIX(pu.epage | pb_snd[0].fam << 2 | pb_snd[0].var << 6 | pb_snd[1].fam << 9 | pb_snd[1].var << 13 |
            (uint32_t)pb_bas.fam << 16 | (uint32_t)pb_bas.var << 18);
     PB_MIX(pb.mix | pb_frz.on << 2 | pb.art << 3);
+    if (pb_fading())                                      /* (Port 39) el fundido: un paso cada 15 ms */
+        PB_MIX(pb_fd.v / 15u);
     if (pb_art_on()) {                                    /* el arte se mueve: unos 12 cuadros por segundo */
         PB_MIX(fm1_ms / 80u);
         PB_MIX(pb_art.scene);
@@ -4679,10 +4713,11 @@ static void pibot_draw(void)
 {
     uint32_t sig, psig, b;
     pb_pet_tick();
+    pb_fade_tick();                                       /* (Port 39) */
     sig = pb_signature();
     psig = pb_pet_sig();
     if (pu.drawn && sig == pu.sig) {
-        if (psig == pu.pet_sig || pb_boot_live() || pb_art_on())   /* (con el arte no está) */
+        if (psig == pu.pet_sig || pb_boot_live() || pb_art_on() || pb_fading())   /* (con el arte no está) */
             return;
         pu.pet_sig = psig;                                /* sólo se movió la mascota: sólo su franja */
         cv_begin(240, PB_PET_BAND, PB_BG);
@@ -4700,6 +4735,8 @@ static void pibot_draw(void)
         cv_oy = -(int32_t)b;
         pb_page();
         cv_oy = 0;
+        if (pb_fading())                                  /* (Port 39) */
+            pb_fade_band();
         cv_blit(0, b);
     }
 }
