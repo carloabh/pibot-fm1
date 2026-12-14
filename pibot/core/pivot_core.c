@@ -493,6 +493,7 @@ int pv_prog_add(pv_song *s, uint8_t role) {
     pv_prog *p = &s->prog[s->nprog];
     p->role = role; p->base = 16; p->n = 0;
     p->meter = s->meter < PV_NMETER ? s->meter : PV_M44; p->arp = 0;   /* (0.49) */
+    for (int i = 0; i < PV_MAX_CHORDS; i++) p->ch[i].arp = 0;           /* (0.50) nada de una sección anterior */
     s->nprog++;
     autoname(s, s->nprog - 1);
     return s->nprog - 1;
@@ -912,7 +913,7 @@ static void add(pv_song *g, int pi, uint8_t deg, int8_t alt, uint8_t qual, uint8
     pv_prog *s = &g->prog[pi];
     if (s->n >= PV_MAX_CHORDS) return;
     pv_chord *c = &s->ch[s->n++];
-    c->deg = deg; c->alt = alt; c->qual = qual; c->ext = ext; c->inv = inv; c->mul = mul;
+    c->deg = deg; c->alt = alt; c->qual = qual; c->ext = ext; c->inv = inv; c->mul = mul; c->arp = 0;
 }
 
 static void part(pv_song *g, int pi, uint8_t tonic, uint8_t mode, uint8_t loops, uint8_t trans) {

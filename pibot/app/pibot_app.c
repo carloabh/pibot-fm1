@@ -153,6 +153,7 @@ static void pb_rec_write(pb_held_t *h)
             return;
         }
         pb_chord(h->white, &P->ch[P->n]);
+        P->ch[P->n].arp = 0;                 /* (0.50) el acorde nuevo sigue a su sección */
         h->rec = (int8_t)P->n++;
         pb.csel = (int8_t)(pb.rec == PB_REC_FIX ? h->rec : P->n);
     } else {
