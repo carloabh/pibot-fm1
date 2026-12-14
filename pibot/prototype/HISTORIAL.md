@@ -1245,3 +1245,5 @@ Con la RAM a 1,6 KB de llenarse y πbot para capturar ideas, Carlo decidió saca
 - **Pendiente en el prototipo** (`pibot.html`), junto con el arranque en blanco, «nueva» y REC FIJO: sacar el arte.
 - **Comprobado en el PC:** el firmware compila; el simulador pasa todas sus pruebas. **Por ver en GitHub:** la
   flash y la RAM que quedan libres.
+- **Resultado en GitHub (commit ba83e33):** app 556 700 de 581 564 bytes (quedan ~24 KB; antes ~10 KB), RAM 87 088 de
+  94 208 (quedan ~7 KB; antes ~1,6 KB), pool 345 960 de 360 448 (quedan ~14 KB). Sacar el arte liberó 14,7 KB de flash.
