@@ -1223,3 +1223,7 @@ raíz y 2^x son propios).
 - **Por ver en GitHub:** si enlaza (se usa la variante por defecto de la biblioteca, la que va con `-target pi32v2`
   sin más, como compila Skiff), cuánta flash usa. **Por ver en el FM-1:** si las visuales más cargadas (el toro)
   van fluidas con float por software; si no, se pasan a enteros.
+- **Resultado en GitHub (commit 16b74b4):** el firmware de πbot se arma entero y pasa todos los controles de Skiff.
+  `pibot.fwsc` (610 429 bytes, identidad FM-1_700). App 571 372 de 581 564 bytes de flash (quedan ~10 KB); RAM
+  92 560 de 94 208 (quedan ~1,6 KB); pool 348 380 de 360 448 (quedan ~12 KB); código en RAM 29 704 de 32 512. Los
+  márgenes son chicos: lo que se agregue a πbot puede pedir hacer sitio otra vez.
