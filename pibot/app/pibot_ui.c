@@ -115,15 +115,20 @@ static const pb_ppage PB_PP_ENV[2] = {           /* (πbot) ENV se dibuja aparte
     {"amplitud", 1, {{{"Ataque", PB_W_INS, P_ATK}, {"Caída", PB_W_INS, P_DEC}, {"Sostén", PB_W_INS, P_SUS}, {"Final", PB_W_INS, P_REL}}}},
     {"filtro", 1, {{{"", 0, 0}, {"Ataque", PB_W_INS, P_EG2_ATK}, {"Caída", PB_W_INS, P_EG2_DEC}, {"Sostén", PB_W_INS, P_EG2_SUS}}}},
 };
-static const pb_ppage PB_PP_LFO[2] = {           /* (πbot) las LFO de πbot: se dibujan aparte (pb_draw_lfo) */
-    {"LFO 1", 2, {{{"", 0, 0}}}},
-    {"LFO 2", 2, {{{"", 0, 0}}}},
+/* (πbot) las LFO de πbot: se dibujan aparte (pb_draw_lfo). (Hito 5) Las ocho casillas con rótulo "": una sin
+ * inicializar es un puntero nulo, y leer su rótulo (pb_signature) en el FM-1 es un error de bus (la pantalla roja) */
+#define PB_PS_NONE {"", 0, 0}
+#define PB_PS_ROW {PB_PS_NONE, PB_PS_NONE, PB_PS_NONE, PB_PS_NONE}
+static const pb_ppage PB_PP_LFO[2] = {
+    {"LFO 1", 2, {PB_PS_ROW, PB_PS_ROW}},
+    {"LFO 2", 2, {PB_PS_ROW, PB_PS_ROW}},
 };
 static const pb_ppage *const PB_PF[PB_NPF] = {PB_PP_FX, PB_PP_ENV, PB_PP_LFO};
 static const uint8_t PB_PF_N[PB_NPF] = {4, 2, 2};
 static const char *const PB_PF_HEAD[PB_NPF] = {"FX", "ENV", "LFO"};
 
 static const pb_ppage *pb_pp(void) { return &PB_PF[pu.pfam][pu.ppage % PB_PF_N[pu.pfam]]; }
+static int pb_ps_on(const pb_ps *P) { return P->l && P->l[0]; }   /* (hito 5) una casilla con rótulo (nunca lee un nulo) */
 
 static void pb_toast(const char *s)
 {
@@ -2538,7 +2543,7 @@ static void pb_draw_par(void)
             uint32_t inf = g == gi, hot = inf && pb_hot(k + 1u);
             uint16_t c = hot ? PB_ACC : inf ? PB_INK : PB_GRAY;
             char kk[4] = "K1";
-            if (!P->l[0])
+            if (!pb_ps_on(P))
                 continue;
             kk[1] = (char)('1' + k);
             pb_ps_text(P, b);
@@ -2570,7 +2575,7 @@ static void pb_par_legend(uint32_t g, pb_slot *L)
         return;
     for (k = 0; k < 4u; k++) {
         const pb_ps *P = &G->s[g][k];
-        if (!P->l[0])
+        if (!pb_ps_on(P))
             continue;
         pb_ps_text(P, v[k]);
         L[k] = (pb_slot){P->l, v[k], 0};
@@ -2585,7 +2590,7 @@ static void pb_par_turn(uint32_t k, int32_t d, uint32_t g)
     if (g >= G->ng || k < 1u || k > 4u)
         return;
     P = &G->s[g][k - 1u];
-    if (!P->l[0])
+    if (!pb_ps_on(P))
         return;
     if (P->who == PB_W_SENDI) {                  /* (Port 34) K2 elige el instrumento, en loop */
         pu.sendi = (uint8_t)((pu.sendi + (d > 0 ? 1u : 2u)) % 3u);
@@ -4339,7 +4344,7 @@ static uint32_t pb_signature(void)
         const param_desc_t *dd;
         for (g2 = 0; g2 < G->ng; g2++)
             for (k2 = 0; k2 < 4u; k2++)
-                if (G->s[g2][k2].l[0])
+                if (pb_ps_on(&G->s[g2][k2]))
                     PB_MIX((uint16_t)*pb_ps_ref(&G->s[g2][k2], &dd));
         if (pu.pfam == PB_ENV)
             PB_MIX((uint16_t)pb_fenv_amt(pb_env_trk()));
@@ -4906,7 +4911,7 @@ static void pb_turn(uint32_t k, int32_t d)
         const param_desc_t *dd;
         const pb_ppage *G = pb_pp();
         int32_t st = d;
-        if (g < G->ng && k >= 1u && k <= 4u && G->s[g][k - 1u].l[0]) {
+        if (g < G->ng && k >= 1u && k <= 4u && pb_ps_on(&G->s[g][k - 1u])) {
             pb_ps_ref(&G->s[g][k - 1u], &dd);
             if (dd->fmt != F_ENUM && dd->max - dd->min >= 100 && !pb_sel_held())
                 st = d * 4;

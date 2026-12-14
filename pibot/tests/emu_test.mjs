@@ -714,6 +714,8 @@ keyDown(WHITE[0]); render(100);
 const pkOn = render(400);
 keyUp(WHITE[0]); render(800);
 check("… y los acordes vuelven", pkOn > 0.01, `pico ${pkOn.toFixed(3)}`);
+// ---- (hito 5) en el FM-1 leer un puntero nulo es un error de bus (la pantalla roja al apretar LFO); aquí no falla
+check("hito 5: FX, ENV y LFO: ninguna casilla de perilla sin rótulo (puntero nulo)", ex.web_pb_pp_nulls() === 0, `${ex.web_pb_pp_nulls()} nulas`);
 // ---- (hito 5) sin visuales al tocar: la pantalla sigue a la vista con las teclas apretadas
 {
   keyDown(WHITE[2]); render(700);

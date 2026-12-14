@@ -1247,3 +1247,21 @@ Con la RAM a 1,6 KB de llenarse y πbot para capturar ideas, Carlo decidió saca
   flash y la RAM que quedan libres.
 - **Resultado en GitHub (commit ba83e33):** app 556 700 de 581 564 bytes (quedan ~24 KB; antes ~10 KB), RAM 87 088 de
   94 208 (quedan ~7 KB; antes ~1,6 KB), pool 345 960 de 360 448 (quedan ~14 KB). Sacar el arte liberó 14,7 KB de flash.
+
+## Hito 5, paso 5: la pantalla roja al apretar LFO (arreglo técnico) · versión 0.47
+Primera prueba en el FM-1 de Carlo (FM-1 con chip nuevo; de JAZZY a V15 oficial, Skiff 2.7.2 y luego πbot 0.46 con el
+instalador de Skiff servido en localhost): πbot arranca, suena y ENV y FX abren bien, pero apretar LFO daba siempre
+«SKIFF CRASH» (sonara o no). Los números: vec 00000001, pc 02033090 (dentro de `fm1_main`, donde quedó la UI de πbot),
+emu 0, dbg 00000010 (bit 4: lectura AXI inválida, `fm1_guard.h`), rets 0201E87A (`pb_grp`+0x16): una lectura de una
+dirección que no existe, justo después de `pb_grp`.
+- La causa: `PB_PP_LFO` decía 2 grupos de 4 perillas, pero sólo inicializaba la primera casilla; las otras 7 tenían el
+  rótulo en 0 (puntero nulo). `pb_signature` recorre las casillas de la página en cada cuadro y leía `l[0]` de esas:
+  en el FM-1 leer la dirección 0 es un error de bus; en el simulador (WebAssembly) la dirección 0 existe y vale 0, por
+  eso ninguna prueba lo vio.
+- El arreglo: las ocho casillas de cada LFO con rótulo "" (`PB_PS_ROW`), y toda lectura de un rótulo de casilla pasa
+  por `pb_ps_on` (nulo o "" = sin perilla).
+- Prueba nueva: `web_pb_pp_nulls` cuenta las casillas sin rótulo de FX, ENV y LFO; con el código de antes daba 14 y
+  fallaba, ahora 0.
+- No era la biblioteca de float (compiler-rt): ENV y FX la usan y funcionan en el aparato.
+- **Por ver en el FM-1:** que LFO abra y module. El riesgo que queda: otro puntero nulo leído en un lugar que las
+  pruebas no recorren (en el simulador no falla).

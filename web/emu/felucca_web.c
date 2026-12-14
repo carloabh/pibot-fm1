@@ -714,6 +714,16 @@ EXPORT uint32_t web_pb_auto_ok(void) { return (uint32_t)pb_store_get(PB_ST_AUTO)
 EXPORT const char *web_pb_rec_name(void) { return pb_strec.song.name; }
 EXPORT uint32_t web_pb_flash_ok(void) { return flash_ok; }
 EXPORT uint32_t web_pb_scur(void) { return pu.scur; }
+EXPORT uint32_t web_pb_pp_nulls(void)   /* (πbot, hito 5) casillas de FX/ENV/LFO sin rótulo (puntero nulo): en el FM-1, error de bus */
+{
+    uint32_t f, pg, g, k, n = 0;
+    for (f = 0; f < PB_NPF; f++)
+        for (pg = 0; pg < PB_PF_N[f]; pg++)
+            for (g = 0; g < PB_PF[f][pg].ng; g++)
+                for (k = 0; k < 4u; k++)
+                    n += !PB_PF[f][pg].s[g][k].l;
+    return n;
+}
 EXPORT uint32_t web_pb_mix(void) { return pb.mix | (uint32_t)perf_cut << 4 | (uint32_t)pb_frz.on << 12 | (uint32_t)song.g[G_RSIZE] << 16; }   /* (πbot) SEL + SEQ */
 EXPORT int32_t web_pb_edit(uint32_t f)   /* (πbot) EDIT: kit, filtro de los acordes, KIT de Skiff, macro K1, grupo */
 {
