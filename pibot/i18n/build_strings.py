@@ -43,7 +43,7 @@ add({'sí':'yes','no':'no','off':'off','abierto':'open','cerrado':'closed','bajo
 'instrumento':'target','instrumento y fase':'target and phase','fase':'phase','modo':'mode','escala':'scale','rol':'role','grado':'degree','durac.':'length',
 'tiempo':'time','tamaño':'size','rapidez':'rate','relleno':'fill','duplicar':'copy','borrar':'delete','kit':'kit','ritmo':'rhythm','octava':'octave',
 'nombres':'names','transp':'transp','instrum.':'target','release':'release','realimentación':'feedback','pedal':'pedal','auto':'auto','aum':'aug','diat.':'diat.',
-'domin.':'dom.','nueva':'new','sostén':'sustain','tónica':'tonic','pánico':'panic','deshace':'undo','guarda':'save','silencio':'silence','congela':'freeze','octava ':'octave'})
+'domin.':'dom.','nueva':'new','en blanco':'blank','sostén':'sustain','tónica':'tonic','pánico':'panic','deshace':'undo','guarda':'save','silencio':'silence','congela':'freeze','octava ':'octave'})
 # --- sonidos (familias y variantes del prototipo) ---
 add({'Piano':'Piano','EP':'EP','Pad':'Pad','Órgano':'Organ','Cuerdas':'Strings','Pluck':'Pluck','Campana':'Bell','Drone':'Drone',
 'Cola':'Grand','Vertical':'Upright','Íntimo':'Intimate','Síntesis':'Synth','Limpio':'Clean','Oscuro':'Dark','Lo-fi':'Lo-fi','Cálido':'Warm','Vidrio':'Glass',

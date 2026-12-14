@@ -128,7 +128,8 @@ su batería: suave 84 %, media 100 %, fuerte 114 %), y el acorde que cae en el p
 ## Sonidos y volúmenes (Port 21 y 22)
 
 - **De fábrica:** acordes con el piano de muestras de Skiff (SAMPLE PIANO, el mismo con que Skiff enciende),
-  melodía con flauta (SAMPLE FLUTE), bajo PICK BASS (FM6). Las cinco canciones de fábrica traen batería (pop,
+  melodía con flauta (SAMPLE FLUTE), bajo PICK BASS (FM6). (Port 43) Ya no hay canciones de fábrica en SAVE: se
+  empieza con «nueva» (en blanco); sus datos siguen en el núcleo, como material de prueba. Traían batería (pop,
   electro, cine, neo soul, electro), con la energía por sección: intro y outro suaves, coro fuerte.
 - **Las perillas de EDIT** (Brillo, Golpe…) mueven el parámetro que corresponde a cada motor de Skiff; antes había
   dos juegos (ANALOG y FM6) y con el piano de muestras «Grosor» movía la afinación.

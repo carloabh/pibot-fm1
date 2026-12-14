@@ -1776,7 +1776,6 @@ static const char *const PB_GEN_SHORT[] = {"pop", "rock", "altern.", "shoegaze",
 static const char *const PB_RABBR_ES[PV_NROLES] = {"In", "V", "P", "C", "Pt", "S", "O"},
                          *const PB_RABBR_EN[PV_NROLES] = {"In", "V", "Pr", "Ch", "Br", "S", "O"};   /* (Port 31, v4.61) */
 #define PB_RABBR (pb_lang ? PB_RABBR_EN : PB_RABBR_ES)   /* la abreviatura de cada sección, según el idioma */
-static pv_song pb_tmp_song;                       /* para leer el nombre de una canción de fábrica */
 /* pibot_store.c (incluido después de storage.c): guardar y leer la canción en la flash */
 static int pb_save_song(void);
 static int pb_saved_name(char *b, uint32_t n);
@@ -1784,13 +1783,10 @@ static int pb_load_saved(void);
 static void pb_autosave_tick(void);
 static uint8_t pb_has_saved;                      /* hay una canción guardada (se mira al entrar a canciones) */
 static char pb_saved_nm[16];
-#define PB_SONG_ROWS ((uint32_t)pv_factory_count() + 2u)   /* guardar · las de fábrica · la guardada */
+/* (Port 43) guardar · nueva (en blanco) · la guardada. Las canciones de fábrica ya no están en la lista (pedido por
+ * Carlo); siguen en el núcleo, para sus pruebas y las del simulador (web_pb_factory) */
+enum { PB_ROW_SAVE, PB_ROW_NEW, PB_ROW_SAVED, PB_SONG_ROWS };
 
-static const char *pb_factory_name(uint32_t i)
-{
-    pv_factory_load((int)i, &pb_tmp_song);
-    return pb_tmp_song.name;
-}
 static void pb_seed_txt(uint32_t v, char *b)      /* 0042 ((Port 31, v4.60) «Idea 0042», sin #) */
 {
     b[0] = (char)('0' + v / 1000u % 10u);
@@ -1804,10 +1800,10 @@ static const char *pb_gen_short(uint32_t s)
     return s < sizeof PB_GEN_SHORT / sizeof PB_GEN_SHORT[0] ? PB_GEN_SHORT[s] : pv_gen_style_name((int)s);
 }
 
-/* las filas (drawSongs del prototipo): guardar la actual, las de fábrica, la guardada */
+/* las filas (drawSongs del prototipo): guardar la actual, (Port 43) una nueva en blanco, la guardada */
 static void pb_draw_songs(void)
 {
-    uint32_t nf = (uint32_t)pv_factory_count(), r, rows = PB_SONG_ROWS;
+    uint32_t r, rows = PB_SONG_ROWS;
     int32_t y = 38;
     char b[40];
     pb_head("SAVE", "canciones", 0, PB_GRAY);
@@ -1816,14 +1812,12 @@ static void pb_draw_songs(void)
         uint16_t c = PB_INK;
         if (on)
             cv_rect(0, y - 13, 240, 17, PB_SELBG);
-        if (r == 0u) {
+        if (r == PB_ROW_SAVE) {
             strcpy(b, "guardar la canción actual");
             c = PB_ACC;
-        } else if (r <= nf) {
-            pb_num(r, b);
-            strcat(b, "  ");
-            strcat(b, pb_factory_name(r - 1u));
-        } else {
+        } else if (r == PB_ROW_NEW)
+            strcpy(b, "nueva: en blanco");
+        else {
             strcpy(b, "la guardada");
             if (pb_has_saved) {
                 strcat(b, ": ");
@@ -1832,7 +1826,7 @@ static void pb_draw_songs(void)
                 c = PB_GRAY;
         }
         pb_clip(12, y, on ? &AF_M : &AF_S, b, on ? 0xFFFFu : c, on ? PB_SELBG : PB_BG, 220);
-        if (r == 0u) {
+        if (r == PB_ROW_SAVE) {
             cv_rect(8, y + 6, 224, 1, PB_LINE);
             y += 6;
         }
@@ -5289,14 +5283,14 @@ static void pb_save_oct(int d)
         }
         return;
     }
-    if (pu.spage == PB_SONGS && pu.scur == 0u) {   /* guardar */
+    if (pu.spage == PB_SONGS && pu.scur == PB_ROW_SAVE) {   /* guardar */
         if (pb_save_song())
             pb_toast("no se pudo guardar");
         else {
             pb_has_saved = (uint8_t)pb_saved_name(pb_saved_nm, sizeof pb_saved_nm);
             pb_toast("guardada");
         }
-    } else if (pu.spage == PB_SONGS && pu.scur > (uint32_t)pv_factory_count()) {   /* la guardada */
+    } else if (pu.spage == PB_SONGS && pu.scur == PB_ROW_SAVED) {   /* la guardada */
         char t[48] = "canción: ";
         pb_stop_now();
         if (!pb_load_saved()) {
@@ -5309,10 +5303,10 @@ static void pb_save_oct(int d)
         pb_seq_close();
         strncat(t, pb.song.name, sizeof t - strlen(t) - 1u);
         pb_toast(t);
-    } else if (pu.spage == PB_SONGS) {
+    } else if (pu.spage == PB_SONGS) {             /* (Port 43) nueva: como al encender sin nada guardado */
         char t[48] = "canción: ";
         pb_stop_now();
-        pv_factory_load(pu.scur - 1u, &pb.song);
+        pv_song_clean(&pb.song);
         pl_clear();                               /* (Port 30) otra canción: el loop, vacío */
         pb_undo_clear();                          /* otra canción: lo de antes no se deshace */
         song.g[G_BPM] = pb.song.bpm;

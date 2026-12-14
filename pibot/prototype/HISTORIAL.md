@@ -1123,3 +1123,19 @@ ningún lado) y era difícil de controlar. Se acordó una mezcla en EDIT, sin pa
   arranque, la espera y el teclado callado siguen igual; después viene el logo de πbot como antes.
 - Los créditos a Skiff siguen en GLO «acerca de» (Base: Skiff) y en el pie de la página del simulador.
 - **Prueba:** en el simulador, la pantalla al encender es lisa (con la portada de antes, la prueba falla).
+
+## Port 43: sin canciones de fábrica; «nueva» en SAVE (pedido por Carlo)
+- Carlo quiere empezar siempre en blanco, sin demos. SAVE › canciones queda en tres filas: «guardar la canción actual»,
+  «nueva: en blanco» y «la guardada». Las cinco de fábrica (Demo pivote, Right Place, Daylight, Beauty, Eple) ya no
+  están en la lista.
+- **«nueva» + OCT+** deja la canción como al encender sin nada guardado (`pv_song_clean`): una sección vacía (Verso)
+  en C mayor, a 90 BPM, en 4/4, sin batería. Aviso: «canción: Nueva». Igual que al cargar cualquier canción: se
+  detiene lo que suena, el LOOP queda vacío y lo de antes no se deshace (lo que no se guardó, se pierde). Los sonidos
+  no cambian.
+- Las canciones de fábrica siguen en el núcleo (`pv_factory_load`): las usan las 197 pruebas del núcleo, las del
+  simulador (`web_pb_factory`) y el prototipo. El núcleo no se tocó.
+- Texto nuevo: «en blanco» → «blank» (`build_strings.py`).
+- **Pruebas (simulador):** la lista tiene 3 filas; OCT+ en «nueva» deja una canción «Nueva» con una parte y sin
+  batería; la prueba del LOOP que cargaba la canción de fábrica 2 ahora usa «nueva» (el loop queda vacío igual).
+- **Pendiente en el prototipo:** su SAVE todavía lista las de fábrica (como el comienzo limpio del Port 37).
+- Versión 0.43.

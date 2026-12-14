@@ -467,10 +467,15 @@ const SAVEB = 7;
 tap(SAVEB);
 check("SAVE: abre canciones", ex.web_pb_scr() === 6 && ex.web_pb_spage() === 0);
 render(1600);
-turn(EN.K1, 2);
+// (Port 43) la lista: guardar · nueva · la guardada; sin canciones de fábrica
+check("SAVE: canciones tiene 3 filas (guardar, nueva, la guardada)", (() => { const s0 = ex.web_pb_scur(); turn(EN.K1, 3); return ex.web_pb_scur() === s0; })(), `${ex.web_pb_scur()}`);
+while (ex.web_pb_scur() !== 1) turn(EN.K1, 1);
+render(100);
 png("24-canciones");
 tap(BB.OCTUP);
-check("OCT+: carga la canción 2", ex.web_pb_scr() === 0 && cstr(ex.web_pb_song_name()) !== "Demo pivote", cstr(ex.web_pb_song_name()));
+check("OCT+ en «nueva»: la canción en blanco (una sección vacía, C mayor, 90 BPM, sin batería)",
+  ex.web_pb_scr() === 0 && cstr(ex.web_pb_song_name()) === "Nueva" && ex.web_pb_npart() === 1 && ex.web_pb_part_drum(0) === 0 &&
+  cstr(ex.web_pb_toast()) === "canción: Nueva", `${cstr(ex.web_pb_song_name())} · ${ex.web_pb_npart()} partes · ${cstr(ex.web_pb_toast())}`);
 tap(SAVEB); tap(SAVEB);
 check("SAVE otra vez: plantillas", ex.web_pb_spage() === 1);
 render(1600);
@@ -1347,9 +1352,9 @@ render(4000);
   const before = JSON.stringify([notes(TOMA, 0, 0), notes(GAJO, 1, 0), notes(TOMA, 3, 0), notes(TOMA, 2, 1)]);
   check("LOOP: guardar la canción con su loop", ex.web_pl_save() === 0 && ex.web_pl(22) > 16, `${ex.web_pl(22)} bytes`);
   tap(PB.SAVE); for (let i = 0; i < 3 && ex.web_pb_spage() !== 0; i++) tap(PB.SAVE);
-  for (let i = 0; i < 12 && ex.web_pb_scur() !== 2; i++) slow(EN.K1, 1);    // fila 2: la canción de fábrica 2 (0 es guardar)
+  for (let i = 0; i < 12 && ex.web_pb_scur() !== 1; i++) slow(EN.K1, 1);    // (Port 43) fila 1: nueva (0 es guardar)
   tap(PB.OCTU); render(200);
-  check("LOOP: cargar otra canción de fábrica deja el loop vacío", ex.web_pl_slot(TOMA, 0, 0) < 0 && ex.web_pl_slot(GAJO, 1, 0) < 0, cstr(ex.web_pb_song_name()));
+  check("LOOP: una canción nueva deja el loop vacío", ex.web_pl_slot(TOMA, 0, 0) < 0 && ex.web_pl_slot(GAJO, 1, 0) < 0, cstr(ex.web_pb_song_name()));
   check("LOOP: cargar la guardada trae su loop, igual", ex.web_pl_load() === 1 && JSON.stringify([notes(TOMA, 0, 0), notes(GAJO, 1, 0), notes(TOMA, 3, 0), notes(TOMA, 2, 1)]) === before);
   check("LOOP: … con su tónica y modo (el gajo, G mayor)", ex.web_pl_note(GAJO, 1, 0, 0, 4) === 7);
   tap(PB.HOME); goScr(3);
