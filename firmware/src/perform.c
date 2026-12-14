@@ -38,14 +38,22 @@ enum { PF_R8, PF_R16, PF_R32, PF_REV, PF_LPF, PF_HPF, PF_TAPE, PF_FRZ, PF_OUP, P
 #define PF_HARM (PF_BIT(PF_OUP) | PF_BIT(PF_ODN))
 #define PF_BUF (PF_REPEAT | PF_BIT(PF_REV) | PF_BIT(PF_TAPE) | PF_BIT(PF_FRZ) | PF_HARM | PF_BIT(PF_FLG) | PF_BIT(PF_VIN))
 #define PF_MUTE (((1u << NTRK) - 1u) << PF_M1)
+#if PIBOT                                     /* (πbot) sl_buf shrunk (slicer.c): every read stays inside it */
+#define PB_FRAMES 512u
+#else
 #define PB_FRAMES 8192u                       /* stereo frames in sl_buf (four tracks' of it): 371 ms at 22.05 kHz */
+#endif
 _Static_assert((PB_FRAMES & (PB_FRAMES - 1u)) == 0u && PB_FRAMES * 2u <= NTRK * SL_LEN,
                "a power of two (the loop's index is masked), inside sl_buf");
 #define PB_MAX (2u * PB_FRAMES)               /* the longest loop, 44.1 kHz samples */
 #define PB_TAPE 32000u                        /* TAPE STOP takes 1 beat, at most this (it lags a quarter of it) */
 #define PB_FREC 4096u                         /* FREEZE: frames it records (186 ms) */
 #define PB_GRAIN 2048u                        /* .. its two overlapping grains, samples (46 ms) */
+#if PIBOT
+#define HB_MASK (PB_FRAMES / 2u - 1u)         /* (πbot) */
+#else
 #define HB_MASK 4095u                         /* OCT UP / DN: the delay's frames (of the loop's 8192) */
+#endif
 #define HB_BASE 128u                          /* .. the taps' shortest delay, samples; the sweep: 2048 */
 #define HB_FB 269                             /* .. KNOB 4 (0 .. 100) -> the shimmer, Q15: 0 .. 0.82 */
 #define MD_FB 18000                           /* FLANGE: its feedback, Q15 (0.55) */

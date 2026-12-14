@@ -3077,7 +3077,7 @@ static void pb_tp_turn(uint32_t ti, uint32_t id, int32_t d)     /* los rangos la
 #define PB_MD_CUT 2                              /* N_MDST: CUT */
 static const uint8_t PB_ENV_ID[2][4] = {{P_ATK, P_DEC, P_SUS, P_REL}, {0, P_EG2_ATK, P_EG2_DEC, P_EG2_SUS}};
 static const char *const PB_ENV_L[2][4] = {{"Ataque", "Caída", "Sostén", "Final"}, {"Cantidad", "Ataque", "Caída", "Sostén"}};
-static struct { uint8_t ok; int16_t v[9]; } pb_envmem[3][PB_NFAM];   /* por instrumento (acordes, melodía, loop) y familia */
+static struct { uint8_t ok; int16_t v[9]; } pb_envmem[3][PB_NFAM] PB_POOL;   /* por instrumento (acordes, melodía, loop) y familia */
 static const uint8_t PB_ENVMEM_ID[8] = {P_ATK, P_DEC, P_SUS, P_REL, P_EG2_ATK, P_EG2_DEC, P_EG2_SUS, P_EG2_REL};
 
 static uint32_t pb_env_trk(void) { return pb_ins_trk(pb_ins()); }   /* (Port 34) también el loop */
@@ -4206,7 +4206,7 @@ static struct {
     uint8_t nca;
     float caT;
     uint8_t ch[PB_AR][PB_AC], br[PB_AR][PB_AC];  /* la lámina: índice del carácter (0 vacío) y brillo 0..255 */
-} pb_art;
+} pb_art PB_POOL;
 
 static float pb_fsin(float x) { return (float)sine_i((uint32_t)(int64_t)(x * 683565275.6f)) / 32767.0f; }
 static float pb_fcos(float x) { return pb_fsin(x + 1.5707963f); }
@@ -4957,8 +4957,8 @@ typedef struct {
     pl_key keys[PL_NSLOT];
     union { pv_song song; pb_undo_lp lp; } u;
 } pb_undo_t;
-static pb_undo_t pb_undo[PB_NUNDO];
-static pv_song pb_undo_prev;
+static pb_undo_t pb_undo[PB_NUNDO] PB_POOL;
+static pv_song pb_undo_prev PB_POOL;
 static struct {
     uint8_t n, top;                               /* cuántos hay; dónde va el próximo */
     uint16_t tag, ftag, last;                     /* el control de este cuadro / del anterior / del último guardado */

@@ -41,7 +41,7 @@ static struct {
     int8_t mx;                               /* (Port 41) su volumen en la mezcla (EDIT P5): pasos de 0,5 dB, PB_MX_* */
     uint8_t qs, qg;                          /* cuantizar: intensidad %, grilla */
     struct { uint8_t fam, var; } snd;        /* (Port 38: ya no se usa; el loop suena como la melodía) se guarda igual */
-} pl;
+} pl PB_POOL;
 
 /* la reproducción y la grabación (el lado del audio) */
 #define PL_HELD 2u
@@ -66,7 +66,7 @@ static struct {
     uint8_t log[64];                         /* (pruebas) las últimas que sonaron */
     uint32_t logi;
     uint32_t last_on, last_off;              /* fm1_ms */
-} pls;
+} pls PB_POOL;
 
 /* ------------------------------------------------------------ las notas --- */
 static int pb_undo_uses(uint32_t slot);      /* (pibot_ui.c) el deshacer guarda este lugar */

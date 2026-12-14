@@ -9,6 +9,10 @@
  * reemplaza, al soltar el sostén se apaga.
  * pibot_block corre una vez por bloque de audio, donde Skiff lee su teclado (seq.c events_block). */
 #include "pivot_core.h"
+
+/* (hito 5) la RAM del FM-1 no alcanza: lo grande y que parte en cero va al pool (app.ld .pool, NOLOAD,
+ * main.c lo pone en cero al encender) */
+#define PB_POOL __attribute__((section(".pool")))
 #ifndef __wasm__                             /* (hito 5) en el aparato, lo que en el simulador hace tests/hostsim.c: */
 static void host_tracks_init(void);          /* pibot_ui.c, después de ui.c */
 static void host_drums(track_t *t);
@@ -92,7 +96,7 @@ static struct {
     /* para las pruebas (pibot/tests/emu_test.mjs, web_pb_* en felucca_web.c) */
     uint8_t last[1 + PV_MAX_NOTES + 1];      /* el último acorde tocado o cambiado: [n, notas...] */
     uint32_t ons, chords, hits;              /* notas encendidas en la pista 1, acordes de la canción, golpes */
-} pb;
+} pb PB_POOL;
 
 /* seqKey del prototipo: la tonalidad de la parte desde la que se entró, si usa esta sección; si no, la de la primera
  * parte que la usa. Así la misma blanca suena igual en HOME, en SEQ y al reproducir esa parte */
@@ -198,7 +202,7 @@ static struct {
     int32_t until;                           /* muestras hasta el próximo paso, desde el comienzo del bloque */
     struct { uint8_t note, vel, fl; uint16_t id; int32_t due; } q[PB_AQ];   /* vel 0: apagar */
     uint32_t nq;
-} pa;
+} pa PB_POOL;
 
 static int pb_arp_pulsed(void) { return pb_as.mode >= 2u || pb_as.rep > 0u; }
 static uint32_t pb_arp_step(void)
@@ -1186,8 +1190,8 @@ static void pb_panic(void)
  *   un vibrato rápido encima; con el delay en estéreo o ping-pong, abiertas a los lados */
 #define PB_PRE_LEN 4096u
 #define PB_SH_LEN 2048u
-static int16_t pb_pre_buf[PB_PRE_LEN];
-static int16_t pb_sh_buf[PB_SH_LEN];
+static int16_t pb_pre_buf[PB_PRE_LEN] PB_POOL;
+static int16_t pb_sh_buf[PB_SH_LEN] PB_POOL;
 static int32_t pb_rin[CTL], pb_wet0[CTL], pb_sh_fb[CTL];
 static struct { uint32_t w, odd, sh_w, sh_ph, ens_ph, tape_ph; int32_t acc; } pb_fxs_st;
 

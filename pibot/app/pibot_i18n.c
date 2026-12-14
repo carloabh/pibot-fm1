@@ -21,7 +21,7 @@ static const char *pb_tr_ctx(void);              /* pibot_ui.c: "dly", "rvb", "s
 
 #define PB_TRN 96                                /* el texto más largo que se traduce, con su 0 */
 #define PB_TRDEPTH 16                            /* niveles de trozos dentro de trozos */
-static char pb_tra[PB_TRDEPTH][PB_TRN];          /* un texto de trabajo por nivel */
+static char pb_tra[PB_TRDEPTH][PB_TRN] PB_POOL;          /* un texto de trabajo por nivel */
 static uint32_t pb_tr_lv;
 #define PB_CONT(c) (((uint8_t)(c) & 0xC0u) == 0x80u)
 

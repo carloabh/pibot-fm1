@@ -1194,3 +1194,21 @@ era Skiff sin πbot. Ahora:
 - **Por ver en GitHub:** si enlaza, si cabe (la app tiene 0x8DFBC = 581 564 bytes; Skiff ya recortó para caber) y
   cuánta RAM usa. πbot usa punto flotante en sus dibujos (ENV, LFO, FX, visuales) y Skiff no lo usa en ninguna parte:
   si el chip o el enlazador no lo admiten, hay que pasar esos dibujos a enteros.
+
+## Hito 5, paso 2: que quepa en la RAM (arreglo técnico)
+GitHub compiló todo, pero no enlazó: la RAM (92 KB para `.data` + `.bss`) se pasaba por 43 456 bytes, y faltaba
+`__udivdi3` (la división de 64 bits, que el compilador pide y la biblioteca de Skiff no trae). El punto flotante no dio
+error.
+- πbot sumaba 46 KB de variables, todas en cero al encender. Las grandes (deshacer, la pre-escucha y el sostén de la
+  melodía, el loop, el guardado, el arte, las traducciones, la mezcla, `pb` y `pa`) van ahora al pool (`.pool` de
+  `app.ld`: memoria que `main.c` pone en cero al encender, como la RAM normal), con `PB_POOL` (`pibot_app.c`).
+  Medido en el PC: 45 102 bytes menos de RAM; quedan ~1,6 KB libres.
+- Para hacerles sitio en el pool: el búfer del SLICER de Skiff (`sl_buf`, 48 KB), que también usan los efectos de
+  búfer de su capa FX (REPEAT, REVERSE, TAPE, FREEZE, OCT UP/DN…), baja a 3 KB con `PIBOT` (`slicer.c`, `perform.c`,
+  marcados «(πbot)»). πbot no usa ni el SLICER ni esos efectos (de la capa FX sólo el filtro DJ y los silencios); sus
+  lecturas siguen dentro del búfer (OCT UP/DN tenía su propia máscara: también baja). El pool queda con ~12 KB libres
+  (`build.py` pide al menos 8 KB).
+- `pibot_libc.c`: la división y el resto de 64 bits (con y sin signo), probados contra los del PC en 2 millones de
+  casos al azar, en 64 y en 32 bits.
+- **Comprobado en el PC:** compila; el simulador pasa todas sus pruebas. **Por ver en GitHub:** si ahora enlaza, y
+  cuánta flash usa.

@@ -47,7 +47,7 @@ static const uint8_t PB_ST_G[11] = {G_DTIME, G_DFDBK, G_DCOLOR, G_DMIX, G_RSIZE,
                                     G_CDEPTH, G_CFDBK};
 _Static_assert(sizeof(pb_strec_t) <= ST_PAYLOAD_MAX, "la canción de πbot cabe en un objeto del almacén");
 
-static pb_strec_t pb_strec;
+static pb_strec_t pb_strec PB_POOL;
 static uint8_t pl_st_buf[PL_ST_MAX] __attribute__((aligned(4), section(".pool")));   /* (Port 30) */
 _Static_assert(PL_ST_MAX <= ST_PAYLOAD_MAX, "el loop de una canción cabe en un objeto del almacén");
 static uint32_t pb_st_obj;                       /* el último leído (pb_store_get) */
