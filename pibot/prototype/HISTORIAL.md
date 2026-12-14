@@ -1278,3 +1278,29 @@ mostrarlo en el encabezado de todas las pantallas (entre tres opciones: el encab
   sonando, vacío.
 - **Pendiente en el prototipo.**
 - Versión 0.48.
+
+## 0.49: el compás es de cada sección (pedido por Carlo)
+Carlo quiere que 4/4, 3/4 o 6/8 sea una propiedad de la sección, no de la canción. En el mismo cambio del formato se
+deja lugar para las maneras de tocar por sección y por acorde (la idea aprobada: ARP A..L), que se usan en 0.50.
+- Núcleo: `pv_prog` suma `meter` (su compás) y `arp` (su manera, 0..11); `pv_chord` suma `arp` (0: la de su sección,
+  1..12: A..L). `pv_song.meter` pasa a ser el compás que toman las secciones nuevas (`pv_prog_add`); copiar una sección
+  copia el suyo. El reproductor mide cada acorde, cada vuelta y la batería con el compás de la sección que suena
+  (`pv_pmeter`). `pv_song_set_meter` pone uno en todas. Pruebas del núcleo: 200 (3 nuevas: una sección en 3/4 seguida
+  de una en 4/4; sección nueva; copia).
+- Se edita en **SEQ, la sección, K4 «Compás»** (con el aviso de las baterías que no existen en ese compás). Sale de
+  GLO (P1, grupo 2, K3 queda vacío). El último compás elegido es el de las secciones nuevas. La sección dice abajo
+  «3/4 · base … por acorde»; si alguna batería calla, lo dice en naranja.
+- El metrónomo cuenta desde el comienzo de la vuelta de la sección que suena: al pasar a otro compás, empieza de
+  nuevo. La cuenta de entrada, la audición de la batería, el LOOP, la LFO y la vista del ARP usan el compás de lo que
+  suena, o de la sección abierta en SEQ, o de la sección de la parte elegida (`pb_meter`). El total de HOME suma los
+  compases de cada parte en el suyo. El generador suena en el compás de la parte elegida y su sección nueva lo guarda.
+- Guardado, versión 8: la canción más grande (1546 → 1762 bytes) y las 12 maneras del ARP con su ritmo. Las versiones
+  1 a 7 se pasan al leer (`pb_store_old`): cada sección con el compás que tenía la canción, todo en la manera A, el
+  ARP guardado en las 12. El LOOP se ata con la firma de la canción como estaba guardada, así no se pierde.
+- Simulador: `web_pb_prog_meter`, `web_pb_llen`, `web_pb_store_v7_test`. Pruebas: K4 en la sección la pasa a 3/4 y las
+  otras siguen en 4/4; PLAY mide la vuelta en compases de 12 semicorcheas; GLO ya no cambia el compás; un registro de
+  la versión 7 se lee entero.
+- Memoria (estimada, sin armar el firmware): ~2,7 KB más de pool (la canción está en `pb`, el registro, 8 pasos de
+  deshacer y su copia) y ~330 bytes más de RAM (las 12 maneras). Había ~14 KB de pool y ~7 KB de RAM libres.
+- **Pendiente en el prototipo.**
+- Versión 0.49.

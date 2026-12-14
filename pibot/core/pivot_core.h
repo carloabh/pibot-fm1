@@ -44,7 +44,9 @@ typedef struct {
     uint8_t ext;    /* PV_X_*                                 */
     int8_t  inv;    /* 0 fundamental, 1 primera, 2 segunda... */
     uint8_t mul;    /* multiplicador de la base en cuartos: 4 = ×1, 7 = ×1.75 */
+    uint8_t arp;    /* (0.49) cómo se toca: 0 = el de su sección, 1..PV_NARP = la manera A..L de la canción */
 } pv_chord;
+#define PV_NARP 12  /* (0.49) maneras de tocar un acorde por canción (A..L); las guarda la app, no el núcleo */
 
 /* N.C. (sin acorde): un acorde puede callar la armonía y dejar sólo el bajo (la nota grave que tendría: su
  * fundamental, o la de su inversión), o callar todo. La batería no depende de esto. El estado va en los bits 4-5 de
@@ -72,6 +74,8 @@ typedef struct {
     uint8_t  base;        /* duración base en semicorcheas (4 = un tiempo) */
     uint8_t  n;
     pv_chord ch[PV_MAX_CHORDS];
+    uint8_t  meter;       /* (0.49) la métrica de la sección: PV_M44, PV_M34, PV_M68 */
+    uint8_t  arp;         /* (0.49) cómo se tocan sus acordes: 0..PV_NARP-1 = la manera A..L */
 } pv_prog;
 
 /* Estructura: una parte pone una progresión en un lugar, con tonalidad propia */
@@ -114,7 +118,7 @@ typedef struct {
     uint8_t nprog, npart;
     pv_prog prog[PV_MAX_PROGS];
     pv_part part[PV_MAX_PARTS];
-    uint8_t meter;        /* métrica de toda la canción: PV_M44, PV_M34, PV_M68 (al final: canciones viejas = 4/4) */
+    uint8_t meter;        /* (0.49) la métrica que toman las secciones nuevas (cada sección tiene la suya: pv_prog.meter) */
 } pv_song;
 
 /* Métrica. Un compás dura 16 semicorcheas (4/4) o 12 (3/4 y 6/8). Las duraciones de los acordes se escriben como
@@ -124,6 +128,8 @@ int  pv_meter_bar(int meter);                 /* semicorcheas por compás */
 const char *pv_meter_name(int meter);
 /* comienzo (en semicorcheas reales) de cada acorde; st[n] = largo de la vuelta. Devuelve st[n]. */
 int  pv_layout(int meter, int base, const pv_chord *ch, int n, uint16_t *st);
+#define pv_pmeter(P) ((P)->meter < PV_NMETER ? (int)(P)->meter : PV_M44)   /* (0.49) la métrica de una sección */
+void pv_song_set_meter(pv_song *s, int meter);   /* (0.49) la misma métrica en todas las secciones y en las nuevas */
 uint16_t pv_chord_steps(int meter, const pv_prog *p, int i);   /* lo que suena el acorde i */
 uint16_t pv_prog_steps(int meter, const pv_prog *p);           /* largo de la vuelta */
 

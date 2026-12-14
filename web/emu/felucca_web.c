@@ -696,7 +696,71 @@ EXPORT uint32_t web_pb_pc_mul(uint32_t p, uint32_t i) { return pb.song.prog[p].c
 EXPORT uint32_t web_pb_pc_ntones(uint32_t p, uint32_t i) { return (uint32_t)pv_chord_ntones(&pb.song.prog[p].ch[i]); }
 EXPORT int32_t web_pb_solo(void) { return pb.playing ? pb.pl.solo : -2; }
 EXPORT uint32_t web_pb_bpm(void) { return pb.song.bpm | (uint32_t)song.g[G_BPM] << 8; }   /* (πbot) GLO */
-EXPORT uint32_t web_pb_meter(void) { return pb.song.meter; }
+EXPORT uint32_t web_pb_meter(void) { return (uint32_t)pb_meter(); }   /* (πbot 0.49) la de la sección que corresponde */
+EXPORT uint32_t web_pb_prog_meter(uint32_t p) { return (uint32_t)pb_pmeter(p); }   /* (πbot 0.49) */
+/* (πbot 0.49) una canción guardada con el formato de antes (versión 7) se lee bien: arma ese registro con la canción de
+ * ahora (en 3/4, con un ARP y un bajo en la mezcla), lo guarda como autoguardado y lo lee. 0 bien; si no, qué falló
+ * (bits). Pisa el autoguardado: después se guarda otra vez lo de ahora */
+EXPORT uint32_t web_pb_store_v7_test(void)
+{
+    static pb_strec7_t o;
+    uint32_t p, c, i, bad = 0, h = 2166136261u;
+    const uint8_t *b;
+    memset(&o, 0, sizeof o);
+    o.magic = PB_ST_MAGIC;
+    o.ver = 7;
+    o.size = sizeof(pb_song7);
+    memcpy(o.song.name, pb.song.name, sizeof o.song.name);
+    o.song.bpm = pb.song.bpm;
+    o.song.naming = pb.song.naming;
+    o.song.nprog = pb.song.nprog;
+    o.song.npart = pb.song.npart;
+    o.song.meter = PV_M34;
+    for (p = 0; p < PV_MAX_PROGS; p++) {
+        memcpy(o.song.prog[p].name, pb.song.prog[p].name, 10);
+        o.song.prog[p].role = pb.song.prog[p].role;
+        o.song.prog[p].base = pb.song.prog[p].base;
+        o.song.prog[p].n = pb.song.prog[p].n;
+        for (c = 0; c < PV_MAX_CHORDS; c++) {
+            const pv_chord *C = &pb.song.prog[p].ch[c];
+            pb_chord7 *D = &o.song.prog[p].ch[c];
+            D->deg = C->deg; D->alt = C->alt; D->qual = C->qual; D->ext = C->ext; D->inv = C->inv; D->mul = C->mul;
+        }
+    }
+    memcpy(o.song.part, pb.song.part, sizeof o.song.part);
+    o.arp.mode = 2; o.arp.rate = 1; o.arp.rep = 0; o.arp.range = 2; o.arp.gate = 50;
+    o.arp.x[2][0] = 3;
+    memcpy(o.lfo, pb_lfo, sizeof o.lfo);
+    o.bass[0] = 1;
+    o.mxb = -3;
+    for (b = (const uint8_t *)&o.song, i = 0; i < sizeof o.song; i++)
+        h = (h ^ b[i]) * 16777619u;
+    if (st_save(PB_ST_AUTO, &o, sizeof o))
+        return 1u << 31;
+    if (!pb_store_get(PB_ST_AUTO))
+        return 1u << 30;
+    if (pb_strec.ver != 7u || pb_st_lh != h)
+        bad |= 1;
+    for (p = 0; p < pb.song.nprog; p++) {
+        const pv_prog *A = &pb_strec.song.prog[p], *B = &pb.song.prog[p];
+        if (A->meter != PV_M34 || A->arp || A->n != B->n || A->base != B->base || memcmp(A->name, B->name, 10))
+            bad |= 2;
+        for (c = 0; c < A->n; c++)
+            if (A->ch[c].deg != B->ch[c].deg || A->ch[c].qual != B->ch[c].qual || A->ch[c].ext != B->ch[c].ext ||
+                A->ch[c].inv != B->ch[c].inv || A->ch[c].mul != B->ch[c].mul || A->ch[c].arp)
+                bad |= 4;
+    }
+    if (memcmp(pb_strec.song.part, pb.song.part, sizeof pb.song.part) || pb_strec.song.meter != PV_M34)
+        bad |= 8;
+    for (i = 0; i < PV_NARP; i++)
+        if (pb_strec.arp[i].mode != 2u || pb_strec.arp[i].range != 2u || pb_strec.arp[i].x[2][0] != 3u || pb_strec.arp[i].rhy)
+            bad |= 16;
+    if (pb_strec.mxb != -3 || pb_strec.bass[0] != 1u)
+        bad |= 32;
+    pb_store_put(PB_ST_AUTO);
+    return bad;
+}
+EXPORT uint32_t web_pb_llen(void) { return pb.pl.llen; }   /* (πbot 0.49) el largo de la vuelta que suena */
 EXPORT uint32_t web_pb_end_stop(void) { return pb.song.end_stop; }
 EXPORT uint32_t web_pb_click(void) { return pb.metro | pb.countin << 1 | pb.cin_run << 3 | pb.playing << 4; }   /* (πbot) GLO */
 EXPORT uint32_t web_pb_gpage(void) { return pu.gpage; }

@@ -96,6 +96,18 @@ static struct {
     uint32_t ons, chords, hits;              /* notas encendidas en la pista 1, acordes de la canción, golpes */
 } pb PB_POOL;
 
+/* (0.49) la métrica es de cada sección (pv_prog.meter). pb_meter: la de lo que suena (la sección de la parte que toca,
+ * o la que se escucha sola en SEQ); sin sonar, la de la sección abierta en SEQ, o la de la parte elegida */
+static int pb_pmeter(uint32_t prog) { return pv_pmeter(&pb.song.prog[prog % PV_MAX_PROGS]); }
+static int pb_meter(void)
+{
+    if (pb.playing)
+        return pb_pmeter(pb.pl.solo >= 0 ? (uint32_t)pb.pl.solo : pb.song.part[pb.pl.part % PV_MAX_PARTS].prog);
+    if (pb.seq)
+        return pb_pmeter(pb.sprog);
+    return pb_pmeter(pb.song.part[pb.part % PV_MAX_PARTS].prog);
+}
+
 /* seqKey del prototipo: la tonalidad de la parte desde la que se entró, si usa esta sección; si no, la de la primera
  * parte que la usa. Así la misma blanca suena igual en HOME, en SEQ y al reproducir esa parte */
 static pv_key pb_seq_key(void)
@@ -172,10 +184,14 @@ static void pb_rec_rewrite(const pb_held_t *h)
  * los demás pulsan al paso (rate). Detalle por modo (x[modo][0..3]): acento o velocidad del rasgueo o densidad, bajo o
  * dirección, swing, humano. El grupo de arriba (pool) son las notas del acorde menos el bajo, en rango octavas; el bajo
  * suena aparte, sostenido (no, sí, una octava abajo) */
-typedef struct { uint8_t mode, rate, rep, range, gate, x[6][4]; } pb_arpset;
+typedef struct { uint8_t mode, rate, rep, range, gate, x[6][4], rhy; } pb_arpset;   /* (0.49) rhy: el ritmo de Repite */
 static const pb_arpset PB_ARP0 = {0, 3, 0, 1, 60, {{0, 1, 0, 0}, {35, 0, 0, 10}, {1, 1, 0, 0}, {1, 1, 0, 0}, {1, 1, 0, 0},
-                                                   {70, 1, 0, 15}}};
-static pb_arpset pb_as;
+                                                   {70, 1, 0, 15}}, 0};
+/* (0.49) las maneras de tocar de la canción (A..L): cada sección elige una y cada acorde la sigue o elige otra. pb_aw
+ * es la que suena (la del último acorde que tocó el ARP); pb_as, esa */
+static pb_arpset pb_arps[PV_NARP];
+static uint8_t pb_aw;
+#define pb_as (pb_arps[pb_aw])
 static const uint8_t PB_ARP_DIV[6] = {1, 2, 3, 4, 6, 8};   /* 1/4 1/8 1/8T 1/16 1/16T 1/32: la negra en tantos */
 #define PB_AQ 64u
 #define PB_AQ_HOLD 1u                        /* sostenida hasta el próximo acorde */
@@ -849,14 +865,16 @@ static void pb_song_off(void)
         }
 }
 
-static uint32_t pb_click_len(void) { return pb.song.meter == PV_M68 ? 6u : 4u; }   /* el tiempo, en semicorcheas */
+static uint32_t pb_click_len(void) { return pb_meter() == PV_M68 ? 6u : 4u; }   /* el tiempo, en semicorcheas */
 static void pb_tick(void)
 {
     uint8_t vel[PV_NDV];
     uint32_t i;
     int ev = pv_player_tick(&pb.pl), m;
-    if (pb.metro && pb.tickn % pb_click_len() == 0u)   /* el metrónomo: el primero del compás, más agudo */
-        click_req = pb.tickn % (uint32_t)pv_meter_bar(pb.song.meter) == 0u ? 2u : 1u;
+    /* el metrónomo: el primero del compás, más agudo. (0.49) Cuenta desde el comienzo de la vuelta de la sección que
+     * suena, con su métrica: al pasar a una sección de otra métrica, el compás vuelve a empezar */
+    if (pb.metro && pb.pl.playing && pb.pl.lpos % pb_click_len() == 0u)
+        click_req = pb.pl.lpos % (uint32_t)pv_meter_bar(pb_meter()) == 0u ? 2u : 1u;
     pb.tickn++;
     if (ev & PV_EV_STOP) {                   /* la canción terminó (FINAL: detiene): Skiff para también */
         pb_song_off();
@@ -868,7 +886,7 @@ static void pb_tick(void)
     if (ev & PV_EV_CHORD) {                  /* acorde nuevo: suelta el anterior, el ARP toca el nuevo */
         static const uint8_t EN[4] = {100, 84, 114, 100};   /* (Port 22) media, suave, fuerte */
         uint32_t e = (pb.song.part[pb.pl.part % PV_MAX_PARTS].drum & PV_DRUM_ENERGY) >> PV_DRUM_ESHIFT;
-        pb_dyn = EN[e & 3u] + (pb.pl.lpos % (uint32_t)pv_meter_bar(pb.song.meter) == 0u ? 6u : 0u);
+        pb_dyn = EN[e & 3u] + (pb.pl.lpos % (uint32_t)pv_meter_bar(pb_meter()) == 0u ? 6u : 0u);
         memcpy(pb.up, pb.pl.notes, pb.pl.nnotes);
         pb.nup = (uint8_t)pb_fit_chord(pb.pl.cur_key, &pb.pl.cur, pb.up, pb.pl.nnotes);   /* (Port 21) */
         pa_chord(pb.up, pb.nup, 0);
@@ -895,7 +913,7 @@ static void pb_tick(void)
 static void pb_transport(uint32_t n)
 {
     uint32_t s16 = beat_samples() / 4u;      /* muestras por semicorchea (la negra de Skiff: múltiplo de 24) */
-    uint32_t beat = s16 * pb_click_len(), per = (uint32_t)pv_meter_bar(pb.song.meter) / pb_click_len();
+    uint32_t beat = s16 * pb_click_len(), per = (uint32_t)pv_meter_bar(pb_meter()) / pb_click_len();
     if (!song.playing)
         pb.nostart = pb.cin_run = 0;
     if (song.playing && !pb.playing && !pb.nostart && pb.countin) {   /* la cuenta de entrada: 1 o 2 compases */
@@ -961,7 +979,7 @@ static void pb_audition(uint32_t style, uint32_t seed, uint32_t en)
 }
 static void pb_aud_block(uint32_t n)
 {
-    uint32_t s16 = beat_samples() / 4u, bar = (uint32_t)pv_meter_bar(pb.song.meter), v;
+    uint32_t s16 = beat_samples() / 4u, bar = (uint32_t)pv_meter_bar(pb_meter()), v;
     if (!pb_aud.on)
         return;
     if (pb.playing) {
@@ -989,7 +1007,7 @@ static void pb_aud_block(uint32_t n)
             break;
         }
         pb_drum_kit(pb_aud.style);
-        m = pv_drum_hits_m(pb_aud.style, pb_aud.seed, pb_aud.en, pb.song.meter, pb_aud.i, (int)(4u * bar), 0,
+        m = pv_drum_hits_m(pb_aud.style, pb_aud.seed, pb_aud.en, pb_meter(), pb_aud.i, (int)(4u * bar), 0,
                            pb_aud.i == 0, vel);
         for (v = 0; v < PV_NDV; v++)
             if (m & (1 << v)) {
@@ -1031,11 +1049,11 @@ static struct {
 } pb_gen;
 
 static int pb_live_arp_ok(void) { return pb_arp_pulsed() && !pb.playing && !pb_gen.on; }
-static void pb_gen_layout(void) { pv_layout(pb.song.meter, 16, pb_gen.ch, pb_gen.n, pb_gen.st); }
+static void pb_gen_layout(void) { pv_layout(pb_meter(), 16, pb_gen.ch, pb_gen.n, pb_gen.st); }   /* (0.49) la de la parte elegida */
 static uint32_t pb_gen_ds(void)
 {
     uint32_t d = pb_gen.style < sizeof PB_GEN_DRUM ? PB_GEN_DRUM[pb_gen.style] : 1u;
-    return pv_drum_avail((int)d, pb.song.meter) ? d : 9u;   /* rap no existe en 3/4 ni 6/8: neo soul */
+    return pv_drum_avail((int)d, pb_meter()) ? d : 9u;   /* rap no existe en 3/4 ni 6/8: neo soul */
 }
 static void pb_gen_notes_off(void)
 {
@@ -1129,7 +1147,7 @@ static void pb_gen_block(uint32_t n)
             uint8_t vel[PV_NDV];
             uint32_t lp = pb_gen.dpos % L, ds = pb_gen_ds();
             pb_drum_kit(ds);
-            int m = pv_drum_hits_m((int)ds, pb_gen.seed % 4u, 0, pb.song.meter, (int)lp, (int)L, 0, lp == 0u, vel);
+            int m = pv_drum_hits_m((int)ds, pb_gen.seed % 4u, 0, pb_meter(), (int)lp, (int)L, 0, lp == 0u, vel);
             for (v = 0; v < PV_NDV; v++)
                 if (m & (1 << v)) {
                     trk_note_on(&trk[PB_DRUM_TRK], PB_GM[v], vel[v]);
@@ -1380,7 +1398,7 @@ static int pb_lfo_on(uint32_t i, uint32_t ti)    /* la LFO i mueve la pista ti *
 static uint32_t pb_lfo_t12(const pb_lfoset *L)   /* el período, en doceavos de negra */
 {
     uint32_t r = L->rate % PB_NLRATE;
-    return r <= 4u ? PB_LFO_T12[r] * (uint32_t)pv_meter_bar(pb.song.meter) / 16u : PB_LFO_T12[r];
+    return r <= 4u ? PB_LFO_T12[r] * (uint32_t)pv_meter_bar(pb_meter()) / 16u : PB_LFO_T12[r];
 }
 static int32_t pb_lfo_val(uint32_t i, uint32_t ph, uint32_t cyc)   /* la forma, Q15 (lfoVal del prototipo) */
 {
@@ -1529,7 +1547,12 @@ static void pibot_boot(void)
     trk[PB_DRUM_TRK].p[P_LEVEL] = PB_LV_DRUM;
     song.g[G_BPM] = pb.song.bpm;
     pb_gen.drums = 1;
-    pb_as = PB_ARP0;
+    {
+        uint32_t i;
+        for (i = 0; i < PV_NARP; i++)
+            pb_arps[i] = PB_ARP0;
+        pb_aw = 0;
+    }
     pa.rnd = 0x1234567u;
     pb_fx_from_g();
     pb_boot_t0 = fm1_ms;                         /* la pantalla de arranque cuenta desde aquí (pibot_ui.c) */

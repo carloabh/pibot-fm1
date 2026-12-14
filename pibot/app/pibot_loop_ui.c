@@ -42,8 +42,8 @@ typedef struct { uint8_t part, loop, prog, ok; uint32_t x, len; } pl_pass;   /* 
 static uint32_t pl_nloops(uint32_t i) { return pb.song.part[i].loops ? pb.song.part[i].loops : 1u; }
 static uint32_t pl_plen(uint32_t prog)
 {
-    uint32_t n = pv_prog_steps(pb.song.meter, &pb.song.prog[prog % PV_MAX_PROGS]);
-    return n ? n : (uint32_t)pv_meter_bar(pb.song.meter);
+    uint32_t n = pv_prog_steps(pb_pmeter(prog), &pb.song.prog[prog % PV_MAX_PROGS]);
+    return n ? n : (uint32_t)pv_meter_bar(pb_pmeter(prog));
 }
 static void pl_pass_load(pl_pass *q)
 {
@@ -205,10 +205,10 @@ static void pl_note_name(uint32_t n, char *b)    /* C4 = 60 */
     }
     pb_num((uint32_t)o, b + strlen(b));
 }
-static uint32_t pl_click(void) { return pb.song.meter == PV_M68 ? 6u : 4u; }
+static uint32_t pl_click(void) { return pb_meter() == PV_M68 ? 6u : 4u; }
 static void pl_pos_txt(uint32_t t, char *b)      /* compás.tiempo.semicorchea */
 {
-    uint32_t q = (t + PL_LQ / 2u) / PL_LQ, bar = (uint32_t)pv_meter_bar(pb.song.meter), c = q / bar, r = q - c * bar;
+    uint32_t q = (t + PL_LQ / 2u) / PL_LQ, bar = (uint32_t)pv_meter_bar(pb_meter()), c = q / bar, r = q - c * bar;
     pb_num(c + 1u, b);
     strcat(b, ".");
     pb_num(r / pl_click() + 1u, b + strlen(b));
@@ -449,7 +449,7 @@ static void pl_turn(uint32_t k, int32_t d, uint32_t g)   /* loopKnob */
                 ps = F.hs;
                 pn = F.hn;
             }
-            lu.cur += d * (int32_t)(fine ? PL_LQ / 4u : acc >= 5u ? (uint32_t)pv_meter_bar(pb.song.meter) * PL_LQ
+            lu.cur += d * (int32_t)(fine ? PL_LQ / 4u : acc >= 5u ? (uint32_t)pv_meter_bar(pb_meter()) * PL_LQ
                                                          : acc >= 2u ? pl_click() * PL_LQ : PL_LQ);
             lu.kill = 0;
             lu.q = -1;
@@ -641,7 +641,7 @@ static void pl_legend(uint32_t g, pb_slot *L)    /* loopLegend */
         if (F.q.ok) {
             pb_num(F.q.loop + 1u, gv + strlen(gv));
             strcat(gv, pb_lang ? " b" : " c");   /* (Port 31, v4.61) compás: bar */
-            pb_num((F.c - F.q.x * PL_LQ) / ((uint32_t)pv_meter_bar(pb.song.meter) * PL_LQ) + 1u, gv + strlen(gv));
+            pb_num((F.c - F.q.x * PL_LQ) / ((uint32_t)pv_meter_bar(pb_meter()) * PL_LQ) + 1u, gv + strlen(gv));
         }
         L[0] = (pb_slot){"Gira", gv, 0};
         N = F.hit ? &pl_notes((uint32_t)F.hs)[F.hn] : 0;
@@ -835,7 +835,7 @@ static void pl_draw_wheel(void)
     for (i = 1; i <= 3u; i++)                    /* la franja de la melodía: guías */
         pl_arc(PL_CX, PL_CY, PL_RIN + (int32_t)i * (PL_ROUT - PL_RIN) / 4, 1, 0xB8E38E39u /* −100° */, 0x8E38E38E, ring_g);
     PL_FOR_PASS(q) {
-        uint32_t x0 = q.x * PL_LQ, x1 = (q.x + q.len) * PL_LQ, bar = (uint32_t)pv_meter_bar(pb.song.meter), tk = pl_click(), t;
+        uint32_t x0 = q.x * PL_LQ, x1 = (q.x + q.len) * PL_LQ, bar = (uint32_t)pv_meter_bar(pb_pmeter(q.prog)), tk = pb_pmeter(q.prog) == PV_M68 ? 6u : 4u, t;
         int s, sel = F.q.ok && q.part == F.q.part;
         uint16_t rc = PB_ROLEC[pb.song.prog[q.prog].role % PV_NROLES];
         int32_t gap = q.loop ? 3040000 : 11390000;    /* (0,008 y 0,03 rad, / 1,8) */
@@ -908,7 +908,7 @@ static void pl_draw_wheel(void)
             else
                 strcat(b, "\xE2\x88\x9E");
             strcat(b, " · c");
-            pb_num(pls.lpos / (uint32_t)pv_meter_bar(pb.song.meter) + 1u, b + strlen(b));
+            pb_num(pls.lpos / (uint32_t)pv_meter_bar(pb_meter()) + 1u, b + strlen(b));
             pb_text(PL_CX, yc + 29, &AF_S, b, PB_GRAY, PB_BG, 'c');
             if (pls.nv) {
                 strcpy(b, "loop ");
@@ -1096,7 +1096,7 @@ static void pl_draw_roll(void)
     for (i = 0; i <= len16; i += pl_click()) {
         int32_t x = x0 + (int32_t)(i * (uint32_t)w / len16);
         cv_rect(x > x0 + w - 1 ? x0 + w - 1 : x, y0, 1, h,
-                i % (uint32_t)pv_meter_bar(pb.song.meter) == 0u ? PB_RGB(0x3a, 0x3a, 0x37) : PB_RGB(0x23, 0x23, 0x26));
+                i % (uint32_t)pv_meter_bar(pb_meter()) == 0u ? PB_RGB(0x3a, 0x3a, 0x37) : PB_RGB(0x23, 0x23, 0x26));
     }
     for (i = 0; i < n; i++) {
         lo = A[i].n < lo ? A[i].n : lo;

@@ -406,6 +406,11 @@ int pv_layout(int meter, int base, const pv_chord *ch, int n, uint16_t *st) {
     }
     return st[n];
 }
+void pv_song_set_meter(pv_song *s, int meter) {
+    if (meter < 0 || meter >= PV_NMETER) return;
+    s->meter = (uint8_t)meter;
+    for (int i = 0; i < PV_MAX_PROGS; i++) s->prog[i].meter = (uint8_t)meter;
+}
 uint16_t pv_chord_steps(int meter, const pv_prog *p, int i) {
     uint16_t st[PV_MAX_CHORDS + 1];
     if (i < 0 || i >= p->n) return 1;
@@ -487,6 +492,7 @@ int pv_prog_add(pv_song *s, uint8_t role) {
     if (s->nprog >= PV_MAX_PROGS) return -1;
     pv_prog *p = &s->prog[s->nprog];
     p->role = role; p->base = 16; p->n = 0;
+    p->meter = s->meter < PV_NMETER ? s->meter : PV_M44; p->arp = 0;   /* (0.49) */
     s->nprog++;
     autoname(s, s->nprog - 1);
     return s->nprog - 1;
@@ -771,7 +777,7 @@ static void load_chord(pv_player *p) {
     if (p->idx == 0) { if (p->loop > 0) { p->post_n = 0; p->post_ped_n = 0; } arm_mod(p); }
     p->cur = pr->ch[p->idx];
     p->cur_key = p->key;
-    p->len = pv_chord_steps(p->song->meter, pr, p->idx);
+    p->len = pv_chord_steps(pv_pmeter(pr), pr, p->idx);
     p->in_mod = 0;
     if (p->post_n && p->loop == 0 && p->idx < p->post_n) {   /* primera vuelta: abre con lo que dejó la modulación anterior */
         p->cur = p->post[p->idx]; p->cur_key = p->post_keys[p->idx]; p->in_mod = (uint8_t)(p->idx + 1);
@@ -820,7 +826,7 @@ static int next_playable(const pv_song *s, int from) {
 }
 
 static void loop_len(pv_player *p) {
-    p->llen = pv_prog_steps(p->song->meter, cur_prog(p)); p->lpos = 0;
+    p->llen = pv_prog_steps(pv_pmeter(cur_prog(p)), cur_prog(p)); p->lpos = 0;
 }
 static int enter_part(pv_player *p, int next, pv_key key) {
     if (p->solo >= 0) {
@@ -881,13 +887,13 @@ int pv_player_drum(const pv_player *p, uint8_t *vel) {
         if (k < 0) return 0;
         P = &p->song->part[k];
         int s2 = P->drum & PV_DRUM_STYLE; if (!s2) return 0;
-        return pv_drum_hits_m(s2, P->dseed, (P->drum & PV_DRUM_ENERGY) >> PV_DRUM_ESHIFT, p->song->meter, p->lpos, p->llen, 0, 0, vel);
+        return pv_drum_hits_m(s2, P->dseed, (P->drum & PV_DRUM_ENERGY) >> PV_DRUM_ESHIFT, pv_pmeter(cur_prog(p)), p->lpos, p->llen, 0, 0, vel);
     }
     int st = P->drum & PV_DRUM_STYLE;
     if (!st) return 0;
     int last = P->loops && p->loop + 1 >= P->loops;
     int fill = last && !(P->drum & PV_DRUM_NOFILL);
-    return pv_drum_hits_m(st, P->dseed, (P->drum & PV_DRUM_ENERGY) >> PV_DRUM_ESHIFT, p->song->meter, p->lpos, p->llen, fill, p->loop == 0 && p->lpos == 0, vel);
+    return pv_drum_hits_m(st, P->dseed, (P->drum & PV_DRUM_ENERGY) >> PV_DRUM_ESHIFT, pv_pmeter(cur_prog(p)), p->lpos, p->llen, fill, p->loop == 0 && p->lpos == 0, vel);
 }
 
 

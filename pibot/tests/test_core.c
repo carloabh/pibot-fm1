@@ -417,12 +417,26 @@ int main(void) {
         pv_layout(PV_M34, 16, c2, 2, t); CHECK(t[1] == 8 && t[2] == 12, "3/4: medio compás + medio = 2 tiempos + 1 (%d %d)", t[1], t[2]);
         pv_layout(PV_M68, 16, c2, 2, t); CHECK(t[1] == 6 && t[2] == 12, "6/8: medio compás = un pulso (%d)", t[1]);
         { int ok = 1; for (int me = 0; me < PV_NMETER; me++) { pv_layout(me, 16, c1, 4, t); for (int i = 0; i < 4; i++) if (t[i + 1] <= t[i]) ok = 0; } CHECK(ok, "acordes cortos nunca quedan en cero"); }
-        static pv_song sm; pv_factory_load(0, &sm); sm.meter = PV_M68; pv_player pm;
+        static pv_song sm; pv_factory_load(0, &sm); pv_song_set_meter(&sm, PV_M68); pv_player pm;
         for (int i = 0; i < sm.npart; i++) { sm.part[i].drum = 1; sm.part[i].dseed = 0; }
         pv_player_start(&pm, &sm, 0); pv_player_tick(&pm);
         CHECK(pm.llen == pv_prog_steps(PV_M68, &sm.prog[sm.part[0].prog]) && pm.llen % 12 == 0 && pm.len == 12, "reproductor en 6/8: vuelta %d, acorde %d", pm.llen, pm.len);
         int hits = 0; for (int i = 0; i < 48; i++) { uint8_t a[PV_NDV]; if (pv_player_drum(&pm, a)) hits++; pv_player_tick(&pm); }
         CHECK(hits > 10, "reproductor en 6/8: suena la batería (%d)", hits);
+        /* (0.49) la métrica es de cada sección: la primera en 3/4, las demás en 4/4 */
+        static pv_song sx; pv_factory_load(0, &sx); pv_player px;
+        int p0 = sx.part[0].prog, p1 = -1;
+        for (int i = 1; i < sx.npart && p1 < 0; i++) if (sx.part[i].prog != p0) p1 = i;
+        sx.prog[p0].meter = PV_M34; sx.part[0].loops = 1;
+        pv_player_start(&px, &sx, 0); pv_player_tick(&px);
+        int l0 = px.llen, ok34 = px.llen == pv_prog_steps(PV_M34, &sx.prog[p0]) && px.llen % 12 == 0;
+        while (px.part == 0 && px.playing) pv_player_tick(&px);
+        CHECK(ok34 && p1 > 0 && px.llen == pv_prog_steps(PV_M44, &sx.prog[sx.part[px.part].prog]),
+              "métrica por sección: 3/4 (vuelta %d) y la siguiente en 4/4 (vuelta %d)", l0, px.llen);
+        int na = pv_prog_add(&sx, PV_R_CORO);
+        CHECK(na >= 0 && sx.prog[na].meter == sx.meter && sx.prog[na].arp == 0, "sección nueva: la métrica de la canción, manera A");
+        sx.meter = PV_M68; na = pv_prog_variant(&sx, p0);
+        CHECK(na >= 0 && sx.prog[na].meter == PV_M34, "copiar una sección copia su métrica");
     }
 
     /* teclas de color */

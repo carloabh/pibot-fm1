@@ -8,9 +8,10 @@
  *   OBJ_PROJECT0 + 3  (Port 30) el LOOP del autoguardado
  * El registro: "PIB1", la versión, el tamaño de pv_song, la canción, los sonidos y el teclado. */
 #define PB_ST_MAGIC 0x31424950u                  /* "PIB1" */
-#define PB_ST_VER 7u                             /* 2: con el ARP (la 1 se lee sin él); 3: con las LFO; 4: los tipos de FX;
+#define PB_ST_VER 8u                             /* 2: con el ARP (la 1 se lee sin él); 3: con las LFO; 4: los tipos de FX;
                                                   * 5: el bajo; 6: el sonido del loop (Port 35); 7: el bajo en la mezcla
-                                                  * (Port 41) */
+                                                  * (Port 41); 8: (0.49) la métrica y la manera de tocar de cada sección y
+                                                  * acorde (pv_song más grande) y las 12 maneras del ARP con su ritmo */
 #define PB_ST_SAVED (OBJ_PROJECT0)
 #define PB_ST_AUTO (OBJ_PROJECT0 + 1u)
 #define PB_ST_LOOP(obj) ((obj) + 2u)            /* (Port 30) el bloque del loop de cada canción */
@@ -26,7 +27,7 @@ typedef struct {
                                                   * (3, 4 sin uso: era el arte), (Port 31) idioma (5) */
     int16_t tp[3][P_COUNT];                      /* los parámetros de Skiff de acordes, melodía y batería (FX, ENV, LFO) */
     int16_t gp[11];                              /* los efectos globales de Skiff (PB_ST_G) */
-    pb_arpset arp;                               /* (2) el ARP */
+    pb_arpset arp[PV_NARP];                      /* (8) las maneras del ARP, A..L (2..7: una sola, sin ritmo) */
     pb_lfoset lfo[2];                            /* (3) las dos LFO */
     int16_t mst[4];                              /* (3) FX master: filtro, saturación, compresión, brillo */
     int16_t fxt[4];                              /* (4) los tipos de delay, reverb y modulación; el pre-delay */
@@ -35,13 +36,41 @@ typedef struct {
     int8_t mxb;                                  /* (7) el bajo en la mezcla (EDIT P5; los demás van en su P_LEVEL o en el
                                                   * bloque del loop) */
 } pb_strec_t;
+
+/* (0.49) los registros de antes (versiones 1 a 7): la canción sin métrica ni manera por sección y acorde, un solo ARP
+ * sin ritmo. Se leen a un búfer aparte y se pasan al registro de hoy (pb_store_old) */
+typedef struct { uint8_t deg; int8_t alt; uint8_t qual, ext; int8_t inv; uint8_t mul; } pb_chord7;
+typedef struct { char name[10]; uint8_t role, base, n; pb_chord7 ch[PV_MAX_CHORDS]; } pb_prog7;
+typedef struct {
+    char name[16];
+    uint8_t bpm, end_stop, naming, nprog, npart;
+    pb_prog7 prog[PV_MAX_PROGS];
+    pv_part part[PV_MAX_PARTS];
+    uint8_t meter;
+} pb_song7;
+typedef struct { uint8_t mode, rate, rep, range, gate, x[6][4]; } pb_arpset7;
+typedef struct {
+    uint32_t magic;
+    uint16_t ver, size;
+    pb_song7 song;
+    uint8_t snd[4];
+    int8_t oct;
+    uint8_t lock, kit, gl;
+    int16_t tp[3][P_COUNT];
+    int16_t gp[11];
+    pb_arpset7 arp;
+    pb_lfoset lfo[2];
+    int16_t mst[4];
+    int16_t fxt[4];
+    uint8_t bass[2];
+    int16_t tl[P_COUNT];
+    int8_t mxb;
+} pb_strec7_t;
 #define PB_ST_RSZ(x) (((x) + 3u) & ~(size_t)3u)  /* el registro viejo terminaba ahí, redondeado como el struct */
-#define PB_ST_V1_SIZE PB_ST_RSZ(offsetof(pb_strec_t, arp))
-#define PB_ST_V2_SIZE PB_ST_RSZ(offsetof(pb_strec_t, lfo))
-#define PB_ST_V3_SIZE PB_ST_RSZ(offsetof(pb_strec_t, fxt))
-#define PB_ST_V4_SIZE PB_ST_RSZ(offsetof(pb_strec_t, bass))
-#define PB_ST_V5_SIZE PB_ST_RSZ(offsetof(pb_strec_t, tl))
-#define PB_ST_V6_SIZE PB_ST_RSZ(offsetof(pb_strec_t, mxb))
+static const uint16_t PB_ST7_SIZE[8] = {0, PB_ST_RSZ(offsetof(pb_strec7_t, arp)), PB_ST_RSZ(offsetof(pb_strec7_t, lfo)),
+                                        PB_ST_RSZ(offsetof(pb_strec7_t, fxt)), PB_ST_RSZ(offsetof(pb_strec7_t, bass)),
+                                        PB_ST_RSZ(offsetof(pb_strec7_t, tl)), PB_ST_RSZ(offsetof(pb_strec7_t, mxb)),
+                                        sizeof(pb_strec7_t)};
 static const uint8_t PB_ST_TRK[3] = {PB_CHORD_TRK, PB_MEL_TRK, PB_DRUM_TRK};
 static const uint8_t PB_ST_G[11] = {G_DTIME, G_DFDBK, G_DCOLOR, G_DMIX, G_RSIZE, G_RDAMP, G_RTYPE, G_CMODE, G_CRATE,
                                     G_CDEPTH, G_CFDBK};
@@ -50,7 +79,10 @@ _Static_assert(sizeof(pb_strec_t) <= ST_PAYLOAD_MAX, "la canción de πbot cabe 
 static pb_strec_t pb_strec PB_POOL;
 static uint8_t pl_st_buf[PL_ST_MAX] __attribute__((aligned(4), section(".pool")));   /* (Port 30) */
 _Static_assert(PL_ST_MAX <= ST_PAYLOAD_MAX, "el loop de una canción cabe en un objeto del almacén");
+_Static_assert(sizeof(pb_strec7_t) <= PL_ST_MAX, "(0.49) un registro viejo cabe en el búfer del loop mientras se pasa");
 static uint32_t pb_st_obj;                       /* el último leído (pb_store_get) */
+static uint32_t pb_st_lh;                        /* (0.49) la firma con que se ata su loop (de un registro viejo: la de
+                                                  * su canción como estaba guardada) */
 static struct {
     uint32_t sig, seen, since;                   /* lo guardado / lo visto / desde cuándo no cambia */
 } pb_auto;
@@ -70,6 +102,13 @@ static int pb_song_ok(pv_song *s)
                 (P->ch[i].deg & PV_NC_BITS) >> PV_NC_SHIFT >= PV_NNC)
                 return 0;                        /* (Port 40) el grado y su N.C. */
         P->name[9] = 0;
+        if (P->meter >= PV_NMETER)               /* (0.49) la métrica y la manera de la sección; de cada acorde */
+            P->meter = s->meter < PV_NMETER ? s->meter : PV_M44;
+        if (P->arp >= PV_NARP)
+            P->arp = 0;
+        for (i = 0; i < P->n; i++)
+            if (P->ch[i].arp > PV_NARP)
+                P->ch[i].arp = 0;
     }
     for (i = 0; i < s->npart; i++) {
         pv_part *T = &s->part[i];
@@ -103,8 +142,8 @@ static uint32_t pb_song_sig(void)                /* FNV de la canción y de los 
         h = (h ^ b[i]) * 16777619u;
     h = (h ^ (pb_snd[0].fam | pb_snd[0].var << 4 | pb_snd[1].fam << 8 | pb_snd[1].var << 12 | (uint32_t)pb_bas.fam << 16 |
               (uint32_t)pb_bas.var << 20 | (uint32_t)(uint8_t)pb_mxb << 24)) * 16777619u;
-    for (i = 0; i < sizeof pb_as; i++)
-        h = (h ^ ((const uint8_t *)&pb_as)[i]) * 16777619u;
+    for (i = 0; i < sizeof pb_arps; i++)          /* (0.49) las 12 maneras */
+        h = (h ^ ((const uint8_t *)pb_arps)[i]) * 16777619u;
     for (i = 0; i < sizeof pb_lfo; i++)
         h = (h ^ ((const uint8_t *)pb_lfo)[i]) * 16777619u;
     for (i = 0; i < sizeof pb_mst; i++)
@@ -151,7 +190,7 @@ static int pb_store_put(uint32_t obj)
         for (i = 0; i < sizeof PB_ST_G; i++)
             pb_strec.gp[i] = song.g[PB_ST_G[i]];
     }
-    pb_strec.arp = pb_as;
+    memcpy(pb_strec.arp, pb_arps, sizeof pb_arps);
     memcpy(pb_strec.lfo, pb_lfo, sizeof pb_lfo);
     memcpy(pb_strec.mst, pb_mst, sizeof pb_mst);
     memcpy(pb_strec.fxt, pb_fxs, sizeof pb_fxs);
@@ -170,7 +209,90 @@ static int pb_store_put(uint32_t obj)
     }
     return st_save(PB_ST_LOOP(obj), pl_st_buf, pl_pack(pl_st_buf, pl_song_hash(&pb.song)));   /* (Port 30) */
 }
-/* leer: 1 si hay una canción válida (queda en pb_strec), 0 si no */
+/* (0.49) un registro de las versiones 1 a 7 (n bytes, en pb_strec) al de hoy: la canción con su métrica en cada sección
+ * y todo en la manera A; el ARP guardado (la 1: el de siempre) en las 12 maneras, sin ritmo. Lo que esa versión no
+ * tenía queda como lo deja pb_store_use según pb_strec.ver. Su loop se ata con la firma de la canción como estaba */
+static int pb_store_old(int n)
+{
+    const pb_strec7_t *O = (const pb_strec7_t *)pl_st_buf;
+    uint32_t v = pb_strec.ver, i, p, c;
+    if (v < 1u || v > 7u || n != (int)PB_ST7_SIZE[v] || pb_strec.size != sizeof(pb_song7))
+        return 0;
+    memcpy(pl_st_buf, &pb_strec, (size_t)n);     /* (el búfer del loop está libre: pb_store_use lo lee después) */
+    memset((uint8_t *)pl_st_buf + n, 0, sizeof(pb_strec7_t) - (size_t)n);
+    {
+        const uint8_t *b = (const uint8_t *)&O->song;
+        uint32_t h = 2166136261u;
+        for (i = 0; i < sizeof O->song; i++)     /* pl_song_hash sobre la canción vieja */
+            h = (h ^ b[i]) * 16777619u;
+        pb_st_lh = h;
+    }
+    memset(&pb_strec, 0, sizeof pb_strec);
+    pb_strec.magic = O->magic;
+    pb_strec.ver = (uint16_t)v;
+    pb_strec.size = sizeof(pv_song);
+    memcpy(pb_strec.song.name, O->song.name, sizeof O->song.name);
+    pb_strec.song.bpm = O->song.bpm;
+    pb_strec.song.end_stop = O->song.end_stop;
+    pb_strec.song.naming = O->song.naming;
+    pb_strec.song.nprog = O->song.nprog;
+    pb_strec.song.npart = O->song.npart;
+    pb_strec.song.meter = O->song.meter < PV_NMETER ? O->song.meter : PV_M44;
+    for (p = 0; p < PV_MAX_PROGS; p++) {
+        const pb_prog7 *A = &O->song.prog[p];
+        pv_prog *B = &pb_strec.song.prog[p];
+        memcpy(B->name, A->name, sizeof B->name);
+        B->role = A->role;
+        B->base = A->base;
+        B->n = A->n;
+        for (c = 0; c < PV_MAX_CHORDS; c++) {
+            B->ch[c].deg = A->ch[c].deg;
+            B->ch[c].alt = A->ch[c].alt;
+            B->ch[c].qual = A->ch[c].qual;
+            B->ch[c].ext = A->ch[c].ext;
+            B->ch[c].inv = A->ch[c].inv;
+            B->ch[c].mul = A->ch[c].mul;
+        }
+        B->meter = pb_strec.song.meter;
+    }
+    memcpy(pb_strec.song.part, O->song.part, sizeof O->song.part);
+    memcpy(pb_strec.snd, O->snd, sizeof O->snd);
+    pb_strec.oct = O->oct;
+    pb_strec.lock = O->lock;
+    pb_strec.kit = O->kit;
+    pb_strec.gl = O->gl;
+    memcpy(pb_strec.tp, O->tp, sizeof O->tp);
+    memcpy(pb_strec.gp, O->gp, sizeof O->gp);
+    for (i = 0; i < PV_NARP; i++) {
+        pb_arpset *A = &pb_strec.arp[i];
+        if (v == 1u)
+            *A = PB_ARP0;
+        else {
+            A->mode = O->arp.mode;
+            A->rate = O->arp.rate;
+            A->rep = O->arp.rep;
+            A->range = O->arp.range;
+            A->gate = O->arp.gate;
+            memcpy(A->x, O->arp.x, sizeof A->x);
+            A->rhy = 0;
+        }
+    }
+    if (v >= 3u) {
+        memcpy(pb_strec.lfo, O->lfo, sizeof O->lfo);
+        memcpy(pb_strec.mst, O->mst, sizeof O->mst);
+    } else
+        memcpy(pb_strec.lfo, PB_LFO0, sizeof pb_strec.lfo);   /* (la 1 y la 2: sin LFO, apagadas; master en 0) */
+    if (v >= 4u)
+        memcpy(pb_strec.fxt, O->fxt, sizeof O->fxt);
+    if (v >= 5u)
+        memcpy(pb_strec.bass, O->bass, sizeof O->bass);
+    if (v >= 6u)
+        memcpy(pb_strec.tl, O->tl, sizeof O->tl);
+    if (v >= 7u)
+        pb_strec.mxb = O->mxb;
+    return 1;
+}
+/* leer: 1 si hay una canción válida (queda en pb_strec, en el formato de hoy), 0 si no */
 static int pb_store_get(uint32_t obj)
 {
     int n;
@@ -178,21 +300,15 @@ static int pb_store_get(uint32_t obj)
         return 0;
     pb_st_obj = obj;
     n = st_load(obj, &pb_strec, sizeof pb_strec);
-    if (n == (int)PB_ST_V1_SIZE && pb_strec.ver == 1u) {   /* la versión 1: sin ARP, el de siempre */
-        pb_strec.arp = PB_ARP0;
-        memcpy(pb_strec.lfo, PB_LFO0, sizeof pb_strec.lfo);
-        memset(pb_strec.mst, 0, sizeof pb_strec.mst);
-    } else if (n == (int)PB_ST_V2_SIZE && pb_strec.ver == 2u) {   /* la 2: sin LFO, apagadas */
-        memcpy(pb_strec.lfo, PB_LFO0, sizeof pb_strec.lfo);
-        memset(pb_strec.mst, 0, sizeof pb_strec.mst);
-    } else if (n == (int)PB_ST_V3_SIZE && pb_strec.ver == 3u) {
-    } else if (n == (int)PB_ST_V4_SIZE && pb_strec.ver == 4u) {
-    } else if (n == (int)PB_ST_V5_SIZE && pb_strec.ver == 5u) {
-    } else if (n == (int)PB_ST_V6_SIZE && pb_strec.ver == 6u) {
-    } else if (n != (int)sizeof pb_strec || pb_strec.ver != PB_ST_VER)
+    if (n < 8 || pb_strec.magic != PB_ST_MAGIC)
         return 0;
-    if (pb_strec.magic != PB_ST_MAGIC || pb_strec.size != sizeof(pv_song))
+    if (pb_strec.ver < PB_ST_VER) {
+        if (!pb_store_old(n))
+            return 0;
+    } else if (n != (int)sizeof pb_strec || pb_strec.ver != PB_ST_VER || pb_strec.size != sizeof(pv_song))
         return 0;
+    else
+        pb_st_lh = pl_song_hash(&pb_strec.song);
     return pb_song_ok(&pb_strec.song);
 }
 static void pb_store_use(void)                   /* lo leído pasa a ser la canción, con sus sonidos */
@@ -201,7 +317,7 @@ static void pb_store_use(void)                   /* lo leído pasa a ser la canc
     pb.song = pb_strec.song;
     {                                            /* (Port 30) su loop; sin bloque (o de otra canción), vacío */
         int n = st_load(PB_ST_LOOP(pb_st_obj), pl_st_buf, sizeof pl_st_buf);
-        pl_unpack(pl_st_buf, n > 0 ? (uint32_t)n : 0u, pl_song_hash(&pb.song));
+        pl_unpack(pl_st_buf, n > 0 ? (uint32_t)n : 0u, pb_st_lh);   /* (0.49) la firma con que se guardó */
         pl_fit_song();
     }
     for (d = 0; d < 2u; d++) {
@@ -226,8 +342,12 @@ static void pb_store_use(void)                   /* lo leído pasa a ser la canc
     /* (hito 5) los bits 3 y 4 de gl eran el arte al tocar, ya no está: se guardan en 0 y se ignoran */
     if (pb_st_obj == PB_ST_AUTO)                 /* (Port 31) el idioma es del aparato: sólo del autoguardado */
         pb_lang = (pb_strec.gl >> 5) & 1u;
-    pb_as = pb_strec.arp;
-    pb_arp_fix(&pb_as);
+    {                                            /* (0.49) las 12 maneras */
+        uint32_t i;
+        memcpy(pb_arps, pb_strec.arp, sizeof pb_arps);
+        for (i = 0; i < PV_NARP; i++)
+            pb_arp_fix(&pb_arps[i]);
+    }
     {
         uint32_t i;
         memcpy(pb_lfo, pb_strec.lfo, sizeof pb_lfo);

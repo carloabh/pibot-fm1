@@ -380,6 +380,22 @@ check("PLAY en SEQ: toca sólo la sección", ex.web_pb_solo() === sp && ex.web_p
 png("19-seq-play");
 ex.web_buttons(1 << B.PLAY); render(60); ex.web_buttons(0);
 render(300);
+{ // (0.49) el compás es de cada sección: SEQ, la sección elegida (K1 al comienzo), K4
+  const other = [...Array(ex.web_pb_nprog()).keys()].find((p) => p !== sp);
+  for (let i = 0; i < 30 && ex.web_pb_csel() !== -1; i++) turn(EN.K1, -1);
+  turn(EN.K4, 1);
+  check("0.49: SEQ, la sección, K4: su compás pasa a 3/4", ex.web_pb_prog_meter(sp) === 1 && ex.web_pb_meter() === 1, `${ex.web_pb_prog_meter(sp)}`);
+  check("0.49: … las demás secciones siguen en 4/4", ex.web_pb_prog_meter(other) === 0, `${ex.web_pb_prog_meter(other)}`);
+  check("0.49: … y lo dice abajo", seenTexts().some((t) => t.startsWith("3/4 · base")), seenTexts().filter((t) => t.includes("base")).join("|"));
+  png("19b-seq-compas");
+  ex.web_buttons(1 << B.PLAY); render(60); ex.web_buttons(0);
+  render(400);
+  check("0.49: PLAY en SEQ: la vuelta se mide en compases de 3/4 (12 semicorcheas)", ex.web_pb_llen() > 0 && ex.web_pb_llen() % 12 === 0, `vuelta ${ex.web_pb_llen()}`);
+  ex.web_buttons(1 << B.PLAY); render(60); ex.web_buttons(0);
+  render(300);
+  turn(EN.K4, -1);
+  check("0.49: K4 atrás: vuelve a 4/4", ex.web_pb_prog_meter(sp) === 0);
+  turn(EN.K1, 1); }
 const np0 = ex.web_pb_nprog();
 for (let i = 0; i < 20 && ex.web_pb_sprog() !== 255; i++) tap(SEQB);
 check("SEQ otra vez: recorre las secciones hasta «+ nueva»", ex.web_pb_sprog() === 255);
@@ -484,10 +500,11 @@ check("… y después la canción", (ex.web_pb_click() & 16) && !(ex.web_pb_clic
 tap(10); render(200);
 turn(EN.K4, -1);
 turn(0, 1);
-turn(EN.K3, 1);
-check("GLO grupo 2 K3: la métrica", ex.web_pb_meter() === 1, `métrica ${ex.web_pb_meter()}`);
-png("22-glo-metrica");
-turn(EN.K3, -1);
+{ const m0 = ex.web_pb_meter();
+  turn(EN.K3, 1);
+  check("0.49: GLO grupo 2 K3 ya no cambia el compás (es de cada sección)", ex.web_pb_meter() === m0 && !seenTexts().includes("Compás"), `${m0} → ${ex.web_pb_meter()}`);
+  png("22-glo-sin-metrica");
+  turn(EN.K3, -1); }
 turn(0, 1); turn(EN.K2, -2); turn(EN.K3, 1);              // deja la canción como estaba
 tap(GLOB);
 check("GLO otra vez: interpretación", ex.web_pb_gpage() === 1);
@@ -1598,6 +1615,11 @@ render(4000);
   tap(PB.HOME); tap(PB.GLO); tap(PB.GLO); for (let i = 0; i < 4 && ex.web_pb_grp() !== 1; i++) { ex.web_enc(0, 1); render(80); }
   turn(EN.K4, 1); tap(PB.HOME); render(100);
 }
+
+// ---- (0.49) una canción guardada con el formato de antes (versión 7) se lee: su compás en cada sección, su ARP en las
+// 12 maneras, el loop atado con su firma de entonces
+{ const r = ex.web_pb_store_v7_test();
+  check("0.49: el guardado de la versión 7 se lee (compás, acordes, ARP en las 12 maneras, mezcla)", r === 0, `fallas ${r.toString(2)}`); }
 
 // ---- (Port 29) la página: el pie es de πbot (su versión, su autor) y mantiene los créditos de Skiff, Felucca y X0X ----
 {

@@ -429,7 +429,7 @@ static void pl_tick(void)
     pls.loop = P->loop;
     pls.prog = (uint8_t)prog;
     pls.lpos = P->lpos;
-    pls.llen = P->llen ? P->llen : (uint16_t)pv_meter_bar(pb.song.meter);
+    pls.llen = P->llen ? P->llen : (uint16_t)pv_meter_bar(pb_pmeter(prog));
     s = pl_src(P->part, P->loop, prog);
     R = pl_pend_of(pls.pid);
     if (R && R->touched && s >= 0 && (R->ty == PL_TOMA || (pl.key[s].ty == PL_GAJO && pl.key[s].a == R->a)))
