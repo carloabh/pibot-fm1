@@ -272,6 +272,12 @@ def build_app():
         tc("cc", *[f for f in flags if not f.startswith(("-I", "-D", "-W"))], "-c",
            OUT / "felucca_size.ll", "-o", OUT / "felucca.o")
     elf = OUT / "felucca.elf"
+    # (πbot) los dibujos de πbot usan float, que el chip hace por software: las funciones de compiler-rt del
+    # toolchain (Skiff no usa float y no la enlaza). Ruta como la ve ld: en Docker el toolchain está en /opt/jieli
+    rtlib = []
+    if PIBOT:
+        rtlib = ["/opt/jieli/pi32v2/lib/libcompiler-rt.a" if use_docker()
+                 else str(toolchain() / "pi32v2" / "lib" / "libcompiler-rt.a")]
     ld = FW / "app.ld"
     if APP_SLOT != 0x8DFBC:          # another board's app slot (SMK-37 Pro): the same script, its XIP length
         txt = ld.read_text()
@@ -280,7 +286,7 @@ def build_app():
         ld = OUT / "app.ld"
         ld.write_text(txt.replace("LENGTH = 0x8DFBC", f"LENGTH = {APP_SLOT:#x}"))
     tc("pi32v2/bin/ld", "-T", ld, OUT / "crt0.o", OUT / "fm1_vec.o", OUT / "fm1_isr.o",
-       *([OUT / "fm1_cpu1.o"] if CPU2 else []), OUT / "felucca.o", *core, "-o", elf)
+       *([OUT / "fm1_cpu1.o"] if CPU2 else []), OUT / "felucca.o", *core, *rtlib, "-o", elf)
     for sect in ("text.bin", "data.bin", "ramtext.bin"):
         (OUT / sect).unlink(missing_ok=True)
     *_, syms, dis, rt = tc_all(("common/bin/objcopy", "-O", "binary", "-j", ".text", elf, OUT / "text.bin"),

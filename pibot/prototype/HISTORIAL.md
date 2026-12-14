@@ -1212,3 +1212,14 @@ error.
   casos al azar, en 64 y en 32 bits.
 - **Comprobado en el PC:** compila; el simulador pasa todas sus pruebas. **Por ver en GitHub:** si ahora enlaza, y
   cuánta flash usa.
+
+## Hito 5, paso 3: los números con decimales (arreglo técnico)
+Con el paso 2 la RAM ya alcanzó (GitHub no dio error de memoria), pero el enlace falló en `__ltsf2`: una de las
+funciones con que el chip hace float por software. Skiff no usa float en ninguna parte y no las enlaza; πbot sí, sólo
+en sus dibujos (las curvas de ENV, LFO y FX, y las visuales), nunca en el sonido, y sin biblioteca matemática (seno,
+raíz y 2^x son propios).
+- El toolchain de JieLi trae esas funciones (`pi32v2/lib/libcompiler-rt.a`, visto en su paquete). `tools/build.py`
+  (marcado «(πbot)») la enlaza sólo con `PIBOT`: el firmware de Skiff queda igual. Los dibujos no cambian.
+- **Por ver en GitHub:** si enlaza (se usa la variante por defecto de la biblioteca, la que va con `-target pi32v2`
+  sin más, como compila Skiff), cuánta flash usa. **Por ver en el FM-1:** si las visuales más cargadas (el toro)
+  van fluidas con float por software; si no, se pasan a enteros.
