@@ -1174,3 +1174,23 @@ modo con cada toque (de tres opciones: REC cambia de modo, según dónde esté e
   veces seguidas; con negra; en «+» agrega y se queda en el nuevo; tres toques apagan.
 - **Pendiente en el prototipo:** REC FIJO.
 - Versión 0.45.
+
+## Hito 5, paso 1: el firmware de πbot se arma (pedido por Carlo)
+Hasta aquí πbot corría sólo en el simulador: el firmware que armaba GitHub (`felucca.fwsc`, artefacto `firmware-fm1`)
+era Skiff sin πbot. Ahora:
+- `PIBOT=1 ./build.sh` arma el firmware de πbot: `build/pibot.fwsc` (identidad de desarrollo FM-1_700).
+  `tools/build.py` (marcado «(πbot)») le pasa `-DPIBOT=1`, genera la fuente con acentos y los textos en inglés en
+  `build/pibot-gen`, y compila el núcleo (`pibot/core`) aparte para enlazarlo, como el simulador.
+- `firmware/src/felucca.c` incluye πbot donde lo incluye el simulador (`web/emu/felucca_web.c`): sus teclas y su
+  canción después de `seq.c`, su pantalla después de `ui_layer.c` (reemplaza a `ui_input` y `ui_draw`), su guardado
+  después de `bank.c`. `main.c` llama a `pibot_boot` y `pibot_store_boot` al encender, como el simulador.
+- `pibot/app/pibot_libc.c`: las funciones de texto que πbot usa y el firmware de Skiff no trae (strlen, strcpy, strcat,
+  strncpy, strncat, strcmp, strncmp, memmove). `host_tracks_init` y `host_drums`, que en el simulador vienen de
+  `tests/hostsim.c`, tienen su versión del aparato en `pibot_ui.c` (sin tocar el MASTER: lo pone la perilla).
+- GitHub: el artefacto de Skiff pasa a llamarse `firmware-skiff`; el de πbot, `firmware-pibot` (con el registro de la
+  compilación). Si el de πbot falla, el simulador se publica igual.
+- **Comprobado en el PC:** el firmware con πbot compila en C (zig, sin ensamblar: el ensamblador del chip sólo está en
+  GitHub); el simulador pasa todas sus pruebas.
+- **Por ver en GitHub:** si enlaza, si cabe (la app tiene 0x8DFBC = 581 564 bytes; Skiff ya recortó para caber) y
+  cuánta RAM usa. πbot usa punto flotante en sus dibujos (ENV, LFO, FX, visuales) y Skiff no lo usa en ninguna parte:
+  si el chip o el enlazador no lo admiten, hay que pasar esos dibujos a enteros.

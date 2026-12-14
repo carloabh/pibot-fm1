@@ -166,6 +166,11 @@ static void boot_music(void)
     unit_g_adopt = ui_set_rev < 2u;           /* (Skiff U3, R8) the first boot: the session's CLOCK MIDI IN TUNE .. */
     autosave_boot(boot_clean);                /* (1.2) the last session's music, under the splash */
     unit_g_boot();                            /* .. become the unit's; later the unit's are put back over it (ui.c) */
+#if PIBOT
+    pibot_boot();                             /* (πbot) la canción en blanco, los sonidos de πbot en sus pistas */
+    pibot_store_boot();                       /* (πbot) y si hay, lo último que se tocó (el autoguardado) */
+    ui.force = 1;
+#endif
 }
 
 static void fm1_main(void)

@@ -134,6 +134,12 @@ static void cast_piece(void);
 #include "midi_uart.c"
 #endif
 #include "seq.c"
+#if PIBOT                        /* (πbot) las teclas, la canción y el LOOP de πbot (como web/emu/felucca_web.c) */
+#include "../../pibot/app/pibot_libc.c"
+#include "../../pibot/app/pibot_app.c"
+#include "../../pibot/app/pibot_loop.c"
+#include "../../pibot/app/pibot_i18n.c"
+#endif
 #include "audio.c"
 
 /* -------------------------------------------------------------- UI --- */
@@ -146,6 +152,12 @@ static void cast_piece(void);
 #include "ui_menu.c"
 #include "ui_input.c"
 #include "ui_layer.c"              /* the quick layers (FX GLO SCL EDIT REC held; SEQ TOOLS: ui_tools.c) */
+#if PIBOT                        /* (πbot) su pantalla y sus controles en vez de los de Skiff (main.c los llama) */
+#include "../../pibot/app/pibot_ui.c"
+#include "../../pibot/app/pibot_loop_ui.c"
+#define ui_input pibot_input
+#define ui_draw pibot_draw
+#endif
 
 /* --------------------------------------------- storage, update, editor --- */
 #if FELUCCA_FLASH
@@ -156,6 +168,9 @@ static void cast_piece(void);
 #include "upreset.c"             /* user presets (RAM mirror; flash with FELUCCA_FLASH) */
 #include "project.c"
 #include "bank.c"                /* Skiff: the pattern bank (SAVE > PATTERNS) */
+#if PIBOT
+#include "../../pibot/app/pibot_store.c"   /* (πbot) la canción en la flash (después de storage.c y project.c) */
+#endif
 #if FELUCCA_OTA
 #include "ota.c"
 #include "ota_hw.c"

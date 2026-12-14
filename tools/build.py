@@ -79,6 +79,12 @@ VERSION = None                      # FELUCCA_VERSION for release builds (defaul
 # in, its entry and stacks (firmware/hal/fm1_cpu1.S) linked; MENU > SYSTEM > CPU 2 CORES starts it (1 CORE by default:
 # as 1.2). FELUCCA_CPU2=0: none of it is built
 CPU2 = os.environ.get("FELUCCA_CPU2") != "0"
+# (πbot, hito 5) PIBOT=1: el firmware de πbot (pibot/): su interfaz, su canción y su núcleo sobre los motores de Skiff,
+# como el simulador (pibot/tools/build_emu.sh). Sus fuentes con acentos y sus textos en inglés van a build/pibot-gen
+# (antes que build/gen); el núcleo (pibot/core) se compila aparte y se enlaza; el paquete es build/pibot.fwsc
+PIBOT = os.environ.get("PIBOT") == "1"
+PIBOT_GEN = OUT / "pibot-gen"
+PIBOT_CORE = ("pivot_core", "pivot_gen", "pivot_drum")
 
 
 def toolchain():
@@ -142,6 +148,15 @@ def generate():
             failed.append(c[0].name)
     if failed:
         raise SystemExit(f"build: {', '.join(failed)} failed")
+    if PIBOT:                       # (πbot) la fuente de Skiff con las letras de πbot y los textos en inglés
+        PIBOT_GEN.mkdir(parents=True, exist_ok=True)
+        pt = SRC / "pibot" / "tools"
+        for c in ([pt / "gen_font.py", PIBOT_GEN / "ui_fonts.h"],
+                  [pt / "gen_strings.py", SRC / "pibot" / "i18n" / "strings.json", PIBOT_GEN / "pibot_strings.h"]):
+            r = subprocess.run([sys.executable, *map(str, c)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            sys.stdout.write(r.stdout)
+            if r.returncode:
+                raise SystemExit(f"build: {c[0].name} failed")
 
 
 # ---- update loader
@@ -222,6 +237,9 @@ def write_smk_ldr(ota):
 
 def build_app():
     flags = [*CFLAGS, *BOARD_DEFS[BOARD], "-Ifirmware/hal", "-Ifirmware/src", "-Ibuild/gen"]
+    if PIBOT:                       # (πbot) sus encabezados antes que los de Skiff (ui_fonts.h)
+        flags = [*CFLAGS, *BOARD_DEFS[BOARD], "-DPIBOT=1", "-Ifirmware/hal", "-Ifirmware/src", "-Ibuild/pibot-gen",
+                 "-Ibuild/gen", "-Ipibot/core"]
     for flag in ("FELUCCA_FLASH", "FELUCCA_OTA", "FELUCCA_OTA_DRYRUN", "FELUCCA_OTA_RAMONLY", "FELUCCA_CDC",
                  "FELUCCA_UART", "FELUCCA_UAC", "FELUCCA_UAC_TONE", "FELUCCA_UAC_48K", "FELUCCA_ICONS", "FELUCCA_SLICE", "FELUCCA_FM4",
                  "FELUCCA_CDC_DEFAULT", "FELUCCA_CPU2", "FELUCCA_CAST"):
@@ -241,7 +259,9 @@ def build_app():
               FW / "src" / "felucca.c", "-o", OUT / "felucca.ll") if size else
              ("cc", *flags, "-c", FW / "src" / "felucca.c", "-o", OUT / "felucca.o"))
     (OUT / "fm1_cpu1.o").unlink(missing_ok=True)
-    tc_all(("cc", "-c", FW / "crt0.S", "-o", OUT / "crt0.o"),
+    core = [OUT / f"{n}.o" for n in PIBOT_CORE] if PIBOT else []   # (πbot) el núcleo, aparte (como en el simulador)
+    tc_all(*[("cc", *flags, "-c", SRC / "pibot" / "core" / f"{o.stem}.c", "-o", o) for o in core],
+           ("cc", "-c", FW / "crt0.S", "-o", OUT / "crt0.o"),
            ("cc", "-c", FW / "hal" / "fm1_vec.S", "-o", OUT / "fm1_vec.o"),
            ("cc", "-c", FW / "hal" / "fm1_isr.S", "-o", OUT / "fm1_isr.o"),
            *([("cc", "-c", FW / "hal" / "fm1_cpu1.S", "-o", OUT / "fm1_cpu1.o")] if CPU2 else []),
@@ -260,7 +280,7 @@ def build_app():
         ld = OUT / "app.ld"
         ld.write_text(txt.replace("LENGTH = 0x8DFBC", f"LENGTH = {APP_SLOT:#x}"))
     tc("pi32v2/bin/ld", "-T", ld, OUT / "crt0.o", OUT / "fm1_vec.o", OUT / "fm1_isr.o",
-       *([OUT / "fm1_cpu1.o"] if CPU2 else []), OUT / "felucca.o", "-o", elf)
+       *([OUT / "fm1_cpu1.o"] if CPU2 else []), OUT / "felucca.o", *core, "-o", elf)
     for sect in ("text.bin", "data.bin", "ramtext.bin"):
         (OUT / sect).unlink(missing_ok=True)
     *_, syms, dis, rt = tc_all(("common/bin/objcopy", "-O", "binary", "-j", ".text", elf, OUT / "text.bin"),
@@ -400,6 +420,10 @@ def main():
     PRODUCT = BOARD_PRODUCT[BOARD]
     stem = BOARD_STEM[BOARD]
     name = "felucca.fwsc" if BOARD == "fm1" else f"{stem}.fwsc"
+    if PIBOT:                       # (πbot) su paquete con su nombre: no se confunde con el de Skiff
+        if BOARD != "fm1" or a.release:
+            raise SystemExit("PIBOT=1: sólo el FM-1, sin --release (hito 5)")
+        name = "pibot.fwsc"
     if model != "pro":              # another model name: identity, loader and update record (fm1_cc.h SMK_MODEL)
         BOARD_DEFS[BOARD] = [*BOARD_DEFS[BOARD], f'-DSMK_MODEL="{MODELS[model]}"']
         PRODUCT = PRODUCT.replace(MODELS["pro"], MODELS[model])

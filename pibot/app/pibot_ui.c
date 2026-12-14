@@ -5869,3 +5869,27 @@ static void pibot_input(void)
     for (b = 0; b < 4u; b++)
         pb_turn(b + 1u, panel_enc(EN_K1 + b));
 }
+
+#ifndef __wasm__
+/* (hito 5) en el aparato, lo que en el simulador hace tests/hostsim.c (host_tracks_init, host_drums), para que pibot_boot
+ * deje lo mismo: los parámetros de las pistas y los globales en sus valores de fábrica y los pasos de Skiff vacíos (su
+ * secuenciador no toca nada propio). El MASTER no: en el aparato lo pone la perilla (master.c) */
+static void host_tracks_init(void)
+{
+    uint32_t i, k;
+    for (i = 0; i < G_COUNT; i++)
+        song.g[i] = GP[i].def;
+    for (k = 0; k < NTRK; k++) {
+        for (i = 0; i < P_E0; i++)
+            trk[k].p[i] = TP[i].def;
+        for (i = 0; i < NSTEP; i++)
+            trk[k].step[i].time = ST_REST;
+    }
+}
+/* la batería: el kit de fábrica de DRUM (host_preset(t, ENGI_DRUM, 0)); el motor cambia en el audio, como en Skiff */
+static void host_drums(track_t *t)
+{
+    set_engine_of(t, ENGI_DRUM);
+    apply_preset_to(t, 0);
+}
+#endif

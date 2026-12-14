@@ -9,6 +9,10 @@
  * reemplaza, al soltar el sostén se apaga.
  * pibot_block corre una vez por bloque de audio, donde Skiff lee su teclado (seq.c events_block). */
 #include "pivot_core.h"
+#ifndef __wasm__                             /* (hito 5) en el aparato, lo que en el simulador hace tests/hostsim.c: */
+static void host_tracks_init(void);          /* pibot_ui.c, después de ui.c */
+static void host_drums(track_t *t);
+#endif
 
 #define PB_CHORD_TRK 0u
 #define PB_MEL_TRK 1u

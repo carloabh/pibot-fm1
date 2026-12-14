@@ -29,11 +29,34 @@ jobs:
         run: ./build.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: firmware-fm1
+          name: firmware-skiff   # Skiff sin πbot (la base); el de πbot es firmware-pibot
           path: |
             build/felucca.fwsc
             build/felucca.bin
             build/loader/ota.bin
+      # (hito 5) el firmware de πbot: aparte, para que si falla (no cabe, falta algo) el simulador se publique igual
+      - name: Compilar πbot para el FM-1 (hito 5)
+        id: pibot_fw
+        continue-on-error: true
+        run: |
+          rm -f build/felucca.bin build/felucca.elf   # los de Skiff ya se subieron: que no pasen por los de πbot
+          PIBOT=1 ./build.sh 2>&1 | tee build/pibot-build.log
+      - name: Tamaños del firmware de πbot
+        if: always()
+        continue-on-error: true
+        run: |
+          grep -E "ok |FAIL|app |package|overflow|undefined|error" build/pibot-build.log || true
+          ls -la build/pibot.fwsc build/felucca.bin 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: firmware-pibot
+          if-no-files-found: warn
+          path: |
+            build/pibot.fwsc
+            build/felucca.bin
+            build/felucca.elf
+            build/pibot-build.log
       - name: Emscripten
         uses: mymindstorm/setup-emsdk@v14
       - name: Simulador del navegador
