@@ -2716,6 +2716,9 @@ static void pb_arp_fix(pb_arpset *A)        /* dentro de los rangos (lo leído d
     A->mode = (uint8_t)(A->mode % 6u);
     A->rate = (uint8_t)(A->rate % 6u);
     A->rep = (uint8_t)(A->rep > 6u ? 0u : A->rep);
+    A->rhy = (uint8_t)(A->rhy > PB_NRHY ? 0u : A->rhy);   /* (0.51) */
+    if (A->rhy)
+        A->rep = 0;
     A->range = (uint8_t)clamp(A->range, 1, 4);
     A->gate = (uint8_t)clamp(A->gate, 10, 100);
     for (m = 0; m < 6u; m++)
@@ -2734,7 +2737,8 @@ static void pb_arp_preview(const pb_arpset *A, int32_t y0, int32_t h, uint32_t l
 {
     static const uint8_t TRI[4] = {48, 60, 64, 67};
     uint32_t live = (pb.playing || pb_gen.on) && pa.n > 1u && pb_aw == pb_arow(), m = A->mode % 6u,
-             pulsed = A->mode >= 2u || A->rep > 0u;   /* (0.50) la manera que se edita; suena: si es la que suena */
+             pulsed = A->mode >= 2u || A->rep > 0u || pb_arp_rhy(A);   /* (0.50) la manera que se edita; suena: si es la que suena */
+    const char *R = pb_arp_rhy(A) ? pb_rhy_pat(A) : 0;   /* (0.51) el ritmo: su largo entero (uno o dos compases) */
     const uint8_t *base = live ? pa.cur : TRI;
     uint32_t nb = live ? pa.n : 4u, L = 0, o, j, i, k, steps, div, seed = 7;
     uint8_t pool[4 * PV_MAX_NOTES], ns[4 * PV_MAX_NOTES + 1];
@@ -2754,6 +2758,8 @@ static void pb_arp_preview(const pb_arpset *A, int32_t y0, int32_t h, uint32_t l
     if (m == 1u)
         lo = base[0] < lo ? base[0] : lo;
     span = hi - lo > 1 ? hi - lo : 1;
+    if (R)
+        beats = (int32_t)strlen(R) / 4;
     if (beats < 1)
         beats = 1;
     cv_rect(x0, y0, w, h, PB_RGB(0x18, 0x18, 0x1a));
@@ -2763,6 +2769,8 @@ static void pb_arp_preview(const pb_arpset *A, int32_t y0, int32_t h, uint32_t l
     if (bassN >= 0)
         pb_arp_bar(lo, span, y0, h, (uint32_t)bassN, x0 + 1, w - 2, 60, PB_VIOL);
     div = PB_ARP_DIV[(m >= 2u ? A->rate : A->rep ? A->rep - 1u : 0u) % 6u];
+    if (R)
+        div = 4u;
     steps = pulsed ? (uint32_t)beats * div : 1u;
     if (steps > 48u)
         steps = 48u;
@@ -2771,6 +2779,16 @@ static void pb_arp_preview(const pb_arpset *A, int32_t y0, int32_t h, uint32_t l
     for (i = 0; i < steps; i++) {
         int32_t x = x0 + 1 + (int32_t)i * sw256 / 256 + (pulsed && i % 2u ? (int32_t)A->x[m][2] * sw256 / 76800 : 0);
         int32_t wd = sw256 * gate / 25600 - 2, vel = pa_acc_of(A, i);
+        if (R) {                                          /* (0.51) un golpe del ritmo, hasta el siguiente */
+            uint32_t dd = 1;
+            if (R[i] == '.')
+                continue;
+            while (i + dd < steps && R[i + dd] == '.')
+                dd++;
+            x = x0 + 1 + (int32_t)i * sw256 / 256 + (i % 4u == 2u ? (int32_t)A->x[m][2] * sw256 / 38400 : 0);
+            wd = (int32_t)dd * sw256 * gate / 25600 - 2;
+            vel = R[i] == 'X' ? 100 : 78;
+        }
         if (m == 0u)
             for (k = 0; k < L; k++)
                 pb_arp_bar(lo, span, y0, h, pool[k], x, wd, vel, PB_ACC);
@@ -2854,7 +2872,9 @@ static uint32_t pb_way_used(uint32_t w)
 }
 static void pb_way_step(const pb_arpset *A, char *b)   /* la columna Repite/Paso */
 {
-    if (A->mode >= 2u)
+    if (pb_arp_rhy(A))                                /* (0.51) el ritmo, con su nombre en el compás de ahora */
+        strcpy(b, PB_RHY_NAME[(A->rhy - 1u) % PB_NRHY][pb_meter() % PV_NMETER]);
+    else if (A->mode >= 2u)
         strcpy(b, PB_ARP_RATES[A->rate % 6u]);
     else if (A->rep)
         strcpy(b, PB_ARP_RATES[(A->rep - 1u) % 6u]);
@@ -2903,7 +2923,7 @@ static void pb_draw_arp(void)
         pb_num(W->range, b);
         strcat(b, " oct");
         pb_text(176, y, &AF_S, b, c, bg, 'r');
-        if (W->mode >= 2u || W->rep) {
+        if (W->mode >= 2u || W->rep || pb_arp_rhy(W)) {
             pb_num(W->gate, b);
             strcat(b, "%");
         } else
@@ -2940,7 +2960,7 @@ static void pb_arp_legend(uint32_t g, pb_slot *L)
         return;
     }
     if (g == 1u) {                                /* patrón, grupo 2: el largo */
-        if (A->mode >= 2u || A->rep) {
+        if (A->mode >= 2u || A->rep || pb_arp_rhy(A)) {
             pb_num(A->gate, v[1]);
             strcat(v[1], "%");
         } else
@@ -2979,8 +2999,11 @@ static void pb_arp_turn(uint32_t k, int32_t d, uint32_t g)
         A->mode = (uint8_t)clamp((int32_t)m + d, 0, 5);
     else if (k == 3u && m >= 2u)
         A->rate = (uint8_t)clamp((int32_t)A->rate + d, 0, 5);
-    else if (k == 3u)
-        A->rep = (uint8_t)clamp((int32_t)A->rep + d, 0, 6);
+    else if (k == 3u) {                           /* (0.51) una vez · 1/4 … 1/32 · los ritmos */
+        int32_t v = clamp((A->rhy ? 6 + (int32_t)A->rhy : (int32_t)A->rep) + d, 0, 6 + (int32_t)PB_NRHY);
+        A->rep = (uint8_t)(v <= 6 ? v : 0);
+        A->rhy = (uint8_t)(v > 6 ? v - 6 : 0);
+    }
     else if (k == 4u)
         A->range = (uint8_t)clamp((int32_t)A->range + d, 1, 4);
 }

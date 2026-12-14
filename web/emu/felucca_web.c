@@ -1030,6 +1030,7 @@ EXPORT void web_pl_bpm(uint32_t b) { pb.song.bpm = (uint8_t)b; song.g[G_BPM] = (
 EXPORT void web_pl_clear(void) { pl_clear(); pl_keys_sync(); }
 EXPORT void web_pl_set(uint32_t f, int32_t v) { if (f == 0u) pl.follow = (uint8_t)v; if (f == 1u) pl.mx = (int8_t)v; if (f == 2u) lu.cur = v; }
 EXPORT uint32_t web_pl_save(void) { return (uint32_t)pb_save_song(); }
+EXPORT void web_pb_undo_clear(void) { pb_undo_clear(); }   /* (πbot 0.51) para las pruebas que cuentan pasos */
 EXPORT uint32_t web_pl_load(void) { uint32_t r = (uint32_t)pb_load_saved(); pb_undo_clear(); return r; }
 EXPORT const char *web_pl_prog_name(uint32_t p) { return pb.song.prog[p % PV_MAX_PROGS].name; }
 EXPORT uint32_t web_pl_part_role(uint32_t i) { return pb.song.prog[pb.song.part[i].prog].role; }
@@ -1037,6 +1038,7 @@ EXPORT uint32_t web_pb_arpn(void) { return pa.lastnote; }   /* (πbot) ARP: la �
 EXPORT uint32_t web_pb_arp(uint32_t f) { const uint8_t *a = &PB_AE.mode; return f < 5u ? a[f] : pu.apage; }   /* (πbot) la manera que se edita */
 EXPORT uint32_t web_pb_way(uint32_t w, uint32_t f) { const uint8_t *a = &pb_arps[w % PV_NARP].mode; return a[f % 5u]; }   /* (πbot 0.50) */
 EXPORT uint32_t web_pb_arow(void) { return pb_arow(); }   /* (πbot 0.50) la manera que se edita */
+EXPORT uint32_t web_pb_rhy(void) { return PB_AE.rhy; }   /* (πbot 0.51) el ritmo de la manera que se edita */
 EXPORT uint32_t web_pb_aw(void) { return pb_aw; }         /* (πbot 0.50) la que suena */
 EXPORT uint32_t web_pb_pl_idx(void) { return pb.playing ? pb.pl.idx : 255u; }   /* (πbot 0.50) el acorde que suena */
 EXPORT uint32_t web_pb_pc_arp(uint32_t p, uint32_t i) { return pb.song.prog[p % PV_MAX_PROGS].ch[i % PV_MAX_CHORDS].arp; }

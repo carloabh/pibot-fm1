@@ -1326,3 +1326,21 @@ las arma. Cada una es un ARP completo (modo, repite o paso, rango, largo y el de
 - Textos nuevos en inglés: Toque (Style), Manera (Way), una vez, sin usar, secc.
 - **Pendiente en el prototipo.**
 - Versión 0.50.
+
+## 0.51: ritmos en Repite (decidido con Carlo)
+Carlo pidió que el Repite del ARP pueda tener patrones rítmicos, de una lista fija (no casillas editables).
+- **Repite (P1, K3, en bloque y rasgueo):** una vez · 1/4 · 1/8 · 1/8T · 1/16 · 1/16T · 1/32 · y después 8 ritmos:
+  charleston, tresillo, contratiempo, 2 y 4, bossa, clave, galope, sincopado. Cada uno está escrito para cada compás
+  (`PB_RHY`, en semicorcheas; X fuerte, x normal): en 3/4 «2 y 4» es «2 y 3»; en 6/8 tresillo es «hemiola», «2 y 4»
+  es «2º pulso» y clave es «campana» (la de 12/8). El nombre sale en el compás de lo que suena o se edita.
+- Cada golpe toca el acorde (en bloque, o rasgueado alternando dirección) y dura hasta el siguiente golpe por el
+  largo (K2 del grupo 2). El swing retrasa la corchea de atrás; humano y bajo como antes.
+- Con la canción, el ritmo sigue el compás de la sección (desde el comienzo de su vuelta), no el comienzo de cada
+  acorde. Con el teclado, empieza al tocar.
+- Guardado: `pb_arpset.rhy` ya estaba en la versión 8 (0.49).
+- Simulador: `web_pb_rhy`, `web_pb_undo_clear`. Pruebas: después de 1/32 viene charleston; con la blanca golpea en la
+  1ª y la 7ª semicorchea de cada compás (0 6 16 22 32); galope es el 7º; vuelve a «una vez». La prueba del LOOP que
+  cuenta pasos de deshacer empieza con el deshacer vacío (antes dependía de cuántos pasos dejaban las anteriores).
+- **Por oír en el FM-1:** si los ritmos suenan bien con cada sonido; si alguno de 3/4 o 6/8 no convence, se cambia.
+- **Pendiente en el prototipo.**
+- Versión 0.51.

@@ -986,6 +986,23 @@ check("ARP K2 atrás: bloque otra vez", ex.web_pb_arp(0) === 0);
   ex.web_buttons(1 << B.PLAY); render(60); ex.web_buttons(0); render(300);
   turn(EN.K3, -2); turn(0, -1);
   tap(ARPB); turn(EN.K2, -3); turn(EN.K1, -1); }
+{ // (0.51) los ritmos de Repite: después de 1/32 vienen los ritmos; charleston golpea en 1 y en el «y» del 2
+  turn(EN.K1, 2);
+  turn(EN.K3, 7);
+  check("0.51: ARP K3 Repite: después de 1/32, los ritmos (charleston)", ex.web_pb_rhy() === 1 && ex.web_pb_arp(2) === 0 && seenTexts().includes("charleston"), `${ex.web_pb_rhy()}`);
+  png("38d-arp-ritmo");
+  const s16 = 15000 / (ex.web_pb_bpm() & 255);                 // ms por semicorchea
+  let ons = ex.web_pb_ons(); const at = [];
+  keyDown(WHITE[0]);
+  for (let t = 0; t < 34 * s16; t += 10) { render(10); const o = ex.web_pb_ons(); if (o > ons) { at.push(Math.round(t / s16)); ons = o; } }
+  keyUp(WHITE[0]); render(400);
+  const ps = [...new Set(at.map((x) => x % 16))].sort((a, b) => a - b);
+  check("0.51: charleston con la blanca: golpes sólo en 1 y en la 7ª semicorchea, dos por compás", at.length >= 4 && at.length <= 6 && ps.join() === "0,6", `${at.join(" ")}`);
+  turn(EN.K3, 6);
+  check("0.51: … galope es el 7º ritmo", ex.web_pb_rhy() === 7 && seenTexts().includes("galope"));
+  turn(EN.K3, -13);
+  check("0.51: K3 atrás: una vez", ex.web_pb_rhy() === 0 && ex.web_pb_arp(2) === 0);
+  turn(EN.K1, -2); }
 tap(HOMEB);
 
 // ---- deshacer (SEL + REC)
@@ -1401,6 +1418,7 @@ render(4000);
   const h = ex.web_pl(25), N0 = notes(TOMA, 0, 0)[0];
   check("LOOP: el imán deja la nota justo bajo la marca", ex.web_pl(24) === N0[0] + Math.min(N0[1], 48) / 2 | 0, `${ex.web_pl(24)} ${JSON.stringify(N0)}`);
   png("loop-nota");
+  ex.web_pb_undo_clear();                                         // (0.51) que el tope de 8 pasos no cuente
   const u1 = ex.web_pl(15);
   slow(EN.K2, 1); slow(EN.K3, 1); slow(EN.K4, 1);
   const N1 = notes(TOMA, 0, 0)[0];

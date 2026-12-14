@@ -214,15 +214,40 @@ static struct {
     uint8_t lastnote;                        /* (pruebas) la última nota que encendió */
     uint16_t id, own[128];                   /* cada encendido, su número; la nota es del último que la encendió */
     uint32_t i, rnd;
+    uint32_t rhits;                          /* (0.51) golpes del ritmo (el rasgueo alterna con ellos) */
     int32_t until;                           /* muestras hasta el próximo paso, desde el comienzo del bloque */
     struct { uint8_t note, vel, fl; uint16_t id; int32_t due; } q[PB_AQ];   /* vel 0: apagar */
     uint32_t nq;
 } pa PB_POOL;
 
-static int pb_arp_pulsed(void) { return pb_as.mode >= 2u || pb_as.rep > 0u; }
+/* (0.51) los ritmos de Repite (bloque y rasgueo): una lista fija, la misma en las tres métricas, cada uno escrito para
+ * su compás en semicorcheas (X fuerte, x normal, . nada; 4/4 16 o 32, 3/4 y 6/8 12 o 24). Cada golpe dura hasta el
+ * siguiente, por el largo. Se alinean al compás de la sección: con la canción, desde el comienzo de su vuelta */
+#define PB_NRHY 8u
+static const char *const PB_RHY[PB_NRHY][PV_NMETER] = {
+    {"X.....x.........", "X.....x.....", "X.......x..."},                            /* charleston */
+    {"X.....x.....x...", "X.....x...x.", "X...x...x..."},                            /* tresillo (6/8: hemiola) */
+    {"..x...x...x...x.", "..x...x...x.", "..x.x...x.x."},                            /* contratiempo */
+    {"....X.......X...", "....x...x...", "......X....."},                            /* 2 y 4 (3/4: 2 y 3; 6/8: 2º pulso) */
+    {"X..x..x...x..x..", "X..x..x..x..", "X..x..x..x.."},                            /* bossa */
+    {"X.....x.....x.......x...x.......", "X...x...x.x...x...x...x.", "X...x...x.x...x...x...x."},   /* clave 3-2 (3/4 y
+                                                                                     * 6/8: la campana de 12/8) */
+    {"X.xxX.xxX.xxX.xx", "X.xxX.xxX.xx", "X.xxx.X.xxx."},                            /* galope */
+    {"X.....x...x.x...", "X.....x.x...", "X...x.x...x."},                            /* sincopado */
+};
+static const char *const PB_RHY_NAME[PB_NRHY][PV_NMETER] = {
+    {"charleston", "charleston", "charleston"}, {"tresillo", "tresillo", "hemiola"},
+    {"contratiempo", "contratiempo", "contratiempo"}, {"2 y 4", "2 y 3", "2º pulso"}, {"bossa", "bossa", "bossa"},
+    {"clave", "clave", "campana"}, {"galope", "galope", "galope"}, {"sincopado", "sincopado", "sincopado"},
+};
+static const char *pb_rhy_pat(const pb_arpset *A) { return PB_RHY[(A->rhy - 1u) % PB_NRHY][pb_meter() % PV_NMETER]; }
+static int pb_arp_rhy(const pb_arpset *A) { return A->mode < 2u && A->rhy; }   /* repite con un ritmo */
+static int pb_arp_pulsed(void) { return pb_as.mode >= 2u || pb_as.rep > 0u || pb_arp_rhy(&pb_as); }
 static uint32_t pb_arp_step(void)
 {
     uint32_t r = pb_as.mode >= 2u ? pb_as.rate : pb_as.rep ? pb_as.rep - 1u : 0u;
+    if (pb_arp_rhy(&pb_as))                  /* (0.51) el ritmo va por semicorcheas */
+        return beat_samples() / 4u;
     return beat_samples() / PB_ARP_DIV[r % 6u];
 }
 static uint32_t pa_rand(void) { return ((pa.rnd = pa.rnd * 1103515245u + 12345u) >> 8) & 0xFFFFu; }
@@ -297,8 +322,35 @@ static void pa_strum(int32_t t, uint32_t i, uint32_t dur, int32_t vel, uint32_t 
         pa_hit(x, t + (int32_t)k * gap, dur, vel * (100 - 3 * (int32_t)k) / 100, fl | (x == pa.cur[0] ? PB_AQ_BASS : 0u));
     }
 }
+static void pa_rhy_step(int32_t t0)          /* (0.51) una semicorchea del ritmo: golpe o nada */
+{
+    uint8_t p[4 * PV_MAX_NOTES];
+    const char *R = pb_rhy_pat(&pb_as);
+    uint32_t len = (uint32_t)strlen(R), i = pa.i++, k = i % len, d = 1, L, j, s16 = beat_samples() / 4u, dur;
+    int32_t dt, dv, t, vel;
+    if (R[k] == '.')
+        return;
+    while (d < len && R[(k + d) % len] == '.')   /* dura hasta el próximo golpe */
+        d++;
+    dur = d * s16 * pb_as.gate / 100u;
+    if (dur < FS / 50u)
+        dur = FS / 50u;
+    pa_human(&dt, &dv);
+    t = t0 + (i % 4u == 2u ? (int32_t)(pb_as.x[pb_as.mode][2] * s16 * 2u / 300u) : 0) + dt;   /* swing: la corchea de atrás */
+    vel = (R[k] == 'X' ? 100 : 78) + dv;
+    if (pb_as.mode == 0u) {
+        L = pa_pool(p);
+        for (j = 0; j < L; j++)
+            pa_hit(p[j], t, dur, vel, 0);
+    } else
+        pa_strum(t, pa.rhits++, dur, vel, 0);
+}
 static void pa_step(int32_t t0)              /* un paso del arpegio (arpRun) a t0 muestras del bloque */
 {
+    if (pb_arp_rhy(&pb_as)) {
+        pa_rhy_step(t0);
+        return;
+    }
     uint8_t p[4 * PV_MAX_NOTES];
     uint32_t m = pb_as.mode, i = pa.i++, step = pb_arp_step(), L = pa_pool(p), k, n;
     uint32_t dur = step * pb_as.gate / 100u;
@@ -381,7 +433,7 @@ static void pa_chord(const uint8_t *ns, uint32_t n, uint32_t live)
     memcpy(pa.cur, ns, n);
     pa.n = (uint8_t)n;
     pa.live = (uint8_t)live;
-    pa.i = 0;
+    pa.i = pa.rhits = 0;
     pa.until = 0;
     pa_bass();
     if (pb_arp_pulsed() || !n)
@@ -902,6 +954,8 @@ static void pb_tick(void)
         pb_aw = (uint8_t)pb_way_of(pb.pl.solo >= 0 ? (uint32_t)pb.pl.solo : pb.song.part[pb.pl.part % PV_MAX_PARTS].prog,
                                    &pb.pl.cur);   /* (0.50) cómo se toca: el del acorde o el de su sección */
         pa_chord(pb.up, pb.nup, 0);
+        if (pb_arp_rhy(&pb_as))              /* (0.51) el ritmo sigue el compás de la sección, no el comienzo del acorde */
+            pa.i = pb.pl.lpos;
         pb.last[0] = pb.nup;
         memcpy(pb.last + 1, pb.up, pb.nup);
         pb.chords++;
