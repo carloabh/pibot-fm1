@@ -1139,3 +1139,22 @@ ningún lado) y era difícil de controlar. Se acordó una mezcla en EDIT, sin pa
   batería; la prueba del LOOP que cargaba la canción de fábrica 2 ahora usa «nueva» (el loop queda vacío igual).
 - **Pendiente en el prototipo:** su SAVE todavía lista las de fábrica (como el comienzo limpio del Port 37).
 - Versión 0.43.
+
+## Port 44: lo que hace OCT+, dicho en pantalla (pedido por Carlo)
+Carlo: debe quedar claro cuándo una acción necesita un botón. Se revisaron todas las pantallas con acciones que se
+ejecutan con OCT+; SEQ, plantillas, generador y LOOP ya lo decían. Se arreglaron cuatro (sólo textos: ningún botón
+cambia lo que hace):
+- **HOME, fila «+»:** a la derecha, «OCT+ agrega» (antes, sólo «OCT+»). Si el nombre de lo que se agrega es largo,
+  se recorta con «…» para que no se encimen.
+- **HOME, borrar una parte:** la línea de abajo (donde va el total) dice en rosa «OCT+ borra la parte · OCT− no».
+  En la fila no cabe junto a «¿borrar esta parte?».
+- **HOME P3, batería:** «OCT+ copia a todas» aparecía sólo sin batería; con batería, abajo va el ritmo y no se veía.
+  Ahora, con batería, va arriba en el encabezado, en gris.
+- **SAVE › canciones:** en vez de «OCT+ ejecuta», lo que hace en la fila elegida: «OCT+ guarda», «OCT+ empieza en
+  blanco», «OCT+ la abre» (cada uno con «· OCT− vuelve»).
+- Textos en inglés en `build_strings.py` (OCT+ adds, OCT+ deletes the part · OCT− no, OCT+ copies to all, OCT+
+  saves / starts blank / opens it · OCT− back).
+- **Simulador:** `web_pb_seen` y `web_pb_seen_redraw` (sólo en el simulador) devuelven los textos que dibujó la
+  pantalla, para que las pruebas comprueben lo que se lee. Pruebas: cada uno de los cuatro textos aparece donde va, y
+  su traducción al inglés.
+- Versión 0.44.

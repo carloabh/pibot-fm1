@@ -56,7 +56,7 @@ add({'Verso':'Verse','Coro':'Chorus','Puente':'Bridge','Pre':'Pre','Intro':'Intr
 'Subida final':'Final lift','Pop':'Pop'})
 # --- frases ---
 add({'guardar la canción actual':'save the current song','guardada en el navegador':'saved in the browser','guardada en este navegador':'saved in this browser',
-'OCT+ ejecuta · OCT− vuelve':'OCT+ runs · OCT− back','reemplaza estructura · banco intacto':'replaces structure · bank kept','no crea progresiones':'creates no progressions',
+'OCT+ ejecuta · OCT− vuelve':'OCT+ runs · OCT− back','OCT+ guarda · OCT− vuelve':'OCT+ saves · OCT− back','OCT+ empieza en blanco · OCT− vuelve':'OCT+ starts blank · OCT− back','OCT+ la abre · OCT− vuelve':'OCT+ opens it · OCT− back','OCT+ agrega':'OCT+ adds','OCT+ borra la parte · OCT− no':'OCT+ deletes the part · OCT− no','OCT+ copia a todas':'OCT+ copies to all','reemplaza estructura · banco intacto':'replaces structure · bank kept','no crea progresiones':'creates no progressions',
 'no reusa progresiones':'reuses no progressions','vista previa sobre una tríada':'preview on a triad','acorde que suena':'chord playing',
 'todas juntas, como bloque':'all together, as a block','una cuerda tras otra, como guitarra':'one string after another, like a guitar','de abajo hacia arriba':'from bottom to top',
 'de arriba hacia abajo':'from top to bottom','sube y baja':'up and down','notas al azar del acorde':'random chord notes','gira una perilla para ver qué hace':'turn a knob to see what it does',

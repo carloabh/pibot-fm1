@@ -215,9 +215,24 @@ static void pb_arrow(int32_t x, int32_t y, char c, uint16_t fg)       /* y: lín
     }
 }
 /* texto con la línea base en y (como el canvas del prototipo); al = 'l', 'r' o 'c'; devuelve el ancho */
+#ifdef __wasm__                                     /* (Port 44, sólo el simulador) los textos dibujados, para las pruebas */
+static char pb_seen[96][48];
+static uint32_t pb_seen_n;
+static void pb_seen_add(const char *s)
+{
+    if (pb_tr_raw || pb_seen_n >= 96u)
+        return;
+    strncpy(pb_seen[pb_seen_n], s, sizeof pb_seen[0] - 1u);
+    pb_seen[pb_seen_n++][sizeof pb_seen[0] - 1u] = 0;
+}
+#else
+#define pb_seen_add(s) ((void)0)
+#endif
 static int32_t pb_text(int32_t x, int32_t y, const aafont_t *f, const char *s, uint16_t fg, uint16_t bg, char al)
 {
-    const char *t = pb_txt(s);
+    const char *t;
+    pb_seen_add(s);
+    t = pb_txt(s);
     int32_t w = pb_wc(f, t);
     char seg[PB_TRN];
     uint32_t n = 0;
@@ -246,6 +261,7 @@ static void pb_clip(int32_t x, int32_t y, const aafont_t *f, const char *s, uint
 {
     char b[PB_TRN];
     size_t n;
+    pb_seen_add(s);
     s = pb_tr(s);                                        /* (Port 31) se traduce una vez y se recorta lo traducido */
     n = strlen(s);
     if (n >= sizeof b - 4u)
@@ -892,16 +908,18 @@ static void pb_list(void)
         if (on)
             cv_rect(4, y - 16, 232, PB_LRH - 2, PB_SELBG);
         if (r == nt) {                                    /* "+": agrega una parte al final (OCT+) */
+            const aafont_t *af = pu.add % pb_add_count() < pb.song.nprog ? &AF_M : &AF_S;
+            int32_t mw = on ? 230 - 30 - 8 - pb_w(&AF_M, "OCT+ agrega") : 200;   /* (Port 44) lo que hace OCT+, dicho */
             pb_add_label(b, sizeof b);
             pb_text(10, y, &AF_M, "+", PB_ACC, bg, 'l');
             if (on && pb_hot(2)) {
-                int32_t nw = pb_w(pu.add % pb_add_count() < pb.song.nprog ? &AF_M : &AF_S, b);
-                cv_rect(27, y - 15, nw + 6, 18, PB_ACC);
-                pb_text(30, y, pu.add % pb_add_count() < pb.song.nprog ? &AF_M : &AF_S, b, PB_DARK, PB_ACC, 'l');
+                int32_t nw = pb_w(af, b);
+                cv_rect(27, y - 15, (nw < mw ? nw : mw) + 6, 18, PB_ACC);
+                pb_clip(30, y, af, b, PB_DARK, PB_ACC, mw);
             } else
-                pb_text(30, y, pu.add % pb_add_count() < pb.song.nprog ? &AF_M : &AF_S, b, on ? PB_INK : PB_GRAY, bg, 'l');
+                pb_clip(30, y, af, b, on ? PB_INK : PB_GRAY, bg, mw);
             if (on)
-                pb_text(230, y, &AF_M, "OCT+", PB_ACC, bg, 'r');
+                pb_text(230, y, &AF_M, "OCT+ agrega", PB_ACC, bg, 'r');
             continue;
         }
         cv_rect(8, y - 10, 4, 11, PB_ROLEC[pg->role < PV_NROLES ? pg->role : 0]);
@@ -965,6 +983,10 @@ static void pb_list(void)
         cv_rect(236, ty, 3, th < 10 ? 10 : th, PB_GRAY);
     }
     cv_rect(8, 182, 224, 1, PB_LINE);
+    if (pu.kill && pu.row < nt) {                         /* (Port 44) borrar: qué hace OCT+ y cómo arrepentirse */
+        pb_clip(8, 197, &AF_S, "OCT+ borra la parte · OCT− no", PB_PINK, PB_BG, 224);
+        return;
+    }
     pb_text(8, 197, &AF_S, "total", PB_GRAY, PB_BG, 'l');
     if (inf)
         pb_text(230, 197, &AF_M, "\xE2\x88\x9E", PB_INK, PB_BG, 'r');
@@ -1272,7 +1294,8 @@ static void pb_draw_drum(void)
     uint32_t nt = pb.song.npart, sp = pb.part, top = pb_list_top(sp, nt), i, ds;
     int32_t y = PB_LY0;
     char b[48];
-    pb_head("HOME", "batería", 0, PB_GRAY);
+    /* (Port 44) con batería, abajo va su ritmo: lo que hace OCT+ se dice arriba (sin batería, en la línea de abajo) */
+    pb_head("HOME", "batería", pb_dstyle(sp) ? "OCT+ copia a todas" : 0, PB_GRAY);
     for (i = top; i < nt && i < top + PB_LROWS; i++, y += PB_LRH) {
         uint32_t on = i == sp, d2 = pb_dstyle(i), hot, ok;
         uint16_t bg = on ? PB_SELBG : PB_BG;
@@ -1835,7 +1858,8 @@ static void pb_draw_songs(void)
     strcpy(b, "suena: ");
     strcat(b, pb.song.name);
     pb_text(8, 186, &AF_S, b, PB_GRAY, PB_BG, 'l');
-    pb_hint("OCT+ ejecuta · OCT− vuelve", PB_GRAY);
+    pb_hint(pu.scur == PB_ROW_SAVE ? "OCT+ guarda · OCT− vuelve" : pu.scur == PB_ROW_NEW ? "OCT+ empieza en blanco · OCT− vuelve"
+            : "OCT+ la abre · OCT− vuelve", PB_GRAY);   /* (Port 44) lo que hace OCT+ en la fila elegida */
 }
 
 static void pb_draw_tpl(void)

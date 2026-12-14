@@ -233,6 +233,8 @@ render(500);
 const BB = { SEL: 1, EDIT: 4, OCTDN: 12, OCTUP: 13 };
 const tap = (b) => { ex.web_buttons(1 << b); render(60); ex.web_buttons(0); render(60); };
 const cstr = (p) => { const m = new Uint8Array(mem.buffer); let e = p; while (m[e]) e++; return Buffer.from(m.subarray(p, e)).toString("utf8"); };
+// (Port 44) los textos que dibuja la pantalla entera ahora (en español, antes de traducir)
+const seenTexts = () => { ex.web_pb_seen_redraw(); const a = []; for (let i = 0; ex.web_pb_seen(i); i++) a.push(cstr(ex.web_pb_seen(i))); return a; };
 turn(EN.K1, -10); turn(EN.K1, 0);
 while (ex.web_pb_row() !== 0) turn(EN.K1, 1);
 turn(0, 1);                                                         // SELECT: grupo 2
@@ -254,6 +256,8 @@ check("desbloqueada", ex.web_pb_part_locked(0) === 0);
 const n0 = ex.web_pb_npart();
 while (ex.web_pb_row() !== n0) turn(EN.K1, 1);
 turn(EN.K2, 1);
+render(1600);
+check("Port 44: en la fila «+», «OCT+ agrega»", seenTexts().includes("OCT+ agrega"), seenTexts().filter((t) => t.includes("OCT")).join(" | "));
 png("8-agregar");
 tap(BB.OCTUP);
 check("+ y OCT+: agrega una parte al final", ex.web_pb_npart() === n0 + 1 && ex.web_pb_row() === n0, `${n0} → ${ex.web_pb_npart()}`);
@@ -267,6 +271,8 @@ check("aviso «parte movida»", cstr(ex.web_pb_toast()) === "parte movida", cstr
 turn(0, 2);
 check("SELECT: grupo 3 (borrar)", ex.web_pb_grp() === 2);
 turn(EN.K2, 1);
+check("Port 44: borrar dice «OCT+ borra la parte · OCT− no»", seenTexts().includes("OCT+ borra la parte · OCT− no") && !seenTexts().includes("total"));
+render(3000);                                    // (Port 44) sin el aviso de antes encima, para la captura
 png("9-borrar");
 tap(BB.OCTUP);
 check("borrar con OCT+: vuelve a las partes de antes", ex.web_pb_npart() === n0, `${ex.web_pb_npart()} partes`);
@@ -297,6 +303,7 @@ turn(EN.K2, 2);
 check("P3 K2: elige un estilo de batería", (ex.web_pb_part_drum(0) & 0x1F) !== 0, `estilo ${ex.web_pb_part_drum(0) & 0x1F}`);
 render(3500);
 check("P3: con la canción detenida se escucha un compás", ex.web_pb_hits() - hA > 2, `${ex.web_pb_hits() - hA} golpes`);
+check("Port 44: P3 con batería: «OCT+ copia a todas» arriba", seenTexts().includes("OCT+ copia a todas"));
 png("15-p3");
 tap(BB.OCTUP);
 let all = true; for (let i = 0; i < ex.web_pb_npart(); i++) all = all && ex.web_pb_part_drum(i) === ex.web_pb_part_drum(0);
@@ -467,6 +474,10 @@ const SAVEB = 7;
 tap(SAVEB);
 check("SAVE: abre canciones", ex.web_pb_scr() === 6 && ex.web_pb_spage() === 0);
 render(1600);
+// (Port 44) lo que hace OCT+ en cada fila
+{ const want = ["OCT+ guarda · OCT− vuelve", "OCT+ empieza en blanco · OCT− vuelve", "OCT+ la abre · OCT− vuelve"], got = [];
+  for (let r = 0; r < 3; r++) { while (ex.web_pb_scur() !== r) turn(EN.K1, 1); got.push(seenTexts().find((t) => t.startsWith("OCT+")) || ""); }
+  check("Port 44: SAVE dice qué hace OCT+ en cada fila", JSON.stringify(got) === JSON.stringify(want), got.join(" | ")); }
 // (Port 43) la lista: guardar · nueva · la guardada; sin canciones de fábrica
 check("SAVE: canciones tiene 3 filas (guardar, nueva, la guardada)", (() => { const s0 = ex.web_pb_scur(); turn(EN.K1, 3); return ex.web_pb_scur() === s0; })(), `${ex.web_pb_scur()}`);
 while (ex.web_pb_scur() !== 1) turn(EN.K1, 1);
@@ -1452,6 +1463,13 @@ render(4000);
   check("v4.61: ENV en inglés: Attack, Decay, Sustain, Release", env.join(",") === "Attack,Decay,Sustain,Release", env.join(","));
   png("v461-env-en");
   check("v4.61: plantillas y trozos: «8 compases» → «8 bars», «Coro 2/2» → «Chorus 2/2»", tr("8 compases") === "8 bars" && tr("Coro 2/2") === "Chorus 2/2", `${tr("8 compases")} · ${tr("Coro 2/2")}`);
+  {                                                // (Port 44) los textos nuevos de OCT+, en inglés
+    const want = { "OCT+ agrega": "OCT+ adds", "OCT+ borra la parte · OCT− no": "OCT+ deletes the part · OCT− no", "OCT+ copia a todas": "OCT+ copies to all",
+      "OCT+ guarda · OCT− vuelve": "OCT+ saves · OCT− back", "OCT+ empieza en blanco · OCT− vuelve": "OCT+ starts blank · OCT− back",
+      "OCT+ la abre · OCT− vuelve": "OCT+ opens it · OCT− back", "nueva: en blanco": "new: blank" };
+    const bad = Object.entries(want).filter(([es, en]) => tr(es) !== en).map(([es]) => `${es} → ${tr(es)}`);
+    check("Port 44: los avisos de OCT+ en inglés", bad.length === 0, bad.join(" | "));
+  }
   tap(PB.HOME); render(100); png("v461-home-en");
   render(4000);
   const nor = new Uint8Array(mem.buffer, ex.web_nor(), ex.web_nor_size()).slice();
