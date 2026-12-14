@@ -338,6 +338,18 @@ turn(EN.K1, -2);
 const d0 = ex.web_pb_pc_deg(sp, sn - 1);
 keyDown(WHITE[1]); render(60); keyUp(WHITE[1]); render(60);
 check("REC + blanca sobre un acorde: lo reemplaza y pasa al siguiente", ex.web_pb_pc_deg(sp, sn - 1) === 1 && ex.web_pb_csel() === sn && ex.web_pb_prog_n(sp) === sn + 1, `grado ${d0} → ${ex.web_pb_pc_deg(sp, sn - 1)}`);
+// (Port 45) REC otra vez: REC FIJO, reemplaza el acorde elegido y se queda en él
+tap(RECB);
+check("Port 45: REC otra vez: REC FIJO (en el encabezado)", ex.web_pb_rec() === 2 && cstr(ex.web_pb_tag()) === "REC FIJO", `${ex.web_pb_rec()} ${cstr(ex.web_pb_tag())}`);
+keyDown(WHITE[2]); render(60); keyUp(WHITE[2]); render(60);
+check("Port 45: REC FIJO + blanca: reemplaza el acorde y se queda", ex.web_pb_pc_deg(sp, sn) === 2 && ex.web_pb_csel() === sn && ex.web_pb_prog_n(sp) === sn + 1, `grado ${ex.web_pb_pc_deg(sp, sn)}, cursor ${ex.web_pb_csel()}`);
+keyDown(WHITE[5]); render(60); keyUp(WHITE[5]); render(60);
+check("Port 45: REC FIJO, otra blanca: lo reemplaza otra vez, en el mismo lugar", ex.web_pb_pc_deg(sp, sn) === 5 && ex.web_pb_csel() === sn && ex.web_pb_prog_n(sp) === sn + 1);
+keyDown(WHITE[4]); render(60); keyDown(BLACK[0]); render(60); keyUp(BLACK[0]); render(30); keyUp(WHITE[4]); render(60);
+check("Port 45: REC FIJO con negra: el «7» entra, y se queda", ex.web_pb_pc_deg(sp, sn) === 4 && ex.web_pb_pc_ntones(sp, sn) === 4 && ex.web_pb_csel() === sn);
+check("Port 45: REC FIJO dice qué hace la blanca", seenTexts().includes("blanca: reemplaza, se queda"));
+render(1600);
+png("18b-seq-rec-fijo");
 tap(RECB);
 check("REC otra vez: apaga la escritura", ex.web_pb_rec() === 0);
 keyDown(WHITE[2]); render(60); keyUp(WHITE[2]); render(60);
@@ -373,6 +385,17 @@ tap(HOMEB);
 check("HOME en SEQ: vuelve a la canción", ex.web_pb_scr() === 0 && ex.web_pb_rec() === 0);
 tap(RECB);
 check("REC desde HOME: abre la sección escribiendo", ex.web_pb_scr() === 4 && ex.web_pb_rec() === 1 && ex.web_pb_csel() === 0);
+{ // (Port 45) REC FIJO en «+»: agrega y queda elegido el acorde nuevo; la blanca siguiente lo reemplaza
+  const sq = ex.web_pb_sprog(), n1 = ex.web_pb_prog_n(sq);
+  tap(RECB);
+  for (let i = 0; i < 20 && ex.web_pb_csel() !== n1; i++) turn(EN.K1, 1);   // a «+»
+  keyDown(WHITE[3]); render(60); keyUp(WHITE[3]); render(60);
+  check("Port 45: REC FIJO en «+»: agrega y se queda en el acorde nuevo", ex.web_pb_prog_n(sq) === n1 + 1 && ex.web_pb_csel() === n1 && ex.web_pb_pc_deg(sq, n1) === 3, `${ex.web_pb_prog_n(sq)} acordes, cursor ${ex.web_pb_csel()}`);
+  keyDown(WHITE[5]); render(60); keyUp(WHITE[5]); render(60);
+  check("Port 45: … y la blanca siguiente lo reemplaza", ex.web_pb_prog_n(sq) === n1 + 1 && ex.web_pb_pc_deg(sq, n1) === 5);
+  tap(RECB);
+  check("Port 45: REC tres veces: apagado", ex.web_pb_rec() === 0);
+}
 tap(HOMEB);
 
 // ---- (Port 40) N.C.: en SEQ, K3 del grupo 2 (Suena): sí › bajo › N.C.; la sección N.C. en el «+» de HOME
@@ -1466,7 +1489,8 @@ render(4000);
   {                                                // (Port 44) los textos nuevos de OCT+, en inglés
     const want = { "OCT+ agrega": "OCT+ adds", "OCT+ borra la parte · OCT− no": "OCT+ deletes the part · OCT− no", "OCT+ copia a todas": "OCT+ copies to all",
       "OCT+ guarda · OCT− vuelve": "OCT+ saves · OCT− back", "OCT+ empieza en blanco · OCT− vuelve": "OCT+ starts blank · OCT− back",
-      "OCT+ la abre · OCT− vuelve": "OCT+ opens it · OCT− back", "nueva: en blanco": "new: blank" };
+      "OCT+ la abre · OCT− vuelve": "OCT+ opens it · OCT− back", "nueva: en blanco": "new: blank",
+      "REC FIJO": "REC HOLD", "blanca: reemplaza y avanza": "white key: replaces, moves on", "blanca: reemplaza, se queda": "white key: replaces, stays" };
     const bad = Object.entries(want).filter(([es, en]) => tr(es) !== en).map(([es]) => `${es} → ${tr(es)}`);
     check("Port 44: los avisos de OCT+ en inglés", bad.length === 0, bad.join(" | "));
   }

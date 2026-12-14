@@ -735,7 +735,7 @@ static const char *pb_head_tag(uint16_t *c)
     *c = PB_RGB(0x2E, 0x7D, 0x6B);
     if (pb.rec || (pls.rec && pu.scr == PB_LOOP)) {    /* (Port 30) también REC del loop */
         *c = PB_RGB(0xE2, 0x4B, 0x4A);
-        return "REC";
+        return pb.rec == PB_REC_FIX && pu.scr == PB_SEQ ? "REC FIJO" : "REC";   /* (Port 45) */
     }
     if (pu.scr == PB_PAR && pu.pfam == PB_LFO)
         return pb_itag(LT[pb_lfo[pu.ppage & 1u].tgt % 4u], c);
@@ -1567,7 +1567,8 @@ static void pb_draw_seq(void)
         pb_text(232, 128, &AF_S, t, PB_GRAY, PB_BG, 'r');
         pb_dur(pv_chord_steps(pb.song.meter, P, sel), b);
         pb_text(8, 146, &AF_S, b, PB_FNC[fn], PB_BG, 'l');
-        pb_text(8, 162, &AF_S, pb.rec ? "blanca: lo reemplaza" : "SEL + K1 lo mueve", pb.rec ? PB_RED : PB_GRAY, PB_BG, 'l');
+        pb_text(8, 162, &AF_S, pb.rec == PB_REC_FIX ? "blanca: reemplaza, se queda" : pb.rec ? "blanca: reemplaza y avanza"   /* (Port 45) */
+                : "SEL + K1 lo mueve", pb.rec ? PB_RED : PB_GRAY, PB_BG, 'l');
     }
     cv_rect(8, 182, 224, 1, PB_LINE);
     pv_key_name(K, b);
@@ -4845,7 +4846,7 @@ static uint32_t pb_signature(void)
         PB_MIX(pb.pl.lpos);
     PB_MIX(pu.kill);
     PB_MIX(pu.add);
-    PB_MIX(pb.seq | pb.seqnew << 1 | pb.rec << 2 | pu.ckill << 3 | pu.bdup << 4 | pu.bkill << 5);
+    PB_MIX(pb.seq | pb.seqnew << 1 | pb.rec << 6 | pu.ckill << 3 | pu.bdup << 4 | pu.bkill << 5);
     PB_MIX(pb.sprog);
     PB_MIX(pb.csel);
     PB_MIX(pu.addrole);
@@ -5834,7 +5835,7 @@ static void pibot_input(void)
             else if (pu.scr == PB_SEQ && pb.seqnew)
                 pb_toast("primero crea la sección: OCT+");
             else if (pu.scr == PB_SEQ) {
-                pb.rec = !pb.rec;
+                pb.rec = (uint8_t)((pb.rec + 1u) % 3u);   /* (Port 45) apagado → REC → REC FIJO → apagado */
                 if (pb.rec && pb.csel < 0)
                     pb.csel = 0;
                 if (pb.rec && pb.mel)

@@ -73,7 +73,7 @@ add({'guardar la canción actual':'save the current song','guardada en el navega
 'el de amplitud':'from amplitude','la batería no tiene afinación':'drums have no pitch','reverb congelada · SEL + FX la suelta':'reverb frozen · SEL + FX releases it',
 'congelada · SEL + FX la suelta':'frozen · SEL + FX releases it','reverb suelta':'reverb released','agregar al final':'add at the end','sección vacía':'empty section',
 'sección vacía · REC para escribir':'empty section · REC to write','REC: escribir con el teclado':'REC: write with the keyboard','escribir con el teclado':'write with the keyboard',
-'blanca: agrega':'white key: adds','blanca: lo reemplaza':'white key: replaces it','toca acordes para escribir':'play chords to write','OCT+ crea una variante para editar aparte':'OCT+ makes a variant to edit separately',
+'blanca: agrega':'white key: adds','blanca: lo reemplaza':'white key: replaces it','blanca: reemplaza y avanza':'white key: replaces, moves on','blanca: reemplaza, se queda':'white key: replaces, stays','REC FIJO':'REC HOLD','toca acordes para escribir':'play chords to write','OCT+ crea una variante para editar aparte':'OCT+ makes a variant to edit separately',
 'crea una variante para editar aparte':'makes a variant to edit separately','OCT+ la borra':'OCT+ deletes it','OCT+ lo borra':'OCT+ deletes it','OCT+ la crea':'OCT+ creates it',
 'K2 rol · OCT+ la crea':'K2 role · OCT+ creates it','K2 rol · OCT+ agrega':'K2 role · OCT+ adds','K2 rol · OCT+ la crea, sin usar':'K2 role · OCT+ creates it, unused',
 'primero crea la sección: OCT+':'first create the section: OCT+','sin batería':'no drums','sin batería · K2 elige un estilo':'no drums · K2 picks a style',

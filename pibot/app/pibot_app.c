@@ -74,7 +74,7 @@ static struct {
     uint8_t mel, lock, shift, shift_used, ped_tonic, ped_toast;
     int8_t oct;                              /* octava de la melodía, -2..+2 */
     uint8_t melnote[27];                     /* la nota que suena por tecla (0: ninguna) */
-    uint8_t seq, seqnew, sprog, rec, full;   /* full: REC no pudo agregar (máximo 16 acordes) */
+    uint8_t seq, seqnew, sprog, rec, full;   /* full: REC no pudo agregar (máximo 16 acordes); rec: 0, 1 REC, 2 FIJO */
     int8_t csel;                             /* -1 la sección, 0..n-1 un acorde, n "+" */
     uint32_t ord;                            /* las blancas apretadas, en orden */
     /* el metrónomo y la cuenta de entrada (GLO): los hace πbot con el clic de Skiff (click.c click_req), con los tiempos
@@ -117,8 +117,10 @@ static void pb_chord(uint8_t white, pv_chord *c)
         c->inv = (int8_t)(nt - 1);
 }
 
+#define PB_REC_FIX 2u                        /* (Port 45) pb.rec: REC FIJO, reemplaza sin avanzar */
 /* REC en SEQ (w_rec_append / w_rec_replace del prototipo): sobre un acorde lo reemplaza conservando su duración y pasa
- * al siguiente; sobre "+" agrega al final */
+ * al siguiente; sobre "+" agrega al final. (Port 45) REC FIJO (pb.rec 2): no avanza; queda elegido el acorde escrito
+ * (sobre "+", el que agregó), para probar otros en el mismo lugar */
 static void pb_rec_write(pb_held_t *h)
 {
     pv_prog *P = &pb.song.prog[pb.sprog];
@@ -134,12 +136,14 @@ static void pb_rec_write(pb_held_t *h)
         }
         pb_chord(h->white, &P->ch[P->n]);
         h->rec = (int8_t)P->n++;
-        pb.csel = (int8_t)P->n;
+        pb.csel = (int8_t)(pb.rec == PB_REC_FIX ? h->rec : P->n);
     } else {
         uint8_t mul = P->ch[pb.csel].mul;
         pb_chord(h->white, &P->ch[pb.csel]);
         P->ch[pb.csel].mul = mul;
-        h->rec = pb.csel++;
+        h->rec = pb.csel;
+        if (pb.rec != PB_REC_FIX)
+            pb.csel++;
     }
 }
 /* un modificador que llega después de la blanca reescribe el acorde recién grabado (conserva su duración); al soltar

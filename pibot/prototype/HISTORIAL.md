@@ -1158,3 +1158,19 @@ cambia lo que hace):
   pantalla, para que las pruebas comprueben lo que se lee. Pruebas: cada uno de los cuatro textos aparece donde va, y
   su traducción al inglés.
 - Versión 0.44.
+
+## Port 45: REC FIJO en SEQ (decidido con Carlo)
+Carlo quiere probar acordes en un mismo lugar de la sección sin que el cursor avance. Se eligió que REC cambie de
+modo con cada toque (de tres opciones: REC cambia de modo, según dónde esté el cursor, o un ajuste en GLO).
+- **REC en SEQ:** apagado → **REC** (como antes: la blanca escribe y pasa al siguiente) → **REC FIJO** → apagado.
+- **REC FIJO:** la blanca reemplaza el acorde elegido (conserva su duración) y el cursor se queda ahí; la siguiente
+  blanca lo vuelve a reemplazar. En «+» agrega el acorde y queda elegido el nuevo. Las negras lo reescriben igual que
+  en REC.
+- **Se ve:** el encabezado dice «REC FIJO» (en rojo, como REC); sobre un acorde, la línea roja dice «blanca:
+  reemplaza, se queda» (en REC, «blanca: reemplaza y avanza»; antes «blanca: lo reemplaza»).
+- REC desde otra pantalla abre SEQ en REC, como antes. En LOOP, REC no cambia.
+- Inglés: REC HOLD, «white key: replaces, stays», «white key: replaces, moves on».
+- **Pruebas (simulador):** REC dos veces = REC FIJO en el encabezado; la blanca reemplaza sin mover el cursor, dos
+  veces seguidas; con negra; en «+» agrega y se queda en el nuevo; tres toques apagan.
+- **Pendiente en el prototipo:** REC FIJO.
+- Versión 0.45.
