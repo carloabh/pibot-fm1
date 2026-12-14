@@ -1265,3 +1265,16 @@ dirección que no existe, justo después de `pb_grp`.
 - No era la biblioteca de float (compiler-rt): ENV y FX la usan y funcionan en el aparato.
 - **Por ver en el FM-1:** que LFO abra y module. El riesgo que queda: otro puntero nulo leído en un lugar que las
   pruebas no recorren (en el simulador no falla).
+
+## 0.48: el acorde que suena, en el encabezado (decidido con Carlo)
+Al sacar las visuales (0.46) el nombre del acorde dejó de verse en todas partes: sólo el arte lo mostraba. Carlo eligió
+mostrarlo en el encabezado de todas las pantallas (entre tres opciones: el encabezado, grande en HOME, o las dos).
+- `pibot_ui.c` `pb_now_chord`: el de la blanca apretada (la última; con sus negras), si no el de la canción que suena
+  («N.C.» si calla), si no el del generador. Nada sonando: no se muestra.
+- `pb_head` lo dibuja en verde (letra grande), a la derecha, antes de lo de la derecha (BPM, vuelta…). El contexto
+  (nombre de la canción, de la sección) se acorta para dejarle sitio; si ni así cabe, lo de la derecha se oculta. La
+  mascota pasa por detrás. `pb_signature` lo incluye: la pantalla se redibuja cuando cambia.
+- Simulador: `web_pb_now_chord`. Pruebas: con la 5ª blanca dice G; sonando la canción, su acorde (G7); sin nada
+  sonando, vacío.
+- **Pendiente en el prototipo.**
+- Versión 0.48.

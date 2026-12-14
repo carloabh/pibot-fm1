@@ -769,6 +769,13 @@ EXPORT int32_t web_pb_fxt(uint32_t i)   /* (πbot) los tipos de FX; 4: cinta | s
     return song.g[i == 5u ? G_DMODE : i == 6u ? G_RTYPE : G_CMODE];
 }
 EXPORT uint32_t web_pb_boot(void) { return (uint32_t)pb_boot_live(); }   /* (πbot) la pantalla de arranque */
+EXPORT const char *web_pb_now_chord(void)   /* (πbot 0.48) el acorde del encabezado; "" si no suena ninguno */
+{
+    static char b[24];
+    if (!pb_now_chord(b))
+        b[0] = 0;
+    return b;
+}
 EXPORT uint32_t web_pb_voices(uint32_t f)   /* (πbot) voces: 0 sonando (todas), 1 dadas por perdidas, 2 reiniciadas,
                                              * 3 el presupuesto, 4..7 las que suenan en la pista f-4 */
 {

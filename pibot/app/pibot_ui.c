@@ -776,9 +776,40 @@ static int pb_fam_pages(const char *const **nm, uint32_t *nn, uint32_t *cur)
     *cur %= *nn;
     return 1;
 }
+/* (0.48) el acorde que suena, para el encabezado: el de la blanca apretada (la última), si no el de la canción, si no
+ * el del generador. 0 si no suena ninguno. Las visuales lo mostraban; sin ellas (0.46) no se veía en ninguna parte */
+static int pb_now_chord(char *b)
+{
+    uint32_t k, best = 27u;
+    pv_chord c;
+    if (!pb.mel)
+        for (k = 0; k < 27u; k++)
+            if (pb.held[k].on && (best == 27u || pb.held[k].ord > pb.held[best].ord))
+                best = k;
+    if (best < 27u) {
+        pb_chord(pb.held[best].white, &c);
+        pv_chord_name(pb_key(), &c, b);
+        return 1;
+    }
+    if (pb.playing) {
+        if (pv_chord_nc(&pb.pl.cur) != PV_NC_ON)
+            strcpy(b, "N.C.");
+        else
+            pv_chord_name(pb.pl.cur_key, &pb.pl.cur, b);
+        return 1;
+    }
+    if (pb_gen.on && pb_gen.n) {
+        pv_chord_name(pb.song.part[pb.part].key, &pb_gen.ch[pb_gen.i % pb_gen.n], b);
+        return 1;
+    }
+    return 0;
+}
+
 static void pb_head(const char *name, const char *ctx, const char *right, uint16_t rc)
 {
     int32_t x = 8 + pb_text(8, 14, &AF_M, name, PB_INK, PB_BG, 'l') + 6, rw = right ? pb_w(&AF_S, right) + 8 : 0;
+    char chn[24];
+    int32_t chw = pb_now_chord(chn) ? pb_w(&AF_M, chn) + 8 : 0;   /* (0.48) el acorde que suena, antes de lo de la derecha */
     char pg[8] = "P1/3";
     int32_t w;
     if (pu.scr != PB_SEQ) {                              /* la página, sólo donde hay más de una */
@@ -839,16 +870,27 @@ static void pb_head(const char *name, const char *ctx, const char *right, uint16
         pu.pet_hide[0][0] = pu.pet_x0;
         pu.pet_hide[0][1] = (int16_t)(x + 1);
     } else {
+        if (chw && 218 - rw - chw < x)            /* no cabe con lo de la derecha: el acorde manda */
+            rw = 0, right = 0;
         if (ctx) {
-            int32_t cw = pb_w(&AF_S, ctx);
-            pb_clip(x, 14, &AF_S, ctx, PB_GRAY, PB_BG, 218 - x - rw);
-            pu.pet_hide[0][0] = (int16_t)(x - 1);
-            pu.pet_hide[0][1] = (int16_t)(x + 1 + (cw < 218 - x - rw ? cw : 218 - x - rw));
+            int32_t cw = pb_w(&AF_S, ctx), room = 218 - x - rw - chw;
+            if (room > 0) {
+                pb_clip(x, 14, &AF_S, ctx, PB_GRAY, PB_BG, room);
+                pu.pet_hide[0][0] = (int16_t)(x - 1);
+                pu.pet_hide[0][1] = (int16_t)(x + 1 + (cw < room ? cw : room));
+            }
         }
         if (right) {
             pb_text(218, 14, &AF_S, right, rc, PB_BG, 'r');
             pu.pet_hide[1][0] = (int16_t)(218 - rw + 7);
             pu.pet_hide[1][1] = 219;
+        }
+        if (chw) {
+            int32_t cx = 218 - rw - chw + 8;
+            pb_clip(cx, 14, &AF_M, chn, PB_ACC, PB_BG, 218 - rw - cx);
+            pu.pet_hide[1][0] = (int16_t)(cx - 1);
+            if (!right)
+                pu.pet_hide[1][1] = 219;
         }
     }
     cv_rect(0, 19, 240, 1, PB_BAR);
@@ -4309,6 +4351,12 @@ static uint32_t pb_signature(void)
         PB_MIX(0xB007u + fm1_ms / 40u);
     PB_MIX(pu.row);
     PB_MIX(pb.playing);
+    {                                                     /* (0.48) el acorde del encabezado */
+        char cn[24];
+        if (pb_now_chord(cn))
+            for (i = 0; cn[i]; i++)
+                PB_MIX((uint8_t)cn[i]);
+    }
     if (pb.playing) {
         PB_MIX(P->part);
         PB_MIX(P->loop);

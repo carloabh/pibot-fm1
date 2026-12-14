@@ -107,6 +107,7 @@ keyUp(BLACK[3]);
 keyUp(WHITE[0]);
 render(2500); render(500);
 check("al soltar, se apaga", peak < 0.05, `pico ${peak.toFixed(3)}`);
+check("0.48: sin nada sonando, el encabezado no muestra acorde", new Uint8Array(mem.buffer)[ex.web_pb_now_chord()] === 0);
 
 // ---- una negra sola no suena
 ons = ex.web_pb_ons();
@@ -124,6 +125,9 @@ keyUp(WHITE[4]);
 render(600);
 check("sostén: el acorde sigue al soltar la blanca", peak > 0.02, `pico ${peak.toFixed(3)}`);
 png("2-sosten");
+{ const m = new Uint8Array(mem.buffer), p = ex.web_pb_now_chord(); let e = p; while (m[e]) e++;
+  const nm = Buffer.from(m.subarray(p, e)).toString("utf8");
+  check("0.48: el encabezado muestra el acorde de la blanca (G, el V de C)", nm === "G", nm); }
 keyUp(BLACK[9]);
 render(2500); render(500);
 check("al soltar el sostén, se apaga", peak < 0.05, `pico ${peak.toFixed(3)}`);
@@ -196,6 +200,9 @@ check("PLAY: la canción toca acordes", ex.web_pb_chords() - ch0 >= 1, `${ex.web
 check("PLAY: la batería toca", ex.web_pb_hits() - h0 > 4, `${ex.web_pb_hits() - h0} golpes`);
 check("PLAY: suena", peak > 0.05, `pico ${peak.toFixed(3)}`);
 check("PLAY: verso con energía media, el acorde en el primer tiempo con acento (106 %)", ex.web_pb_dyn() === 106, `${ex.web_pb_dyn()}`);
+{ const m = new Uint8Array(mem.buffer), p = ex.web_pb_now_chord(); let e = p; while (m[e]) e++;
+  const nm = Buffer.from(m.subarray(p, e)).toString("utf8");
+  check("0.48: sonando la canción, el encabezado muestra su acorde", nm.length > 0 && /^[A-G]/.test(nm), nm); }
 png("3-play");
 ex.web_buttons(1 << B.PLAY); render(60); ex.web_buttons(0);
 const h1 = ex.web_pb_hits();
