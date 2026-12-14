@@ -149,8 +149,8 @@ su batería: suave 84 %, media 100 %, fuerte 114 %), y el acorde que cae en el p
 La π de arriba a la derecha es la mascota de πbot. Vive en el encabezado: pasea, juega con una pelotita, salta con
 cada acorde o nota, con PLAY se queda y baila al compás y, si nadie toca nada 45 s, vuelve a su lugar y se duerme
 («z z») hasta la próxima tecla. Pasa por detrás de los textos del encabezado, así que nunca tapa información; no le
-afectan los cambios de pantalla y no aparece sobre las visuales. Cuando sólo se mueve ella, se redibuja sólo la
-franja de arriba. Las visuales dejan libre la franja de abajo para el acorde y el nombre de la escena.
+afectan los cambios de pantalla. Cuando sólo se mueve ella, se redibuja sólo la franja de arriba. (Hito 5: las
+visuales al tocar se sacaron del firmware para dejar memoria libre; la mascota sigue a la vista mientras se toca.)
 
 ## GLIDE LEAD (Port 26)
 Solista, variante 5: un lead monofónico. Ligando notas (la nueva mientras la anterior sigue apretada) desliza de una

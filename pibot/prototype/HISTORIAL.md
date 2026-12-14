@@ -1227,3 +1227,21 @@ raíz y 2^x son propios).
   `pibot.fwsc` (610 429 bytes, identidad FM-1_700). App 571 372 de 581 564 bytes de flash (quedan ~10 KB); RAM
   92 560 de 94 208 (quedan ~1,6 KB); pool 348 380 de 360 448 (quedan ~12 KB); código en RAM 29 704 de 32 512. Los
   márgenes son chicos: lo que se agregue a πbot puede pedir hacer sitio otra vez.
+
+## Hito 5, paso 4: sin visuales al tocar (decidido por Carlo) · versión 0.46
+Medido en el firmware que se armó: las visuales al tocar (16 escenas de caracteres) ocupaban ~11 KB de flash (medido
+compilando para RISC-V: el chip es otro, la cifra es aproximada), 5,5 KB de RAM (dos tablas de trabajo, la del toro
+3D la más grande) y 2,4 KB del pool, y se dibujaban unas 12 veces por segundo con float por software mientras se toca.
+Con la RAM a 1,6 KB de llenarse y πbot para capturar ideas, Carlo decidió sacarlas por completo.
+- `pibot_ui.c`: fuera el bloque del arte (escenas, lámina, fundido de Port 39) y la fila «Arte al tocar» de GLO P2
+  (K3 del grupo 2 queda vacío; el idioma sigue en K4). Quedan `pb_fsqrt` y `pb_fexp2`, que usan los dibujos de ENV,
+  LFO y FX: la biblioteca de float (paso 3) sigue haciendo falta.
+- `pibot_app.c`: las teclas ya no avisan al arte; fuera `pb.art` y `pb.lastname` (el nombre del acorde que sólo el arte
+  mostraba). `pibot_store.c`: los bits del arte en el guardado quedan en 0 y se ignoran (lo guardado antes se lee bien).
+- Simulador: fuera `web_pb_art`. Pruebas: las del arte y del fundido salen; entran «al tocar, la pantalla no se tapa»
+  y «al tocar, la mascota sigue a la vista». La de GLO P2 gira K2 en vez de K3.
+- Docs: `COMO_FUNCIONA.md` (la mascota) y `PLAN.md` (la pregunta abierta del arte, cerrada).
+- Los textos del arte siguen en `i18n/strings.json` porque el prototipo los usa.
+- **Pendiente en el prototipo** (`pibot.html`), junto con el arranque en blanco, «nueva» y REC FIJO: sacar el arte.
+- **Comprobado en el PC:** el firmware compila; el simulador pasa todas sus pruebas. **Por ver en GitHub:** la
+  flash y la RAM que quedan libres.

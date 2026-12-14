@@ -23,7 +23,7 @@ typedef struct {
     uint8_t snd[4];                              /* familia y variante de acordes y melodía */
     int8_t oct;
     uint8_t lock, kit, gl;                       /* kit: EDIT P3 (0 el del estilo); gl: metrónomo (bit 0), entrada (1, 2),
-                                                  * arte (3, 4), (Port 31) idioma (5) */
+                                                  * (3, 4 sin uso: era el arte), (Port 31) idioma (5) */
     int16_t tp[3][P_COUNT];                      /* los parámetros de Skiff de acordes, melodía y batería (FX, ENV, LFO) */
     int16_t gp[11];                              /* los efectos globales de Skiff (PB_ST_G) */
     pb_arpset arp;                               /* (2) el ARP */
@@ -120,7 +120,7 @@ static uint32_t pb_song_sig(void)                /* FNV de la canción y de los 
     for (i = 0; i < sizeof PB_ST_G; i++)
         h = (h ^ (uint16_t)song.g[PB_ST_G[i]]) * 16777619u;
     h = (h ^ pl_data_hash()) * 16777619u;        /* (Port 30) el loop */
-    return (h ^ (uint32_t)(uint8_t)pb.oct ^ pb.lock << 8 ^ (uint32_t)pb_kit << 9 ^ (uint32_t)(pb.metro | pb.countin << 1 | pb.art << 3 | pb_lang << 5) << 13) * 16777619u;
+    return (h ^ (uint32_t)(uint8_t)pb.oct ^ pb.lock << 8 ^ (uint32_t)pb_kit << 9 ^ (uint32_t)(pb.metro | pb.countin << 1 | pb_lang << 5) << 13) * 16777619u;
 }
 
 static int pb_store_put(uint32_t obj)
@@ -142,7 +142,7 @@ static int pb_store_put(uint32_t obj)
     pb_strec.oct = pb.oct;
     pb_strec.lock = pb.lock;
     pb_strec.kit = pb_kit;
-    pb_strec.gl = (uint8_t)(pb.metro | pb.countin << 1 | (pb.art == 1u ? 0u : pb.art == 0u ? 1u : 2u) << 3 | (pb_lang & 1u) << 5);
+    pb_strec.gl = (uint8_t)(pb.metro | pb.countin << 1 | (pb_lang & 1u) << 5);
     {
         uint32_t i;
         for (i = 0; i < 3u; i++)
@@ -223,10 +223,7 @@ static void pb_store_use(void)                   /* lo leído pasa a ser la canc
     pb_kit = (uint8_t)(pb_strec.kit % (PV_NKIT + 1u));
     pb.metro = pb_strec.gl & 1u;
     pb.countin = (uint8_t)((pb_strec.gl >> 1) % 3u);
-    {                                            /* el arte: 0 guardado = en vivo (lo de fábrica, y lo de antes) */
-        uint32_t a = (pb_strec.gl >> 3) & 3u;
-        pb.art = (uint8_t)(a == 0u ? 1u : a == 1u ? 0u : 2u);
-    }
+    /* (hito 5) los bits 3 y 4 de gl eran el arte al tocar, ya no está: se guardan en 0 y se ignoran */
     if (pb_st_obj == PB_ST_AUTO)                 /* (Port 31) el idioma es del aparato: sólo del autoguardado */
         pb_lang = (pb_strec.gl >> 5) & 1u;
     pb_as = pb_strec.arp;

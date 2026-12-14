@@ -60,4 +60,4 @@ secuenciador y su interfaz por los de πbot.
 - Nombre e identidad del paquete (Skiff usa FM-1_7XY; Felucca 9XY): pedir uno propio o coordinar con illuminus5.
 - ¿πbot como fork de Skiff, o como modo dentro de Skiff (una pantalla/app más)? Lo segundo comparte mantenimiento
   pero depende de que el autor lo acepte.
-- Qué hacer con el arte ASCII: cabe (es texto), pero hay que medir el costo de dibujarlo a 60 ms.
+- ~~Qué hacer con el arte ASCII~~: decidido en el hito 5 (Carlo): se saca del firmware (~11 KB de flash, 8 KB de RAM y pool).

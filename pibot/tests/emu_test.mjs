@@ -714,34 +714,13 @@ keyDown(WHITE[0]); render(100);
 const pkOn = render(400);
 keyUp(WHITE[0]); render(800);
 check("… y los acordes vuelven", pkOn > 0.01, `pico ${pkOn.toFixed(3)}`);
-// ---- arte al tocar: cada tecla su escena, mientras se mantiene
-check("arte: en vivo de fábrica, apagado sin teclas", (ex.web_pb_art() >> 8) === 1 && (ex.web_pb_art() & 1) === 0);
-for (const [w, nm] of [[0, "43-arte-perspectiva"], [1, "44-arte-hexaedro"], [2, "45-arte-toro"], [4, "46-arte-mandelbrot"], [7, "47-arte-hipotrocoide"]]) {
-  keyDown(WHITE[w]); render(700);
-  check(`arte: la blanca ${w + 1} muestra la escena ${w + 1}`, (ex.web_pb_art() & 1) === 1 && ((ex.web_pb_art() >> 1) & 127) === w, `${ex.web_pb_art()}`);
-  png(nm);
-  keyUp(WHITE[w]); render(100);
-}
-keyDown(BLACK[0]); render(700); png("48-arte-espiral"); keyUp(BLACK[0]); render(300);
-check("arte: al soltar, vuelve la pantalla", (ex.web_pb_art() & 1) === 0 && (ex.web_pb_art() >>> 16) === 0, `${ex.web_pb_art() >>> 16}`);
-// (Port 39) el fundido: la pantalla se apaga hacia el fondo, después se enciende el arte; al soltar, al revés
+// ---- (hito 5) sin visuales al tocar: la pantalla sigue a la vista con las teclas apretadas
 {
-  const fd = () => ex.web_pb_art() >>> 16, on = () => ex.web_pb_art() & 1;
-  keyDown(WHITE[2]); render(60);
-  const a = fd(), aOn = on();
-  png("49a-fundido-pantalla");
-  render(120);
-  const b = fd(), bOn = on();
-  png("49b-fundido-arte");
-  render(300);
-  check("Port 39: al tocar, primero se apaga la pantalla y después se enciende el arte", a > 0 && a < 120 && !aOn && b > 120 && b < 240 && bOn && fd() === 240, `${a} ${b} ${fd()}`);
-  keyUp(WHITE[2]); render(60);
-  const c = fd(), cOn = on();
-  png("49c-fundido-salida");
-  render(300);
-  check("Port 39: al soltar, el arte se apaga y vuelve la pantalla", c > 120 && c < 240 && cOn && fd() === 0 && !on(), `${c} ${fd()}`);
-  keyDown(WHITE[2]); render(40); keyUp(WHITE[2]); render(300);
-  check("Port 39: un toque corto no alcanza a mostrar el arte (sólo baja un poco la pantalla)", fd() === 0 && !on(), `${fd()}`);
+  keyDown(WHITE[2]); render(700);
+  const held = seenTexts();
+  png("43-tocando-sin-arte");
+  keyUp(WHITE[2]); render(300);
+  check("hito 5: al tocar, la pantalla no se tapa (sin visuales)", held.includes("HOME") && held.includes("Vueltas") && !held.some((t) => t.startsWith("FIG.")), `${held.length} textos`);
 }
 
 // ---- SEL + FX: congela la reverb
@@ -1052,8 +1031,8 @@ render(4000);
   keyDown(WHITE[0]); render(60);
   check("mascota: salta con un acorde", pet(3) < 100, `${pet(3)} ms`);
   render(300);
-  check("mascota: no está sobre el arte (las visuales)", accTop() === 0, `${accTop()} px`);
-  png("pet_arte");
+  check("hito 5: al tocar, la mascota sigue a la vista (ya no hay visuales)", accTop() > 20, `${accTop()} px`);
+  png("pet_tocando");
   keyUp(WHITE[0]); render(600);
   check("… y al volver, está", accTop() > 20, `${accTop()} px`);
   const x1 = pet(0); tap(PB.SEQ); const x2 = pet(0); tap(PB.HOME);
@@ -1283,7 +1262,6 @@ render(4000);
   waitAt(0, 0, 20); keyDown(WHITE[9]); render(100); keyUp(WHITE[9]);           // A4 (69)
   waitAt(0, 0, 30); keyDown(WHITE[0]); keyDown(WHITE[2]); keyDown(WHITE[4]);   // tres a la vez: se graban dos
   render(150); png("loop-grabando");
-  check("Port 39: grabando el loop, el arte no tapa la rueda", (ex.web_pb_art() & 1) === 0 && (ex.web_pb_art() >>> 16) === 0 && (ex.web_pb_art() >> 8 & 255) === 1, `${ex.web_pb_art().toString(16)}`);
   keyUp(WHITE[0]); keyUp(WHITE[2]); keyUp(WHITE[4]);
   waitAt(0, 1, 1); render(100);
   const T = notes(TOMA, 0, 0);
@@ -1518,7 +1496,7 @@ render(4000);
   tap(PB.HOME); tap(PB.GLO); render(100);
   const p = [ex.web_pb_gpage()]; png("glo-p1");
   const t0 = foot(0); grp(1); const t1 = foot(0); png("glo-p1-g2"); grp(0);
-  tap(PB.GLO); p.push(ex.web_pb_gpage()); const m0 = foot(0); grp(1); const m1 = foot(0); turn(EN.K3, 1); render(60); png("glo-p2-ayuda"); turn(EN.K3, -1); grp(0);
+  tap(PB.GLO); p.push(ex.web_pb_gpage()); const m0 = foot(0); grp(1); const m1 = foot(0); turn(EN.K2, 1); render(60); png("glo-p2-ayuda"); turn(EN.K2, -1); grp(0);
   tap(PB.GLO); p.push(ex.web_pb_gpage()); render(100); png("glo-p3-pasos");
   const emptyP = [0, 1, 2, 3].every((k) => foot(k) === "=");
   tap(PB.GLO); p.push(ex.web_pb_gpage()); render(100); png("glo-p4");
