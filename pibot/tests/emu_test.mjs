@@ -925,8 +925,8 @@ const ARPB = 8;
 tap(ARPB);
 check("ARP: patrón, en bloque (el acorde entero)", ex.web_pb_scr() === 9 && ex.web_pb_arp(0) === 0 && ex.web_pb_arp(5) === 0);
 png("36-arp");
-turn(EN.K1, 2);
-check("ARP K1: arriba", ex.web_pb_arp(0) === 2);
+turn(EN.K2, 2);
+check("ARP K2: arriba (0.50: K1 elige la manera)", ex.web_pb_arp(0) === 2);
 keyDown(WHITE[0]);
 const arpSeen = [];
 for (let i = 0; i < 16; i++) { render(60); const a = ex.web_pb_arpn(); if (a && a !== arpSeen[arpSeen.length - 1]) arpSeen.push(a); }
@@ -947,8 +947,45 @@ png("38-arp-cancion");
 tap(10); render(300);
 check("ARP arriba con la canción: el acorde de la canción se arpegia", songArp.size >= 3, [...songArp].join(" "));
 tap(ARPB);
-turn(EN.K1, -2);
-check("ARP K1 atrás: bloque otra vez", ex.web_pb_arp(0) === 0);
+turn(EN.K2, -2);
+check("ARP K2 atrás: bloque otra vez", ex.web_pb_arp(0) === 0);
+{ // (0.50) las 12 maneras: K1 elige cuál se edita (y con cuál suena el teclado aquí); cada una es aparte
+  turn(EN.K1, 1);
+  check("0.50: ARP K1: la manera B", ex.web_pb_arow() === 1);
+  turn(EN.K2, 3);
+  check("0.50: ARP K2 edita sólo B (abajo); A sigue en bloque", ex.web_pb_arp(0) === 3 && ex.web_pb_way(0, 0) === 0, `B ${ex.web_pb_arp(0)} A ${ex.web_pb_way(0, 0)}`);
+  keyDown(WHITE[0]); render(400);
+  check("0.50: en ARP, la blanca suena con la manera que se edita (B)", ex.web_pb_aw() === 1, `${ex.web_pb_aw()}`);
+  const dn = []; for (let i = 0; i < 16; i++) { render(60); const a = ex.web_pb_arpn(); if (a && a !== dn[dn.length - 1]) dn.push(a); }
+  { let dw = 0, up = 0; for (let i = 1; i < dn.length; i++) (dn[i] < dn[i - 1] ? dw++ : up++);
+    check("0.50: … y B baja nota por nota", dn.length >= 4 && dw >= 2 * up, dn.join(" ")); }
+  keyUp(WHITE[0]); render(300);
+  png("38b-arp-grilla");
+  // SEQ: el primer acorde de la sección de la 1ª parte toca con B; los demás siguen a la sección (A)
+  tap(HOMEB);
+  tap(SEQB);
+  for (let i = 0; i < 20 && !(ex.web_pb_sprog() < 255 && ex.web_pb_prog_n(ex.web_pb_sprog()) >= 3); i++) tap(SEQB);   // una con acordes
+  const sq = ex.web_pb_sprog();
+  for (let i = 0; i < 30 && ex.web_pb_csel() !== 0; i++) turn(EN.K1, -1);
+  turn(0, 1); turn(EN.K4, 2);
+  check("0.50: SEQ, un acorde, grupo 2 K4 «Toque»: la manera B", ex.web_pb_pc_arp(sq, 0) === 2 && seenTexts().includes("Toque"), `${ex.web_pb_pc_arp(sq, 0)}`);
+  png("38c-seq-toque");
+  keyDown(WHITE[0]); render(200);
+  check("0.50: en SEQ la blanca suena con la manera del acorde elegido", ex.web_pb_aw() === 1);
+  keyUp(WHITE[0]); render(300);
+  ex.web_buttons(1 << B.PLAY); render(60); ex.web_buttons(0);
+  const seen = new Set(); for (let i = 0; i < 80; i++) { render(50); const k = ex.web_pb_pl_idx(); if (k !== 255) seen.add(`${k}:${ex.web_pb_aw()}`); }
+  ex.web_buttons(1 << B.PLAY); render(60); ex.web_buttons(0); render(300);
+  check("0.50: PLAY: el acorde 1 suena con B, los otros con A (la de la sección)", seen.has("0:1") && [...seen].some((t) => !t.startsWith("0:") && t.endsWith(":0")) && ![...seen].some((t) => !t.startsWith("0:") && t.endsWith(":1")), [...seen].join(" "));
+  turn(EN.K4, -2);
+  for (let i = 0; i < 30 && ex.web_pb_csel() !== -1; i++) turn(EN.K1, -1);
+  turn(EN.K3, 2);
+  check("0.50: SEQ, la sección, grupo 2 K3 «Toque»: la manera C", ex.web_pb_prog_arp(sq) === 2);
+  ex.web_buttons(1 << B.PLAY); render(60); ex.web_buttons(0); render(800);
+  check("0.50: … y sus acordes suenan con C", ex.web_pb_aw() === 2, `${ex.web_pb_aw()}`);
+  ex.web_buttons(1 << B.PLAY); render(60); ex.web_buttons(0); render(300);
+  turn(EN.K3, -2); turn(0, -1);
+  tap(ARPB); turn(EN.K2, -3); turn(EN.K1, -1); }
 tap(HOMEB);
 
 // ---- deshacer (SEL + REC)

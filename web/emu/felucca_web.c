@@ -1034,7 +1034,13 @@ EXPORT uint32_t web_pl_load(void) { uint32_t r = (uint32_t)pb_load_saved(); pb_u
 EXPORT const char *web_pl_prog_name(uint32_t p) { return pb.song.prog[p % PV_MAX_PROGS].name; }
 EXPORT uint32_t web_pl_part_role(uint32_t i) { return pb.song.prog[pb.song.part[i].prog].role; }
 EXPORT uint32_t web_pb_arpn(void) { return pa.lastnote; }   /* (πbot) ARP: la última nota que encendió */
-EXPORT uint32_t web_pb_arp(uint32_t f) { const uint8_t *a = &pb_as.mode; return f < 5u ? a[f] : pu.apage; }   /* (πbot) */
+EXPORT uint32_t web_pb_arp(uint32_t f) { const uint8_t *a = &PB_AE.mode; return f < 5u ? a[f] : pu.apage; }   /* (πbot) la manera que se edita */
+EXPORT uint32_t web_pb_way(uint32_t w, uint32_t f) { const uint8_t *a = &pb_arps[w % PV_NARP].mode; return a[f % 5u]; }   /* (πbot 0.50) */
+EXPORT uint32_t web_pb_arow(void) { return pb_arow(); }   /* (πbot 0.50) la manera que se edita */
+EXPORT uint32_t web_pb_aw(void) { return pb_aw; }         /* (πbot 0.50) la que suena */
+EXPORT uint32_t web_pb_pl_idx(void) { return pb.playing ? pb.pl.idx : 255u; }   /* (πbot 0.50) el acorde que suena */
+EXPORT uint32_t web_pb_pc_arp(uint32_t p, uint32_t i) { return pb.song.prog[p % PV_MAX_PROGS].ch[i % PV_MAX_CHORDS].arp; }
+EXPORT uint32_t web_pb_prog_arp(uint32_t p) { return pb.song.prog[p % PV_MAX_PROGS].arp; }
 EXPORT int32_t web_tp(uint32_t t, uint32_t id) { return trk[t % NTRK].p[id % P_COUNT]; }   /* (πbot) FX ENV LFO */
 EXPORT int32_t web_g(uint32_t id) { return song.g[id % G_COUNT]; }
 EXPORT uint32_t web_pid(uint32_t k) { static const uint8_t I[8] = {P_ATK, P_LRATE, P_DLY, G_DCOLOR, P_EG2_ATK, P_EG2_REL, P_REL, P_M1SRC}; return I[k & 7u]; }

@@ -688,7 +688,13 @@
   "Loop": "Loop",
   "la base": "backing",
   "SELECT melodía · con SEL, fino": "SELECT melody · with SEL, fine",
-  "SELECT la base · con SEL, fino": "SELECT backing · with SEL, fine"
+  "SELECT la base · con SEL, fino": "SELECT backing · with SEL, fine",
+  "Toque": "Style",
+  "Manera": "Way",
+  "una vez": "once",
+  "sin usar": "unused",
+  "secc. {}": "sect. {}",
+  "K1: la manera que editas": "K1: the way you edit"
  },
  "templates": [
   [
@@ -1010,6 +1016,14 @@
   [
    "{} justo",
    "{} on beat"
+  ],
+  [
+   "secc. {}",
+   "sect. {}"
+  ],
+  [
+   "{} · base {} por acorde",
+   "{} · base {} per chord"
   ],
   [
    "filtro fijo de {}",

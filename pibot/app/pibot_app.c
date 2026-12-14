@@ -225,13 +225,21 @@ static uint32_t pb_arp_step(void)
     return beat_samples() / PB_ARP_DIV[r % 6u];
 }
 static uint32_t pa_rand(void) { return ((pa.rnd = pa.rnd * 1103515245u + 12345u) >> 8) & 0xFFFFu; }
-static int32_t pa_acc(uint32_t i)            /* accVel: la fuerza del paso i, en % */
+static int32_t pa_acc_of(const pb_arpset *A, uint32_t i)   /* accVel: la fuerza del paso i, en % */
 {
-    uint32_t a = pb_as.x[pb_as.mode][0];
-    if (pb_as.mode == 1u || pb_as.mode == 5u || !a)
+    uint32_t a = A->x[A->mode % 6u][0];
+    if (A->mode == 1u || A->mode == 5u || !a)
         return 85;
     return (a == 1u ? i == 0u : i % a == 0u) ? 100 : 68;
 }
+static int32_t pa_acc(uint32_t i) { return pa_acc_of(&pb_as, i); }
+/* (0.50) la manera de un acorde de la sección prog: la suya (1..12 = A..L) o, en 0, la de su sección */
+static uint32_t pb_way_of(uint32_t prog, const pv_chord *c)
+{
+    return c && c->arp ? (c->arp - 1u) % PV_NARP : pb.song.prog[prog % PV_MAX_PROGS].arp % PV_NARP;
+}
+static uint32_t pb_live_way(void);           /* (pibot_ui.c) la de lo que se toca con la canción detenida */
+static void pb_aw_live(void);
 static void pa_human(int32_t *dt, int32_t *dv)   /* humano: ±15 ms y ±25 % de fuerza, por cuánto */
 {
     int32_t h = pb_as.x[pb_as.mode][3];
@@ -536,6 +544,7 @@ static void pb_voice(pb_held_t *h, int fresh)
     n = (uint32_t)pv_voice(pb_key(), &c, &pb.vs, ns);
     n = pb_fit_chord(pb_key(), &c, ns, n);
     if (fresh) {
+        pb_aw_live();                        /* (0.50) la manera de lo que se toca: la del contexto (pb_live_way) */
         h->arp = (uint8_t)pb_live_arp_ok();
         h->ord = ++pb.ord;
     }
@@ -889,6 +898,8 @@ static void pb_tick(void)
         pb_dyn = EN[e & 3u] + (pb.pl.lpos % (uint32_t)pv_meter_bar(pb_meter()) == 0u ? 6u : 0u);
         memcpy(pb.up, pb.pl.notes, pb.pl.nnotes);
         pb.nup = (uint8_t)pb_fit_chord(pb.pl.cur_key, &pb.pl.cur, pb.up, pb.pl.nnotes);   /* (Port 21) */
+        pb_aw = (uint8_t)pb_way_of(pb.pl.solo >= 0 ? (uint32_t)pb.pl.solo : pb.song.part[pb.pl.part % PV_MAX_PARTS].prog,
+                                   &pb.pl.cur);   /* (0.50) cómo se toca: el del acorde o el de su sección */
         pa_chord(pb.up, pb.nup, 0);
         pb.last[0] = pb.nup;
         memcpy(pb.last + 1, pb.up, pb.nup);
@@ -1049,6 +1060,11 @@ static struct {
 } pb_gen;
 
 static int pb_live_arp_ok(void) { return pb_arp_pulsed() && !pb.playing && !pb_gen.on; }
+static void pb_aw_live(void)                 /* (0.50) con la canción detenida, la manera del contexto */
+{
+    if (!pb.playing && !pb_gen.on)
+        pb_aw = (uint8_t)pb_live_way();
+}
 static void pb_gen_layout(void) { pv_layout(pb_meter(), 16, pb_gen.ch, pb_gen.n, pb_gen.st); }   /* (0.49) la de la parte elegida */
 static uint32_t pb_gen_ds(void)
 {
@@ -1140,6 +1156,7 @@ static void pb_gen_block(uint32_t n)
         if (pb_gen.pos == 0u) {              /* acorde nuevo: suelta el anterior, toca el nuevo */
             pv_key K = pb.song.part[pb.part].key;
             pb_gen.nup = (uint8_t)pv_voice(K, &pb_gen.ch[pb_gen.i], &pb_gen.vs, pb_gen.up);
+            pb_aw = (uint8_t)pb_live_way();  /* (0.50) */
             pa_chord(pb_gen.up, pb_gen.nup, 0);
             pb.chords++;
         }

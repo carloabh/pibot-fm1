@@ -62,6 +62,7 @@ static struct {
     int16_t pet_hide[2][2];                  /* los textos del encabezado: la mascota pasa por detrás [x0, x1) */
     uint32_t pet_sig;
     uint8_t apage;                           /* ARP: 0 patrón, 1 detalle */
+    uint8_t arow;                            /* (0.50) ARP: la manera que se edita (0..11 = A..L) */
     uint8_t spage, scur, tsel;               /* SAVE: la página, la canción y la plantilla elegidas */
     uint8_t sel_down;                        /* SEL apretado: desde sel_t; al soltar sin usarlo, cambia el teclado */
     uint32_t sel_t;
@@ -592,8 +593,10 @@ static int pb_mod_active(uint32_t i)        /* hay modulación hacia la parte si
 static uint32_t pb_grp_count(void)
 {
     uint32_t sp = pb.part;
-    if (pu.scr == PB_SAVE || pu.scr == PB_ARP)
+    if (pu.scr == PB_SAVE)
         return 1u;
+    if (pu.scr == PB_ARP)                       /* (0.50) dos grupos: K1 es la manera */
+        return 2u;
     if (pu.scr == PB_EDIT)                      /* el sonido: macros y filtro; la batería, uno */
         return pb_ed() < 3u ? 3u : pb_ed() == 5u ? 2u : 1u;   /* (Port 34, v4.65) sonido · filtro · drive; batería y bajo: uno;
                                                                * (Port 41) la mezcla: la base · la melodía */
@@ -1561,6 +1564,10 @@ static void pb_draw_seq(void)
         }
         pb_mul(P->ch[i].mul, b + strlen(b));
         pb_clip(x + 3, y0 + 39, &AF_S, b, on ? PB_DARK : PB_GRAY, bg, w - 4);
+        if (P->ch[i].arp && w >= 16) {                   /* (0.50) toca con su propia manera: su letra, arriba a la derecha */
+            char t2[2] = {(char)('A' + (P->ch[i].arp - 1u) % PV_NARP), 0};
+            pb_text(x + w - 3, y0 + 14, &AF_S, t2, on ? PB_DARK : PB_ACC, bg, 'r');
+        }
         start += l;
     }
     ax = 8 + (int32_t)(tot * (uint32_t)avail / T) + 2;
@@ -2655,6 +2662,8 @@ static void pb_par_turn(uint32_t k, int32_t d, uint32_t g)
 /* el ARP del prototipo (drawArp, drawArpX): P1 patrón (K1 modo, K2 rate o "repite" en bloque y rasgueo, K3 rango,
  * K4 gate), P2 detalle del modo (ARP_SPEC); arriba, un compás del patrón sobre el acorde que suena o una tríada */
 static const char *const PB_ARP_MODES[6] = {"bloque", "rasgueo", "arriba", "abajo", "ar-ab", "azar"};
+static uint32_t pb_arow(void) { return pu.arow % PV_NARP; }
+#define PB_AE (pb_arps[pb_arow()])                /* (0.50) la manera que se edita */
 static const char *const PB_ARP_LONG[6] = {"bloque", "rasgueo", "arriba", "abajo", "arriba-abajo", "azar"};
 static const char *const PB_ARP_RATES[6] = {"1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32"};
 static const char *const PB_ARP_DESC[6] = {"todas juntas, como bloque", "una cuerda tras otra, como guitarra",
@@ -2682,12 +2691,12 @@ static const char *const PB_ARP_HELP[6][3] = {
     {"Acento: qué notas suenan más fuerte", "Bajo: la nota grave, sostenida", "Swing: retrasa las notas pares"},
     {"Densidad: cuántas notas suenan", "Bajo: la nota grave, sostenida", "Swing: retrasa las notas pares"},
 };
-static void pb_ax_text(uint32_t m, uint32_t k, char *b)
+static void pb_ax_text(const pb_arpset *A, uint32_t m, uint32_t k, char *b)
 {
     static const char *const PB_ACCN[5] = {"no", "1º", "cada 2", "cada 3", "cada 4"};
     static const char *const PB_BASSN[3] = {"no", "sí", "−8va"};
     static const char *const PB_DIRN[3] = {"abajo", "arriba", "alterna"};
-    uint32_t v = pb_as.x[m][k], f = PB_AX[m][k].fmt;
+    uint32_t v = A->x[m][k], f = PB_AX[m][k].fmt;
     if (f == PB_AXF_ACC)
         strcpy(b, PB_ACCN[v % 5u]);
     else if (f == PB_AXF_BASS)
@@ -2721,20 +2730,21 @@ static void pb_arp_bar(int32_t lo, int32_t span, int32_t y0, int32_t h, uint32_t
     int32_t y = y0 + h - 6 - ((int32_t)n - lo) * (h - 12) / span;
     cv_rect(x, y - 2, wd < 2 ? 2 : wd, 5, ux_mix(PB_RGB(0x18, 0x18, 0x1a), c, 35 + 65 * vel / 100));
 }
-static void pb_arp_preview(int32_t y0, int32_t h)
+static void pb_arp_preview(const pb_arpset *A, int32_t y0, int32_t h, uint32_t lab)
 {
     static const uint8_t TRI[4] = {48, 60, 64, 67};
-    uint32_t live = (pb.playing || pb_gen.on) && pa.n > 1u, m = pb_as.mode, pulsed = (uint32_t)pb_arp_pulsed();
+    uint32_t live = (pb.playing || pb_gen.on) && pa.n > 1u && pb_aw == pb_arow(), m = A->mode % 6u,
+             pulsed = A->mode >= 2u || A->rep > 0u;   /* (0.50) la manera que se edita; suena: si es la que suena */
     const uint8_t *base = live ? pa.cur : TRI;
     uint32_t nb = live ? pa.n : 4u, L = 0, o, j, i, k, steps, div, seed = 7;
     uint8_t pool[4 * PV_MAX_NOTES], ns[4 * PV_MAX_NOTES + 1];
     int32_t bassN = -1, lo = 127, hi = 0, span, x0 = 8, w = 224, beats = pv_meter_bar(pb_meter()) / 4, sw256, gate;
-    for (o = 0; o < pb_as.range; o++)
+    for (o = 0; o < A->range; o++)
         for (j = 1; j < nb; j++)
             if (base[j] + 12u * o < 128u)
                 pool[L++] = (uint8_t)(base[j] + 12u * o);
-    if (m != 1u && pb_as.x[m][1])
-        bassN = (int32_t)base[0] - (pb_as.x[m][1] == 2u ? 12 : 0);
+    if (m != 1u && A->x[m][1])
+        bassN = (int32_t)base[0] - (A->x[m][1] == 2u ? 12 : 0);
     for (i = 0; i < L; i++) {
         lo = pool[i] < lo ? pool[i] : lo;
         hi = pool[i] > hi ? pool[i] : hi;
@@ -2752,21 +2762,21 @@ static void pb_arp_preview(int32_t y0, int32_t h)
                 PB_RGB(0x2c, 0x2c, 0x2a));
     if (bassN >= 0)
         pb_arp_bar(lo, span, y0, h, (uint32_t)bassN, x0 + 1, w - 2, 60, PB_VIOL);
-    div = PB_ARP_DIV[(m >= 2u ? pb_as.rate : pb_as.rep ? pb_as.rep - 1u : 0u) % 6u];
+    div = PB_ARP_DIV[(m >= 2u ? A->rate : A->rep ? A->rep - 1u : 0u) % 6u];
     steps = pulsed ? (uint32_t)beats * div : 1u;
     if (steps > 48u)
         steps = 48u;
     sw256 = pulsed ? w * 256 / (beats * (int32_t)div) : w * 256;
-    gate = pulsed ? pb_as.gate : 100;
+    gate = pulsed ? A->gate : 100;
     for (i = 0; i < steps; i++) {
-        int32_t x = x0 + 1 + (int32_t)i * sw256 / 256 + (pulsed && i % 2u ? (int32_t)pb_as.x[m][2] * sw256 / 76800 : 0);
-        int32_t wd = sw256 * gate / 25600 - 2, vel = pa_acc(i);
+        int32_t x = x0 + 1 + (int32_t)i * sw256 / 256 + (pulsed && i % 2u ? (int32_t)A->x[m][2] * sw256 / 76800 : 0);
+        int32_t wd = sw256 * gate / 25600 - 2, vel = pa_acc_of(A, i);
         if (m == 0u)
             for (k = 0; k < L; k++)
                 pb_arp_bar(lo, span, y0, h, pool[k], x, wd, vel, PB_ACC);
         else if (m == 1u) {
-            uint32_t d = pb_as.x[1][1], down = d == 0u || (d == 2u && i % 2u == 0u), n = L + 1u;
-            int32_t gpx = (int32_t)pb_as.x[1][0] * 90 * w / (60000 * beats);
+            uint32_t d = A->x[1][1], down = d == 0u || (d == 2u && i % 2u == 0u), n = L + 1u;
+            int32_t gpx = (int32_t)A->x[1][0] * 90 * w / (60000 * beats);
             ns[0] = base[0];
             memcpy(ns + 1, pool, L);
             for (k = 1; k < n; k++)
@@ -2790,7 +2800,7 @@ static void pb_arp_preview(int32_t y0, int32_t h)
             } else {
                 uint32_t keep, r;
                 seed = (seed * 1103515245u + 12345u) & 0x7fffffffu;
-                keep = (seed >> 15) * 100u < (uint32_t)pb_as.x[5][0] * 65536u;
+                keep = (seed >> 15) * 100u < (uint32_t)A->x[5][0] * 65536u;
                 seed = (seed * 1103515245u + 12345u) & 0x7fffffffu;
                 r = (seed >> 15) * L >> 16;
                 if (!keep)
@@ -2800,70 +2810,191 @@ static void pb_arp_preview(int32_t y0, int32_t h)
             pb_arp_bar(lo, span, y0, h, q, x, wd, vel, PB_ACC);
         }
     }
-    pb_text(232, y0 + h + 12, &AF_S, live ? "acorde que suena" : "vista previa sobre una tríada", PB_GRAY, PB_BG, 'r');
+    if (lab)
+        pb_text(232, y0 + h + 12, &AF_S, live ? "acorde que suena" : "vista previa sobre una tríada", PB_GRAY, PB_BG, 'r');
 }
+/* (0.50) la pantalla ARP es una grilla de las 12 maneras de la canción (A..L): K1 elige la fila (la manera que se
+ * edita, y la que suena al tocar mientras se está aquí), K2..K4 y el grupo 2 la editan. P1 patrón: la grilla, el
+ * compás de la manera elegida y quién la usa. P2 detalle: lo de su modo, sobre el compás grande */
+static void pb_way_uses(uint32_t w, char *b)     /* "Verso, Coro · 2 acordes", o "sin usar" */
+{
+    uint32_t p, c, ns = 0, nc = 0;
+    b[0] = 0;
+    for (p = 0; p < pb.song.nprog; p++) {
+        const pv_prog *P = &pb.song.prog[p];
+        if (P->arp == w) {
+            if (ns < 2u) {
+                if (ns)
+                    strcat(b, ", ");
+                strcat(b, P->name);
+            }
+            ns++;
+        }
+        for (c = 0; c < P->n; c++)
+            nc += P->ch[c].arp == w + 1u;
+    }
+    if (ns > 2u) {
+        strcat(b, " +");
+        pb_num(ns - 2u, b + strlen(b));
+    }
+    if (nc) {
+        if (ns)
+            strcat(b, " · ");
+        pb_num(nc, b + strlen(b));
+        strcat(b, nc > 1u ? " acordes" : " acorde");
+    }
+    if (!ns && !nc)
+        strcpy(b, "sin usar");
+}
+static uint32_t pb_way_used(uint32_t w)
+{
+    char b[48];
+    pb_way_uses(w, b);
+    return strcmp(b, "sin usar") != 0;
+}
+static void pb_way_step(const pb_arpset *A, char *b)   /* la columna Repite/Paso */
+{
+    if (A->mode >= 2u)
+        strcpy(b, PB_ARP_RATES[A->rate % 6u]);
+    else if (A->rep)
+        strcpy(b, PB_ARP_RATES[(A->rep - 1u) % 6u]);
+    else
+        strcpy(b, "una vez");
+}
+#define PB_AROWS 7u                               /* filas a la vista */
 static void pb_draw_arp(void)
 {
-    char ctx[40];
-    uint32_t m = pb_as.mode, k, hk = 4u;
+    const pb_arpset *A = &PB_AE;
+    char ctx[40], b[48];
+    uint32_t m = A->mode % 6u, k, hk = 4u, r = pb_arow(), top, i;
     strcpy(ctx, pu.apage ? "detalle" : "patrón");      /* (v4.65) la página, en minúscula; el modo está abajo */
     pb_head("ARP", ctx, 0, PB_GRAY);
-    pb_arp_preview(28, 122);
-    if (!pu.apage) {
-        pb_text(8, 178, &AF_S, PB_ARP_DESC[m], PB_GRAY, PB_BG, 'l');
+    if (pu.apage) {
+        b[0] = (char)('A' + r);                       /* la manera, grande, a la izquierda del compás */
+        b[1] = 0;
+        pb_text(8, 42, &AF_M, b, PB_ACC, PB_BG, 'l');
+        pb_text(232, 42, &AF_S, PB_ARP_LONG[m], PB_GRAY, PB_BG, 'r');
+        pb_arp_preview(A, 50, 104, 1u);
+        for (k = 0; k < 4u && hk == 4u; k++)
+            if (pb_hot(k + 1u))
+                hk = k;
+        pb_text(8, 182, &AF_S, hk == 4u ? "gira una perilla para ver qué hace" : hk == 0u ? "K1: la manera que editas"
+                : PB_ARP_HELP[m][hk - 1u], hk == 4u ? PB_GRAY : PB_INK, PB_BG, 'l');
         return;
     }
-    for (k = 0; k < 4u && hk == 4u; k++)
-        if (pb_hot(k + 1u))
-            hk = k;
-    pb_text(8, 178, &AF_S, hk == 4u ? "gira una perilla para ver qué hace" : hk == 3u
-            ? "Humano: pequeñas variaciones de tiempo y fuerza" : PB_ARP_HELP[m][hk], hk == 4u ? PB_GRAY : PB_INK,
-            PB_BG, 'l');
+    top = r >= 3u ? r - 3u : 0u;
+    if (top + PB_AROWS > PV_NARP)
+        top = PV_NARP - PB_AROWS;
+    for (i = top; i < top + PB_AROWS; i++) {
+        const pb_arpset *W = &pb_arps[i];
+        int32_t y = 38 + (int32_t)(i - top) * 16;
+        uint32_t on = i == r, sn = (pb.playing || pb_gen.on) && pa.n && pb_aw == i;
+        uint16_t bg = on ? PB_SELBG : PB_BG, c = on ? PB_RGB(0xff, 0xff, 0xff) : PB_INK;
+        if (on)
+            cv_rect(4, y - 12, 230, 16, bg);
+        b[0] = (char)('A' + i);
+        b[1] = 0;
+        pb_text(10, y, &AF_M, b, pb_way_used(i) ? PB_ACC : PB_GRAY, bg, 'l');
+        if (sn)                                       /* la que suena */
+            pb_tri(26, y - 9, 7, PB_ACC);
+        pb_text(36, y, &AF_S, PB_ARP_MODES[W->mode % 6u], c, bg, 'l');
+        pb_way_step(W, b);
+        pb_text(100, y, &AF_S, b, c, bg, 'l');
+        pb_num(W->range, b);
+        strcat(b, " oct");
+        pb_text(176, y, &AF_S, b, c, bg, 'r');
+        if (W->mode >= 2u || W->rep) {
+            pb_num(W->gate, b);
+            strcat(b, "%");
+        } else
+            strcpy(b, "—");
+        pb_text(226, y, &AF_S, b, c, bg, 'r');
+    }
+    if (PV_NARP > PB_AROWS) {                         /* barra de desplazamiento */
+        int32_t y0 = 26, h = (int32_t)PB_AROWS * 16, th = h * (int32_t)PB_AROWS / PV_NARP;
+        cv_rect(236, y0, 3, h, PB_LINE);
+        cv_rect(236, y0 + (h - th) * (int32_t)top / (int32_t)(PV_NARP - PB_AROWS), 3, th, PB_GRAY);
+    }
+    pb_arp_preview(A, 146, 30, 0u);
+    pb_way_uses(r, b);
+    pb_clip(8, 192, &AF_S, b, PB_GRAY, PB_BG, 224);
 }
-static void pb_arp_legend(pb_slot *L)
+static void pb_arp_legend(uint32_t g, pb_slot *L)
 {
-    static char v[4][16];
-    uint32_t m = pb_as.mode, k;
-    if (pu.apage) {
-        for (k = 0; k < 4u; k++) {
-            pb_ax_text(m, k, v[k]);
-            L[k] = (pb_slot){PB_AX[m][k].l, v[k], 0};
+    static char v[4][16], lt[2];
+    const pb_arpset *A = &PB_AE;
+    uint32_t m = A->mode % 6u, k;
+    lt[0] = (char)('A' + pb_arow());
+    lt[1] = 0;
+    L[0] = (pb_slot){"Manera", lt, 0};
+    if (pu.apage) {                               /* detalle: grupo 1 las tres primeras, grupo 2 humano */
+        if (g == 1u) {
+            pb_ax_text(A, m, 3u, v[1]);
+            L[1] = (pb_slot){PB_AX[m][3].l, v[1], 0};
+            return;
+        }
+        for (k = 0; k < 3u; k++) {
+            pb_ax_text(A, m, k, v[k + 1u]);
+            L[k + 1u] = (pb_slot){PB_AX[m][k].l, v[k + 1u], 0};
         }
         return;
     }
-    L[0] = (pb_slot){"Modo", PB_ARP_MODES[m], 0};
-    if (m >= 2u)
-        L[1] = (pb_slot){"Paso", PB_ARP_RATES[pb_as.rate % 6u], 0};
-    else
-        L[1] = (pb_slot){"Repite", pb_as.rep ? PB_ARP_RATES[(pb_as.rep - 1u) % 6u] : "acorde", 0};
-    pb_num(pb_as.range, v[2]);
-    strcat(v[2], " oct");
-    L[2] = (pb_slot){"Rango", v[2], 0};
-    if (pb_arp_pulsed()) {
-        pb_num(pb_as.gate, v[3]);
-        strcat(v[3], "%");
-    } else
-        strcpy(v[3], "—");
-    L[3] = (pb_slot){"Largo", v[3], 0};
+    if (g == 1u) {                                /* patrón, grupo 2: el largo */
+        if (A->mode >= 2u || A->rep) {
+            pb_num(A->gate, v[1]);
+            strcat(v[1], "%");
+        } else
+            strcpy(v[1], "—");
+        L[1] = (pb_slot){"Largo", v[1], 0};
+        return;
+    }
+    L[1] = (pb_slot){"Modo", PB_ARP_MODES[m], 0};
+    pb_way_step(A, v[2]);
+    L[2] = (pb_slot){A->mode >= 2u ? "Paso" : "Repite", v[2], 0};
+    pb_num(A->range, v[3]);
+    strcat(v[3], " oct");
+    L[3] = (pb_slot){"Rango", v[3], 0};
 }
-static void pb_arp_turn(uint32_t k, int32_t d)
+static void pb_arp_turn(uint32_t k, int32_t d, uint32_t g)
 {
-    uint32_t m = pb_as.mode;
-    if (k < 1u || k > 4u)
+    pb_arpset *A = &PB_AE;
+    uint32_t m = A->mode % 6u;
+    if (k == 1u) {                                /* la manera que se edita */
+        pu.arow = (uint8_t)clamp((int32_t)pu.arow + d, 0, PV_NARP - 1);
+        return;
+    }
+    if (k < 2u || k > 4u)
         return;
     if (pu.apage) {
-        const pb_ax *A = &PB_AX[m][k - 1u];
-        pb_as.x[m][k - 1u] = (uint8_t)clamp((int32_t)pb_as.x[m][k - 1u] + d * A->step, A->min, A->max);
-    } else if (k == 1u)
-        pb_as.mode = (uint8_t)clamp((int32_t)m + d, 0, 5);
-    else if (k == 2u && m >= 2u)
-        pb_as.rate = (uint8_t)clamp((int32_t)pb_as.rate + d, 0, 5);
-    else if (k == 2u)
-        pb_as.rep = (uint8_t)clamp((int32_t)pb_as.rep + d, 0, 6);
+        uint32_t x = g == 1u ? (k == 2u ? 3u : 4u) : k - 2u;
+        const pb_ax *X;
+        if (x > 3u)
+            return;
+        X = &PB_AX[m][x];
+        A->x[m][x] = (uint8_t)clamp((int32_t)A->x[m][x] + d * X->step, X->min, X->max);
+    } else if (g == 1u) {
+        if (k == 2u)
+            A->gate = (uint8_t)clamp((int32_t)A->gate + d * 10, 10, 100);
+    } else if (k == 2u)
+        A->mode = (uint8_t)clamp((int32_t)m + d, 0, 5);
+    else if (k == 3u && m >= 2u)
+        A->rate = (uint8_t)clamp((int32_t)A->rate + d, 0, 5);
     else if (k == 3u)
-        pb_as.range = (uint8_t)clamp((int32_t)pb_as.range + d, 1, 4);
-    else
-        pb_as.gate = (uint8_t)clamp((int32_t)pb_as.gate + d * 10, 10, 100);
+        A->rep = (uint8_t)clamp((int32_t)A->rep + d, 0, 6);
+    else if (k == 4u)
+        A->range = (uint8_t)clamp((int32_t)A->range + d, 1, 4);
+}
+/* (0.50) la manera de lo que se toca con la canción detenida: en ARP, la que se edita; en SEQ, la del acorde elegido
+ * (o la de la sección); si no, la de la sección de la parte elegida */
+static uint32_t pb_live_way(void)
+{
+    if (pu.scr == PB_ARP)
+        return pb_arow();
+    if (pb.seq && !pb.seqnew) {
+        const pv_prog *P = &pb.song.prog[pb.sprog];
+        return pb_way_of(pb.sprog, pb.csel >= 0 && pb.csel < (int8_t)P->n ? &P->ch[pb.csel] : 0);
+    }
+    return pb_way_of(pb.song.part[pb.part].prog, 0);
 }
 
 static int pb_sel_held(void);
@@ -3911,7 +4042,7 @@ static void pb_legend(uint32_t g, pb_slot *L)
         return;
     }
     if (pu.scr == PB_ARP) {
-        pb_arp_legend(L);
+        pb_arp_legend(g, L);
         return;
     }
     if (pu.scr == PB_EDIT) {
@@ -3953,8 +4084,13 @@ static void pb_legend(uint32_t g, pb_slot *L)
         L[0].l = c == -1 ? "Sección" : "Acorde";
         if (c == -1) {
             uint32_t u = pb_uses(pb.sprog);
-            if (g == 1u)
+            if (g == 1u) {
+                static char tq[2];
+                tq[0] = (char)('A' + P->arp % PV_NARP);
+                tq[1] = 0;
                 L[1] = (pb_slot){"Copiar", pu.bdup ? "sí" : "no", 0};
+                L[2] = (pb_slot){"Toque", tq, 0};   /* (0.50) */
+            }
             else if (g == 2u)
                 L[1] = (pb_slot){"Borrar", u ? "en uso" : pu.bkill ? "sí" : "no", (uint8_t)(u ? 1 : 0)};
             else {
@@ -3972,6 +4108,19 @@ static void pb_legend(uint32_t g, pb_slot *L)
             pb_cdeg(pb_seq_key(), &P->ch[c], v1);     /* (Port 40) el grado solo; y si suena */
             L[1] = (pb_slot){"Grado", v1, 0};
             L[2] = (pb_slot){"Suena", NC[pv_chord_nc(&P->ch[c])], 0};
+            {                                     /* (0.50) cómo se toca: "secc. B" o la suya */
+                static char tq[16];
+                uint32_t a = P->ch[c].arp;
+                if (a) {
+                    tq[0] = (char)('A' + (a - 1u) % PV_NARP);
+                    tq[1] = 0;
+                } else {
+                    strcpy(tq, "secc. ");
+                    tq[6] = (char)('A' + P->arp % PV_NARP);
+                    tq[7] = 0;
+                }
+                L[3] = (pb_slot){"Toque", tq, 0};
+            }
         } else if (g == 2u)
             L[1] = (pb_slot){"Borrar", pu.ckill ? "sí" : "no", 0};
         else {
@@ -4385,7 +4534,8 @@ static uint32_t pb_signature(void)
     PB_MIX(pb.csel);
     PB_MIX(pu.addrole);
     PB_MIX(pb.pl.solo);
-    PB_MIX(pu.pfam | pu.ppage << 2 | pu.apage << 4);
+    PB_MIX(pu.pfam | pu.ppage << 2 | pu.apage << 4 | (uint32_t)pu.arow << 8);   /* (0.50) la manera que se edita */
+    PB_MIX(pb_aw);
     for (i = 0; i < sizeof pb_arps; i++)                  /* (0.49) las 12 maneras */
         PB_MIX(((const uint8_t *)pb_arps)[i]);
     for (i = 0; i < sizeof pb_lfo; i++)
@@ -4660,6 +4810,8 @@ static void pb_seq_turn(uint32_t k, int32_t d, uint32_t g)
             pb_toast(b);
         } else if (g == 1u && k == 2u)
             pu.bdup = d > 0;
+        else if (g == 1u && k == 3u)              /* (0.50) cómo se tocan sus acordes: la manera A..L */
+            P->arp = (uint8_t)clamp((int32_t)P->arp + d, 0, PV_NARP - 1);
         else if (g == 2u && k == 2u) {
             if (d > 0 && pb_uses(pb.sprog))
                 pu.lock_until = fm1_ms + 900u;
@@ -4687,6 +4839,8 @@ static void pb_seq_turn(uint32_t k, int32_t d, uint32_t g)
                 C->inv = 0;
         } else if (g == 1u && k == 3u)            /* (Port 40) suena · sólo bajo · N.C. */
             pv_chord_set_nc(C, (int)clamp((int32_t)pv_chord_nc(C) + (d > 0 ? 1 : -1), PV_NC_ON, PV_NC_SIL));
+        else if (g == 1u && k == 4u)              /* (0.50) cómo se toca: el de su sección o una manera A..L */
+            C->arp = (uint8_t)clamp((int32_t)C->arp + d, 0, PV_NARP);
         else if (g == 2u && k == 2u)
             pu.ckill = d > 0;
     }
@@ -4955,7 +5109,7 @@ static void pb_turn(uint32_t k, int32_t d)
         return;
     }
     if (pu.scr == PB_ARP) {
-        pb_arp_turn(k, d);
+        pb_arp_turn(k, d, g);
         return;
     }
     if (pu.scr == PB_PAR && pu.pfam == PB_ENV) {

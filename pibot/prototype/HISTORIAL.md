@@ -1304,3 +1304,25 @@ deja lugar para las maneras de tocar por sección y por acorde (la idea aprobada
   deshacer y su copia) y ~330 bytes más de RAM (las 12 maneras). Había ~14 KB de pool y ~7 KB de RAM libres.
 - **Pendiente en el prototipo.**
 - Versión 0.49.
+
+## 0.50: 12 maneras de tocar, por sección y por acorde (decidido con Carlo)
+La idea aprobada el 2026-12-14, con las decisiones de Carlo: 12 maneras (A..L), todas iguales al empezar (bloque), y él
+las arma. Cada una es un ARP completo (modo, repite o paso, rango, largo y el detalle de su modo).
+- **ARP** es una grilla de las 12: una fila por letra con modo, repite/paso, rango y largo (7 a la vista, con barra).
+  La letra va en verde si alguna sección o acorde la usa. ▶ marca la que suena. Abajo, el compás de la elegida y quién
+  la usa («Verso, Coro · 2 acordes», o «sin usar»). **K1 elige la manera** (antes era el modo); K2 modo, K3 repite/paso,
+  K4 rango; grupo 2: K2 largo. P2 detalle: la letra grande y el compás; K2..K4 el detalle del modo, grupo 2 K2 humano.
+- **SEQ:** la sección, grupo 2, K3 «Toque»: su manera (A..L). Un acorde, grupo 2, K4 «Toque»: «secc. X» (sigue a la
+  sección) o su propia manera; el bloque del acorde muestra esa letra arriba a la derecha.
+- **Qué manera suena:** con la canción, la del acorde o la de su sección (los acordes de una modulación, la de la
+  sección). Con la canción detenida (teclado y generador): en ARP, la que se edita (así se escucha lo que se arma); en
+  SEQ, la del acorde elegido o la de la sección; si no, la de la sección de la parte elegida.
+- REC escribe los acordes nuevos siguiendo a la sección (0); REC FIJO conserva la manera del acorde que reemplaza.
+- `pibot_app.c`: `pb_arps[12]`, `pb_aw` (la que suena), `pb_as` es esa. `pa_acc_of`. Guardado: ya en la versión 8
+  (0.49).
+- Simulador: `web_pb_way`, `web_pb_arow`, `web_pb_aw`, `web_pb_pl_idx`, `web_pb_pc_arp`, `web_pb_prog_arp`. Pruebas: K1
+  elige B, K2 la edita sin tocar A; en ARP la blanca suena con B (baja); en SEQ el acorde 1 en B suena con B y los
+  demás con A; la sección en C suena con C. Las pruebas del ARP de antes giran K2 en vez de K1.
+- Textos nuevos en inglés: Toque (Style), Manera (Way), una vez, sin usar, secc.
+- **Pendiente en el prototipo.**
+- Versión 0.50.

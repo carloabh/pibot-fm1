@@ -155,6 +155,9 @@ W.update({'ALGORITHM variante':'ALGORITHM variant','SEL+ALGORITHM fábrica':'SEL
 add({  # (Port 41) EDIT P5, la mezcla
 'mezcla':'mix','Loop':'Loop','la base':'backing','SELECT melodía · con SEL, fino':'SELECT melody · with SEL, fine',
 'SELECT la base · con SEL, fino':'SELECT backing · with SEL, fine'})
+add({  # (0.48-0.50) el acorde en el encabezado; el compás de cada sección; las 12 maneras del ARP
+'Toque':'Style','Manera':'Way','una vez':'once','sin usar':'unused','secc. {}':'sect. {}','K1: la manera que editas':'K1: the way you edit'})
+T += [['secc. {}','sect. {}'],['{} · base {} por acorde','{} · base {} per chord']]
 T += [['filtro fijo de {}','fixed filter for {}'],['de fábrica: {}','factory: {}'],['OCT+ a la canción, tras parte {}','OCT+ to the song, after part {}']]
 json.dump({'_doc':'Textos de pantalla de πbot (prototipo y firmware). El código escribe en español; se traduce al dibujar. words: texto entero (o "pantalla|texto" cuando cambia según la pantalla). templates: [español, inglés], {} = parte variable, que a su vez se traduce.',
            'words':W,'templates':T}, open(os.path.join(os.path.dirname(__file__),'strings.json'),'w'), ensure_ascii=False, indent=1)
