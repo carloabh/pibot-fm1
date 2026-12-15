@@ -1380,5 +1380,7 @@ grados (no nombres de acordes).
   dos líneas alternadas para que quepan). Lo que mantienes apretado se ilumina. Sin perillas.
 - Simulador: la vuelta de GLO tiene 5 páginas; la página muestra los grados y las negras; tocando en ella suena (V + 7
   = G7). La prueba de inglés recorre las 5 páginas.
+- Arreglo: la primera compilación del firmware no enlazó (`strstr` no existe en el FM-1: πbot trae sólo las funciones
+  de C que usa, en `pibot_libc.c`; el simulador sí la tiene y no lo notó). El cambio de «maj7» se hace con `strncmp`.
 - **Pendiente en el prototipo.**
 - Versión 0.53.

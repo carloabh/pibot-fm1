@@ -1819,10 +1819,14 @@ static void pb_draw_keys(void)
             cv_rect(x, y, 27, 48, on ? PB_ACC : PB_INK);
             pv_palette_chord((uint8_t)w, 0, 0, &c);
             pb_croman(K, &c, b);
-            {   /* maj7 → M7, para que quepa en la tecla */
-                char *m = strstr(b, "maj7");
-                if (m)
-                    memmove(m + 1, m + 3, strlen(m + 3) + 1u), m[0] = 'M';
+            {   /* maj7 → M7, para que quepa en la tecla (sin strstr: el FM-1 no la tiene) */
+                char *m;
+                for (m = b; *m; m++)
+                    if (!strncmp(m, "maj7", 4u)) {
+                        memmove(m + 1, m + 3, strlen(m + 3) + 1u);
+                        m[0] = 'M';
+                        break;
+                    }
             }
             pb_clip(x + 2, y + 43, &AF_S, b, PB_DARK, on ? PB_ACC : PB_INK, 24);
         }
