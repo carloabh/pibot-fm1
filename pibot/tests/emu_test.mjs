@@ -389,6 +389,7 @@ render(300);
   check("0.49: SEQ, la sección, K4: su compás pasa a 3/4", ex.web_pb_prog_meter(sp) === 1 && ex.web_pb_meter() === 1, `${ex.web_pb_prog_meter(sp)}`);
   check("0.49: … las demás secciones siguen en 4/4", ex.web_pb_prog_meter(other) === 0, `${ex.web_pb_prog_meter(other)}`);
   check("0.49: … y lo dice abajo", seenTexts().some((t) => t.startsWith("3/4 · base")), seenTexts().filter((t) => t.includes("base")).join("|"));
+  check("0.54: … y la base dice lo que dura en 3/4 (un compás de 3/4, no «4 tiempos»)", ex.web_pb_prog_base(sp) !== 16 || seenTexts().includes("3/4 · base 1 compás por acorde"), seenTexts().filter((t) => t.includes("base")).join("|"));
   png("19b-seq-compas");
   ex.web_buttons(1 << B.PLAY); render(60); ex.web_buttons(0);
   render(400);
@@ -420,7 +421,7 @@ check("REC desde HOME: abre la sección escribiendo", ex.web_pb_scr() === 4 && e
   check("Port 45: … y la blanca siguiente lo reemplaza", ex.web_pb_prog_n(sq) === n1 + 1 && ex.web_pb_pc_deg(sq, n1) === 5);
   tap(RECB);
   check("0.52: REC tres veces: REC TIEMPO (en el encabezado)", ex.web_pb_rec() === 3 && cstr(ex.web_pb_tag()) === "REC TIEMPO", `${ex.web_pb_rec()} ${cstr(ex.web_pb_tag())}`);
-  check("0.52: REC TIEMPO dice qué hace PLAY", seenTexts().includes("PLAY: cuenta y graba a tiempo"));
+  check("0.52: REC TIEMPO dice qué hace PLAY", seenTexts().includes("PLAY: vacía la sección, cuenta y graba"));
   const nA = ex.web_pb_prog_n(sq);
   keyDown(WHITE[2]); render(60); keyUp(WHITE[2]); render(60);
   check("0.52: REC TIEMPO sin PLAY: la blanca no escribe", ex.web_pb_prog_n(sq) === nA);
@@ -447,6 +448,8 @@ check("REC desde HOME: abre la sección escribiendo", ex.web_pb_scr() === 4 && e
     check("0.52: STOP termina: silencio, I, IV, VI; en corcheas, el último hasta el final del compás 2", ex.web_pb_prog_n(sq) === 4 && (ex.web_pb_tk() & 255) === 0 && ex.web_pb_prog_base(sq) === 8 &&
           ds.join() === `1,4,1,${2 * bar8 - 6}` && ncs.join() === "2,0,0,0" && dg.join() === "0,3,5", `n ${ex.web_pb_prog_n(sq)}, base ${ex.web_pb_prog_base(sq)}, ${ds.join()} · ${ncs.join()} · ${dg.join()}`);
     check("0.52: la sección queda con tiempos exactos", ex.web_pb_prog_flags(sq) === 1 && ex.web_playing() === 0);
+    check("0.54: sus bloques y su perilla dicen el largo real (2 tiempos), sin «×»", seenTexts().includes("2 tiempos") && !seenTexts().some((t) => t.startsWith("\u00d7")), seenTexts().filter((t) => /tiempo|×/.test(t)).join("|"));
+    png("20c-seq-rec-tiempo-largos");
     check("0.52: toda la toma es un paso del deshacer", ex.web_pb_undo_n() === 1, `${ex.web_pb_undo_n()}`);
     ex.web_buttons(SELMASK | 1 << 11); render(60); ex.web_buttons(SELMASK); render(60); ex.web_buttons(0); render(60);
     check("0.52: SEL + REC: la sección vuelve a como estaba", ex.web_pb_prog_n(sq) === nA && ex.web_pb_prog_flags(sq) === 0, `${ex.web_pb_prog_n(sq)}`);
@@ -539,7 +542,7 @@ turn(EN.K4, 1);
 check("GLO K4: entrada de 1 compás", ((ex.web_pb_click() >> 1) & 3) === 1);
 png("21-glo");
 tap(10); render(300);
-check("PLAY con entrada: cuenta un compás antes de empezar", (ex.web_pb_click() & 8) && !(ex.web_pb_click() & 16) && cstr(ex.web_pb_toast()) === "entrada: 1 compás", cstr(ex.web_pb_toast()));
+check("PLAY con entrada: cuenta un compás antes de empezar", (ex.web_pb_click() & 8) && !(ex.web_pb_click() & 16) && cstr(ex.web_pb_toast()) === "cuenta: 1 compás", cstr(ex.web_pb_toast()));
 render(Math.round(240000 / (ex.web_pb_bpm() & 255)));
 check("… y después la canción", (ex.web_pb_click() & 16) && !(ex.web_pb_click() & 8));
 tap(10); render(200);
@@ -1013,7 +1016,7 @@ check("ARP K2 atrás: bloque otra vez", ex.web_pb_arp(0) === 0);
   const sq = ex.web_pb_sprog();
   for (let i = 0; i < 30 && ex.web_pb_csel() !== 0; i++) turn(EN.K1, -1);
   turn(0, 1); turn(EN.K4, 2);
-  check("0.50: SEQ, un acorde, grupo 2 K4 «Toque»: la manera B", ex.web_pb_pc_arp(sq, 0) === 2 && seenTexts().includes("Toque"), `${ex.web_pb_pc_arp(sq, 0)}`);
+  check("0.50: SEQ, un acorde, grupo 2 K4 «Manera»: la manera B", ex.web_pb_pc_arp(sq, 0) === 2 && seenTexts().includes("Manera"), `${ex.web_pb_pc_arp(sq, 0)}`);
   png("38c-seq-toque");
   keyDown(WHITE[0]); render(200);
   check("0.50: en SEQ la blanca suena con la manera del acorde elegido", ex.web_pb_aw() === 1);
@@ -1025,7 +1028,7 @@ check("ARP K2 atrás: bloque otra vez", ex.web_pb_arp(0) === 0);
   turn(EN.K4, -2);
   for (let i = 0; i < 30 && ex.web_pb_csel() !== -1; i++) turn(EN.K1, -1);
   turn(EN.K3, 2);
-  check("0.50: SEQ, la sección, grupo 2 K3 «Toque»: la manera C", ex.web_pb_prog_arp(sq) === 2);
+  check("0.50: SEQ, la sección, grupo 2 K3 «Manera»: la manera C", ex.web_pb_prog_arp(sq) === 2);
   ex.web_buttons(1 << B.PLAY); render(60); ex.web_buttons(0); render(800);
   check("0.50: … y sus acordes suenan con C", ex.web_pb_aw() === 2, `${ex.web_pb_aw()}`);
   ex.web_buttons(1 << B.PLAY); render(60); ex.web_buttons(0); render(300);
@@ -1740,5 +1743,39 @@ render(4000);
   } else check("página: build/pibot/index.html", false, "no está");
 }
 
+// ---- (0.54) pulido: el modo del teclado a la vista, lo no guardado, la pantalla pivote en palabras, las formas cortas ----
+{
+  const PB = { GLO: 5, HOME: 6, SEQ: 9 }, scr = () => new Uint16Array(mem.buffer, ex.web_screen(), 240 * 240);
+  const MEL = (5 << 11) | (31 << 5) | 13, sw = (v) => ((v & 0xFF) << 8) | (v >> 8), isMel = (v) => v === MEL || sw(v) === MEL;
+  tap(PB.HOME); render(100);
+  ex.web_pb_set_mel(1); ex.web_pb_redraw();
+  const on = [scr()[1 * 240 + 120], scr()[120 * 240 + 1], scr()[238 * 240 + 120]].every(isMel);
+  ex.web_pb_set_mel(0); ex.web_pb_redraw();
+  const off = !isMel(scr()[120 * 240 + 1]);
+  check("0.54: teclado en melodía: un borde de su color alrededor de la pantalla; en acordes, no", on && off);
+  tap(PB.SEQ); tap(RECB);
+  ex.web_buttons(SELMASK); render(60); ex.web_buttons(0); render(60);
+  check("0.54: soltar SEL con REC prendido: dice que apagó REC", ex.web_pb_mel() === 1 && ex.web_pb_rec() === 0 && cstr(ex.web_pb_toast()) === "teclado: melodía · REC apagado", cstr(ex.web_pb_toast()));
+  png("54a-borde-melodia");
+  ex.web_buttons(SELMASK); render(60); ex.web_buttons(0); render(60);
+  tap(PB.HOME); render(4000);
+  check("0.54: todo guardado: sin punto", ex.web_pb_unsaved() === 0);
+  turn(EN.K4, 1); render(100);
+  check("0.54: un cambio: el punto naranja de «sin guardar»", ex.web_pb_unsaved() === 1);
+  png("54b-sin-guardar");
+  turn(EN.K4, -1); render(4000);
+  check("0.54: quieto unos segundos: se guarda y el punto se va", ex.web_pb_unsaved() === 0);
+  tap(PB.GLO); tap(PB.GLO); tap(PB.GLO); tap(PB.GLO); render(100);
+  check("0.54: GLO teclas dice P4/5 (son cinco páginas)", seenTexts().includes("P4/5"), seenTexts().filter((t) => /^P\d/.test(t)).join("|"));
+  tap(PB.HOME); tap(PB.HOME); render(100);                      // HOME P2: pivote
+  const piv = seenTexts().filter((t) => / en .+ y .+ en |: el V7 de |: el ii-V de |sin acorde puente|nota común sostiene/.test(t));
+  check("0.54: pivote: debajo, el puente en palabras", ex.web_pb_scr() === 1 && piv.length > 0, piv.join("|"));
+  png("54c-pivote-palabras");
+  tap(PB.HOME); tap(PB.HOME); tap(PB.HOME); render(100);
+  const big = []; for (let i = 0; ex.web_pb_clipped(i); i++) { const t = cstr(ex.web_pb_clipped(i)); if (t.startsWith("M ")) big.push(t); }
+  check("0.54: ningún valor grande se corta con «…» (las formas cortas: shoeg., comp., Secc.…)", big.length === 0, big.join("|"));
+}
+
+if (process.env.PB_CUTS) { const c = []; for (let i = 0; ex.web_pb_clipped(i); i++) c.push(cstr(ex.web_pb_clipped(i))); console.log("CORTES\n" + c.join("\n")); }
 console.log(fails ? `pibot: ${fails} FALLAN` : "pibot: todo ok");
 process.exit(fails ? 1 : 0);

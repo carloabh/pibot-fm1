@@ -717,7 +717,12 @@
   "sus2": "sus2",
   "inv1": "inv1",
   "inv2": "inv2",
-  "prestado": "borrowed"
+  "prestado": "borrowed",
+  "REC apagado": "REC off",
+  "PLAY: vacía la sección, cuenta y graba": "PLAY: clears the section, counts in, records",
+  "cambia de tonalidad sin acorde puente": "changes key with no bridge chord",
+  "la nota común sostiene el cambio": "the common note carries the change",
+  "½ tiempo": "½ beat"
  },
  "templates": [
   [
@@ -1047,6 +1052,18 @@
   [
    "{} · base {} por acorde",
    "{} · base {} per chord"
+  ],
+  [
+   "{}: {} en {} y {} en {}",
+   "{}: {} in {} and {} in {}"
+  ],
+  [
+   "{}: el V7 de {}",
+   "{}: the V7 of {}"
+  ],
+  [
+   "{}: el ii-V de {}",
+   "{}: the ii-V of {}"
   ],
   [
    "cuenta: {}",

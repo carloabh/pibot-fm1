@@ -1032,6 +1032,8 @@ EXPORT void web_pl_set(uint32_t f, int32_t v) { if (f == 0u) pl.follow = (uint8_
 EXPORT uint32_t web_pl_save(void) { return (uint32_t)pb_save_song(); }
 EXPORT void web_pb_undo_clear(void) { pb_undo_clear(); }   /* (πbot 0.51) para las pruebas que cuentan pasos */
 EXPORT uint32_t web_pb_undo_n(void) { return pu_u.n; }   /* (πbot 0.52) */
+EXPORT uint32_t web_pb_unsaved(void) { return (uint32_t)pb_unsaved(); }   /* (πbot 0.54) */
+EXPORT const char *web_pb_clipped(uint32_t i) { return i < pb_cut_n ? pb_cut[i] : 0; }   /* (πbot 0.54) lo que se corta */
 EXPORT uint32_t web_pb_tk(void) { return pb_tk.on | (uint32_t)pb_tk.clk << 8; }   /* (πbot 0.52) REC TIEMPO */
 EXPORT uint32_t web_pb_prog_base(uint32_t p) { return pb.song.prog[p % PV_MAX_PROGS].base; }
 EXPORT uint32_t web_pb_prog_flags(uint32_t p) { return pb.song.prog[p % PV_MAX_PROGS].flags; }

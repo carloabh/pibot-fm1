@@ -1384,3 +1384,35 @@ grados (no nombres de acordes).
   de C que usa, en `pibot_libc.c`; el simulador sí la tiene y no lo notó). El cambio de «maj7» se hace con `strncmp`.
 - **Pendiente en el prototipo.**
 - Versión 0.53.
+
+## 0.54: pulido de UX sin cambiar gestos (fase 1 del plan de mejora)
+Del análisis de UX y UI (documento «πbot en el FM-1: análisis de UX y UI», pestaña «Plan de mejora»), la fase 1: lo
+que se puede arreglar sin cambiar ningún gesto. Carlo pidió empezarla.
+- **Un nombre por idea.** En SEQ la perilla de la manera del ARP dice «Manera» (antes «Toque»), como en ARP. El aviso
+  de la cuenta dice «cuenta: 1 compás» (antes «entrada»), como su perilla en GLO.
+- **El modo del teclado a la vista.** Con el teclado en melodía, un borde de 3 px de su color (el de la etiqueta
+  MELODÍA) alrededor de toda la pantalla, en todas, encima de todo. Si soltar SEL apaga REC, el aviso lo dice:
+  «teclado: melodía · REC apagado».
+- **Duraciones legibles.** En las secciones de REC TIEMPO (tiempos exactos), los bloques y la perilla Durac. dicen el
+  largo real («2 tiempos», «½ tiempo») en vez de «×0.25». La base de la sección dice lo que dura un acorde ×1 en su
+  métrica (`pb_base_len`): en 3/4, «1 compás», no «4 tiempos». `pb_dur`: «½ tiempo» (antes «0½ tiempos») y en 6/8
+  sin «,0».
+- **Formas cortas en vez de «…».** Si un texto no cabe, `pb_clip` primero abrevia palabras conocidas (`PB_SHORT`, en
+  los dos idiomas: comp., tpos., Secc., shoeg., p-pong, ens., charl., contrat., «nueva:» → «+»…) y sólo si aun así no
+  cabe, corta con «…». Arreglo de paso: el corte ya no parte un carácter de dos bytes (salía «??» en los bloques
+  angostos con «½»).
+- **Avisar antes de vaciar.** REC TIEMPO dice «PLAY: vacía la sección, cuenta y graba».
+- **Lo no guardado, a la vista.** Un punto naranja de 4 px en el margen izquierdo del encabezado, a la altura del
+  nombre de la pantalla, mientras haya cambios que el autoguardado todavía no guardó (se guardan solos tras 3 s
+  quietos y en silencio). `pb_unsaved` (pibot_store.c).
+- **La pantalla pivote, en palabras.** Abajo, debajo de «C→G · pivote Am D7 · al final», una línea dice qué hace el
+  puente: «Am: vi en C y ii en G», «D7: el V7 de G», «Am7 D7: el ii-V de G», «cambia de tonalidad sin acorde puente»
+  o «la nota común sostiene el cambio».
+- Arreglo: GLO decía «P4/4» desde la 0.53 (son 5 páginas): ahora «P4/5».
+- Simulador: `web_pb_unsaved`; `web_pb_clipped` (los textos que se cortan, para revisar). Pruebas nuevas: el borde
+  de melodía (píxeles), el aviso de REC apagado, el punto aparece con un cambio y se va al guardarse, GLO P4/5, la
+  pivote en palabras, ningún valor grande cortado con «…», los largos reales en una sección de REC TIEMPO y la base
+  de 3/4. Las pruebas que buscaban «Toque» y «entrada» se actualizaron.
+- **Por probar en el FM-1:** si el borde y el punto se ven a distancia de tocar; si las formas cortas se entienden.
+- **Pendiente en el prototipo.**
+- Versión 0.54.

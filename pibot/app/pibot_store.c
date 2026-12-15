@@ -421,6 +421,9 @@ static void pb_autosave_tick(void)
         pb_auto.since = fm1_ms;                  /* (no se pudo: lo intenta otra vez más tarde) */
 }
 
+/* (0.54) hay cambios que el autoguardado todavía no guardó (el punto del encabezado) */
+static int pb_unsaved(void) { return pb_auto.seen != pb_auto.sig; }
+
 /* (Port 35) los parámetros guardados de una pista, dentro de sus rangos. Los del motor (P_E0..P_E7), los del INSERT
  * (P_IA..P_IC) y la ENV sincronizada tienen el rango que dicen el motor y el tipo (track_desc): en TP (params.c) las
  * macros no tienen rango (0..0), y acotarlas ahí las dejaba en 0 al encender. Primero los demás (el motor, el tipo de

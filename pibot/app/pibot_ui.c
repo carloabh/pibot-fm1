@@ -262,6 +262,68 @@ static int32_t pb_text(int32_t x, int32_t y, const aafont_t *f, const char *s, u
 }
 static int32_t pb_w(const aafont_t *f, const char *s) { return pb_wc(f, pb_txt(s)); }
 /* recorta con … hasta que quepa en max */
+#ifdef __wasm__
+static char pb_cut[96][40];                              /* (0.54, sólo el simulador) web_pb_cut */
+static uint32_t pb_cut_n;
+static void pb_cut_add(const char *s, int big)
+{
+    uint32_t i;
+    char t[40];
+    t[0] = big ? 'M' : 'S';
+    t[1] = ' ';
+    strncpy(t + 2, s, sizeof t - 3u);
+    t[sizeof t - 1u] = 0;
+    for (i = 0; i < pb_cut_n; i++)
+        if (!strcmp(pb_cut[i], t))
+            return;
+    if (pb_cut_n < 96u)
+        strcpy(pb_cut[pb_cut_n++], t);
+}
+#endif
+/* (0.54) las formas cortas: si un texto no cabe, primero sus palabras largas se abrevian (así sigue diciendo qué es);
+ * sólo si aun así no cabe, se corta con «…». En los dos idiomas (se aplica a lo ya traducido) */
+static const char *const PB_SHORT[][2] = {
+    {"compases", "comp."}, {"compás", "comp."}, {"tiempos", "tpos."}, {"tiempo", "tpo."}, {"corcheas", "corch."},
+    {"corchea", "corch."}, {"nueva:", "+"}, {"Sección", "Secc."}, {"sección", "secc."}, {"shoegaze", "shoeg."},
+    {"ping-pong", "p-pong"}, {"ensamble", "ens."}, {"charleston", "charl."}, {"contratiempo", "contrat."},
+    {"Section", "Sect."}, {"section", "sect."}, {"new:", "+"}, {"beats", "bts"}, {"beat", "bt"},
+    {"ensemble", "ens."}, {"offbeat", "offb."}, {"syncopated", "sync."}};
+static void pb_short(char *b, size_t cap)
+{
+    char o[PB_TRN];
+    size_t i = 0, n = 0, k;
+    o[0] = 0;
+    while (b[i] && n + 1u < sizeof o) {
+        size_t j = i;
+        const char *w;
+        while (b[j] && b[j] != ' ')
+            j++;
+        w = 0;
+        for (k = 0; k < sizeof PB_SHORT / sizeof PB_SHORT[0]; k++)
+            if (strlen(PB_SHORT[k][0]) == j - i && !strncmp(b + i, PB_SHORT[k][0], j - i))
+                w = PB_SHORT[k][1];
+        if (w) {
+            size_t l = strlen(w);
+            if (n + l + 1u >= sizeof o)
+                break;
+            memcpy(o + n, w, l);
+            n += l;
+        } else {
+            if (n + (j - i) + 1u >= sizeof o)
+                break;
+            memcpy(o + n, b + i, j - i);
+            n += j - i;
+        }
+        if (b[j] == ' ')
+            o[n++] = ' ', j++;
+        o[n] = 0;
+        i = j;
+    }
+    if (n < cap) {
+        memcpy(b, o, n);
+        b[n] = 0;
+    }
+}
 static void pb_clip(int32_t x, int32_t y, const aafont_t *f, const char *s, uint16_t fg, uint16_t bg, int32_t max)
 {
     char b[PB_TRN];
@@ -274,10 +336,21 @@ static void pb_clip(int32_t x, int32_t y, const aafont_t *f, const char *s, uint
     memcpy(b, s, n);
     b[n] = 0;
     pb_tr_raw = 1;
-    while (n > 1u && pb_w(f, b) > max) {
+    if (pb_w(f, b) > max) {                              /* (0.54) primero, las formas cortas */
+        pb_short(b, sizeof b - 4u);
+        n = strlen(b);
+    }
+    size_t fl = 1u;                                      /* (0.54) el primer carácter entero: no se corta a la mitad */
+    while (fl < n && ((uint8_t)b[fl] & 0xC0u) == 0x80u)
+        fl++;
+#ifdef __wasm__
+    if (n > 1u && pb_w(f, b) > max)                      /* (0.54, sólo el simulador) los textos que se cortan */
+        pb_cut_add(b, f == &AF_M);
+#endif
+    while (n > fl && pb_w(f, b) > max) {
         do
             n--;
-        while (n > 1u && ((uint8_t)b[n] & 0xC0u) == 0x80u);
+        while (n > fl && ((uint8_t)b[n] & 0xC0u) == 0x80u);
         memcpy(b + n, "\xE2\x80\xA6", 4);
     }
     pb_text(x, y, f, b, fg, bg, 'l');
@@ -808,9 +881,13 @@ static int pb_now_chord(char *b)
     return 0;
 }
 
+static int pb_unsaved(void);                             /* pibot_store.c */
 static void pb_head(const char *name, const char *ctx, const char *right, uint16_t rc)
 {
     int32_t x = 8 + pb_text(8, 14, &AF_M, name, PB_INK, PB_BG, 'l') + 6, rw = right ? pb_w(&AF_S, right) + 8 : 0;
+    if (pb_unsaved())                                    /* (0.54) cambios que todavía no quedaron guardados: un punto en
+                                                          * el margen, a la altura del nombre (dentro del borde de melodía) */
+        cv_rect(3, 7, 4, 4, PB_ORNG);
     char chn[24];
     int32_t chw = pb_now_chord(chn) ? pb_w(&AF_M, chn) + 8 : 0;   /* (0.48) el acorde que suena, antes de lo de la derecha */
     char pg[8] = "P1/3";
@@ -820,8 +897,8 @@ static void pb_head(const char *name, const char *ctx, const char *right, uint16
                               : pu.scr == PB_PAR ? pu.ppage : pu.scr == PB_ARP ? pu.apage : pu.scr));
         if (pu.scr == PB_ARP)
             pg[3] = '2';
-        if (pu.scr == PB_GLO)                            /* (v4.64; Port 37: cuatro) */
-            pg[3] = '4';
+        if (pu.scr == PB_GLO)                            /* (v4.64; Port 37: cuatro; 0.53: cinco, con teclas) */
+            pg[3] = '5';
         if (pu.scr == PB_EDIT)
             pg[3] = (char)('0' + PB_NEPAGE);
         if (pu.scr == PB_PAR)
@@ -1274,10 +1351,49 @@ static void pb_draw_pivot(void)
                 pdx = pv_mod_pedal(&pb.song, (int)sp), bfx = pv_mod_before(&pb.song, (int)sp, nb), q;
             char mt[64], nm[12];
             int32_t w;
+            char ex[64];
             strcpy(b, k1);
             strcat(b, "→");
             strcat(b, k2);
-            w = pb_text(8, 197, &AF_M, b, PB_INK, PB_BG, 'l');
+            w = pb_text(8, 192, &AF_S, b, PB_INK, PB_BG, 'l');   /* (0.54) en una línea; debajo, en palabras */
+            ex[0] = 0;                            /* (0.54) qué hace el puente, en palabras */
+            if (tr == PV_TR_DIRECT)
+                strcpy(ex, "cambia de tonalidad sin acorde puente");
+            else if (tr == PV_TR_PEDAL)
+                strcpy(ex, "la nota común sostiene el cambio");
+            else if (tr == PV_TR_PIVOT && pb_pivots(sp)) {
+                int kq = pb_mstyle(sp) ? -1 : pb.song.part[sp].pivot_pick;
+                const pv_pivot *pq = &pb_pivs[kq < 0 ? 0 : kq];
+                pv_chord ca = {pq->deg_a, 0, PV_Q_AUTO, 0, 0, 4}, cb = {pq->deg_b, 0, PV_Q_AUTO, 0, 0, 4};
+                char r1[12], r2[12];
+                pv_chord_name(pb_pa, &ca, nm);    /* «Am: vi en C y ii en G» */
+                pv_roman(pb_pa, &ca, r1);
+                pv_roman(pb_pb, &cb, r2);
+                strcpy(ex, nm);
+                strcat(ex, ": ");
+                strcat(ex, r1);
+                strcat(ex, " en ");
+                strcat(ex, k1);
+                strcat(ex, " y ");
+                strcat(ex, r2);
+                strcat(ex, " en ");
+                strcat(ex, k2);
+            } else if (tr == PV_TR_DOMINANT && nb) {
+                pv_chord_name(brk[nb - 1], &brc[nb - 1], nm);   /* «D7: el V7 de G» */
+                strcpy(ex, nm);
+                strcat(ex, ": el V7 de ");
+                strcat(ex, k2);
+            } else if (tr == PV_TR_IIV && nb >= 2) {
+                pv_chord_name(brk[0], &brc[0], nm);     /* «Am7 D7: el ii–V de G» */
+                strcpy(ex, nm);
+                strcat(ex, " ");
+                pv_chord_name(brk[1], &brc[1], nm);
+                strcat(ex, nm);
+                strcat(ex, ": el ii-V de ");
+                strcat(ex, k2);
+            }
+            if (ex[0])
+                pb_clip(8, 202, &AF_S, ex, PB_GRAY, PB_BG, 224);   /* (sobre la barra de grupos, en 204) */
             mt[0] = 0;
             if (tr == PV_TR_DIRECT)
                 strcpy(mt, "directa");
@@ -1300,7 +1416,7 @@ static void pb_draw_pivot(void)
                     strcat(mt, bfx == nb ? " · al final" : " · al inicio");
                 }
             }
-            pb_clip(230 - pb_w(&AF_S, mt) < 8 + w + 8 ? 8 + w + 8 : 230 - pb_w(&AF_S, mt), 197, &AF_S, mt,
+            pb_clip(230 - pb_w(&AF_S, mt) < 8 + w + 8 ? 8 + w + 8 : 230 - pb_w(&AF_S, mt), 192, &AF_S, mt,
                     tr ? PB_VIOL : PB_ORNG, PB_BG, 222 - w - 8);
         }
     }
@@ -1437,12 +1553,16 @@ static void pb_dur(uint32_t s16, char *b)
         strcat(b, s16 == bar ? " compás" : " compases");
     } else if (me == 2) {
         pb_num(s16 / 2u, b);
-        strcat(b, s16 % 2u ? ",5" : ",0");
+        if (s16 % 2u)                                     /* (0.54) sin ",0" */
+            strcat(b, ",5");
         strcat(b, s16 == 2u ? " corchea" : " corcheas");
     } else {
         pb_num(s16 / 4u, b);
-        if (s16 % 4u == 2u)
+        if (s16 % 4u == 2u) {
+            if (s16 < 4u)                                 /* (0.54) "½ tiempo", no "0½" */
+                b[0] = 0;
             strcat(b, "\xC2\xBD");                        /* ½ */
+        }
         else if (s16 % 4u) {                              /* x.25 y x.75: toFixed(1) del prototipo */
             b[0] = 0;
             pb_num((s16 * 10u + 2u) / 4u / 10u, b);
@@ -1450,8 +1570,16 @@ static void pb_dur(uint32_t s16, char *b)
             pb_num(((s16 * 10u + 2u) / 4u) % 10u, t);
             strcat(b, t);
         }
-        strcat(b, s16 == 4u ? " tiempo" : " tiempos");
+        strcat(b, s16 <= 4u ? " tiempo" : " tiempos");
     }
+}
+/* (0.54) lo que dura de verdad un acorde ×1 de la sección (la base): en 3/4 y 6/8 la base está escrita como en 4/4 */
+static uint32_t pb_base_len(const pv_prog *P)
+{
+    pv_prog t = *P;
+    t.n = 1;
+    t.ch[0].mul = 4;
+    return pv_prog_steps(pv_pmeter(&t), &t);
 }
 
 /* la tira de secciones: todas, la actual marcada (en blanco si está elegida la sección); al final "+" */
@@ -1511,7 +1639,7 @@ static void pb_seq_take(char *b, char *t)
     } else
         strcpy(b, "REC TIEMPO");
     pb_clip(8, 128, &AF_M, b, pb_tk.on ? PB_RED : PB_INK, PB_BG, 224);
-    pb_text(8, 146, &AF_S, pb_tk.on ? "blanca: acorde nuevo en su corchea" : "PLAY: cuenta y graba a tiempo", PB_RED, PB_BG,
+    pb_text(8, 146, &AF_S, pb_tk.on ? "blanca: acorde nuevo en su corchea" : "PLAY: vacía la sección, cuenta y graba", PB_RED, PB_BG,
             'l');
     strcpy(t, pb_tk.on ? "REC o STOP: termina" : "cada acorde dura hasta el siguiente");
     pb_text(8, 162, &AF_S, t, PB_GRAY, PB_BG, 'l');
@@ -1580,7 +1708,10 @@ static void pb_draw_seq(void)
             pb_cdeg(K, &P->ch[i], b);
             strcat(b, " ");
         }
-        pb_mul(P->ch[i].mul, b + strlen(b));
+        if (P->flags & PV_PG_EXACT)                      /* (0.54) tiempos exactos (REC TIEMPO): el largo real */
+            pb_dur(l, b + strlen(b));
+        else
+            pb_mul(P->ch[i].mul, b + strlen(b));
         pb_clip(x + 3, y0 + 39, &AF_S, b, on ? PB_DARK : PB_GRAY, bg, w - 4);
         if (P->ch[i].arp && w >= 16) {                   /* (0.50) toca con su propia manera: su letra, arriba a la derecha */
             char t2[2] = {(char)('A' + (P->ch[i].arp - 1u) % PV_NARP), 0};
@@ -1613,7 +1744,7 @@ static void pb_draw_seq(void)
             pb_text(232, 128, &AF_S, rl, PB_ROLEC[P->role % PV_NROLES], PB_BG, 'r');
             strcpy(b, pv_meter_name(pv_pmeter(P)));       /* (0.49) su compás */
             strcat(b, " · base ");
-            pb_dur(P->base, b + strlen(b));
+            pb_dur(pb_base_len(P), b + strlen(b));
             strcat(b, " por acorde");
             pb_text(8, 146, &AF_S, b, PB_GRAY, PB_BG, 'l');
             if (pb_meter_mute(pb.sprog, b, 0))           /* (0.49) baterías que no existen en su compás */
@@ -4123,7 +4254,7 @@ static void pb_edit_turn(uint32_t k, int32_t d, uint32_t g)
 }
 static void pb_legend(uint32_t g, pb_slot *L)
 {
-    static char v1[24], v2[12];
+    static char v1[24], v2[24];   /* (0.54) v2: también un largo («12 compases», «255 corcheas») */
     uint32_t i, nt = pb.song.npart;
     for (i = 0; i < 4u; i++)
         L[i] = (pb_slot){"", "", 0};
@@ -4184,12 +4315,12 @@ static void pb_legend(uint32_t g, pb_slot *L)
                 tq[0] = (char)('A' + P->arp % PV_NARP);
                 tq[1] = 0;
                 L[1] = (pb_slot){"Copiar", pu.bdup ? "sí" : "no", 0};
-                L[2] = (pb_slot){"Toque", tq, 0};   /* (0.50) */
+                L[2] = (pb_slot){"Manera", tq, 0};   /* (0.50; 0.54: el mismo nombre que en ARP) */
             }
             else if (g == 2u)
                 L[1] = (pb_slot){"Borrar", u ? "en uso" : pu.bkill ? "sí" : "no", (uint8_t)(u ? 1 : 0)};
             else {
-                pb_dur(P->base, v1);
+                pb_dur(pb_base_len(P), v1);
                 L[1] = (pb_slot){"Rol", pv_role_label(pb.song.naming, P->role), 0};
                 L[2] = (pb_slot){"Base", v1, 0};
                 L[3] = (pb_slot){"Compás", pv_meter_name(pv_pmeter(P)), 0};   /* (0.49) */
@@ -4214,13 +4345,16 @@ static void pb_legend(uint32_t g, pb_slot *L)
                     tq[6] = (char)('A' + P->arp % PV_NARP);
                     tq[7] = 0;
                 }
-                L[3] = (pb_slot){"Toque", tq, 0};
+                L[3] = (pb_slot){"Manera", tq, 0};
             }
         } else if (g == 2u)
             L[1] = (pb_slot){"Borrar", pu.ckill ? "sí" : "no", 0};
         else {
             int ty = pv_chord_type(&P->ch[c]);
-            pb_mul(P->ch[c].mul, v2);
+            if (P->flags & PV_PG_EXACT)           /* (0.54) tiempos exactos: el largo real, como en su bloque */
+                pb_dur(pv_chord_steps(pv_pmeter(P), P, (int)c), v2);
+            else
+                pb_mul(P->ch[c].mul, v2);
             L[1] = (pb_slot){"Durac.", v2, 0};
             L[2] = (pb_slot){"Tipo", ty >= 0 ? pv_type_name(ty) : "otro", 0};
             L[3] = (pb_slot){"Invers.", P->ch[c].inv >= 0 && P->ch[c].inv < 4 ? PB_INV_SHORT[P->ch[c].inv] : "—", 0};
@@ -4586,6 +4720,12 @@ static void pb_page(void)
     pb_footer();
     pb_toast_draw();
     pb_pet_draw();
+    if (pb.mel) {                                 /* (0.54) el teclado en melodía: un borde de su color, en todas (encima de
+                                                   * todo, también de la mascota) */
+        uint32_t i;
+        for (i = 0; i < 3u; i++)
+            cv_frame((int32_t)i, (int32_t)i, 240 - 2 * (int32_t)i, 240 - 2 * (int32_t)i, PB_ICOL[1]);
+    }
 }
 
 /* lo que se ve: si nada cambió, la pantalla queda como está */
@@ -4661,7 +4801,7 @@ static uint32_t pb_signature(void)
     }
     PB_MIX(pu.epage | pb_snd[0].fam << 2 | pb_snd[0].var << 6 | pb_snd[1].fam << 9 | pb_snd[1].var << 13 |
            (uint32_t)pb_bas.fam << 16 | (uint32_t)pb_bas.var << 18);
-    PB_MIX(pb.mix | pb_frz.on << 2);
+    PB_MIX(pb.mix | pb_frz.on << 2 | (uint32_t)pb_unsaved() << 3);
     PB_MIX(pb.mel | pb.lock << 1 | (uint32_t)(uint8_t)pb.oct << 2 | (uint32_t)pb_shift_view() << 10);
     PB_MIX(pu.spage | pu.scur << 2 | pu.tsel << 8 | (uint32_t)pb_has_saved << 16);
     for (i = 0; pb_saved_nm[i]; i++)
@@ -5461,10 +5601,11 @@ static void pibot_input(void)
     } else if (!held && pu.sel_down) {            /* soltado sin usarlo: el teclado cambia (acordes ↔ melodía) */
         pu.sel_down = 0;
         if (!pb.shift_used) {
-            if (!pb.mel && pb.rec)
+            uint32_t off = !pb.mel && pb.rec;     /* (0.54) si apaga REC, lo dice */
+            if (off)
                 pb.rec = 0;
             pb_set_mel(!pb.mel);
-            pb_toast(pb.mel ? "teclado: melodía" : "teclado: acordes");
+            pb_toast(pb.mel ? (off ? "teclado: melodía · REC apagado" : "teclado: melodía") : "teclado: acordes");
         }
     }
     if (pb.ped_toast) {
@@ -5642,7 +5783,7 @@ static void pibot_input(void)
     pu_u.tag = pu_u.ftag ? pu_u.ftag : 0xFFFFu;   /* (sin control: el teclado, REC) */
     if (pb.cin_toast) {
         pb.cin_toast = 0;
-        pb_toast(pb.countin == 2u ? "entrada: 2 compases" : "entrada: 1 compás");
+        pb_toast(pb.countin == 2u ? "cuenta: 2 compases" : "cuenta: 1 compás");   /* (0.54) como su perilla */
     }
     if (pb.full) {
         pb.full = 0;
