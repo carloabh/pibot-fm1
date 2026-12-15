@@ -1369,3 +1369,16 @@ Carlo pidió un modo de grabar en SEQ que registre el tiempo en que se aprieta c
 - **Por probar en el FM-1:** que la cuenta y el metrónomo se oigan bien; si la tolerancia de la corchea se siente justa.
 - **Pendiente en el prototipo.**
 - Versión 0.52.
+
+## 0.53: GLO teclas, la ayuda memoria del teclado (decidido con Carlo)
+Carlo pidió una pantalla que muestre cómo están ordenados los acordes en las teclas. Eligió una página en GLO y sólo
+grados (no nombres de acordes).
+- **GLO P4 «teclas»** (entre primeros pasos y acerca de; GLO ahora tiene 5 páginas): las 27 teclas dibujadas en dos
+  filas como están en el FM-1 (fa a fa; fa# a sol). En cada blanca, su grado en la tonalidad de lo que tocas (en menor,
+  i ii° III…): I a vii°, después las séptimas (IM7 ii7 … viiø7; «maj7» se escribe «M7» para que quepa), iv y ♭VI
+  prestados. Sobre cada negra, lo que agrega: 7, 9, sus4, inv1, inv2, 6/9, #11, sus2, abierto, sostén, prestado (en
+  dos líneas alternadas para que quepan). Lo que mantienes apretado se ilumina. Sin perillas.
+- Simulador: la vuelta de GLO tiene 5 páginas; la página muestra los grados y las negras; tocando en ella suena (V + 7
+  = G7). La prueba de inglés recorre las 5 páginas.
+- **Pendiente en el prototipo.**
+- Versión 0.53.

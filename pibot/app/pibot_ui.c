@@ -66,7 +66,7 @@ static struct {
     uint8_t spage, scur, tsel;               /* SAVE: la página, la canción y la plantilla elegidas */
     uint8_t sel_down;                        /* SEL apretado: desde sel_t; al soltar sin usarlo, cambia el teclado */
     uint32_t sel_t;
-    uint8_t gpage;                           /* GLO: 0 canción, 1 interpretación, 2 primeros pasos (Port 37), 3 acerca de */
+    uint8_t gpage;                           /* GLO: 0 canción, 1 interpretación, 2 primeros pasos (Port 37), 3 teclas (0.53), 4 acerca de */
     int8_t transp;                           /* GLO: cuánto se transpuso la canción (sólo para mostrarlo) */
     uint32_t flash_until;                    /* al cambiar de página, el encabezado muestra las páginas un momento */
     uint8_t kill;                            /* borrar: "sí" puesto, OCT+ confirma */
@@ -761,7 +761,7 @@ static int pb_fam_pages(const char *const **nm, uint32_t *nn, uint32_t *cur)
                                                                                                         * (Port 41) la mezcla */
                              *const FX[4] = {"delay", "reverb", "mod.", "master"}, *const ENV[2] = {"amplitud", "filtro"},
                              *const LFO[2] = {"LFO 1", "LFO 2"}, *const ARP[2] = {"patrón", "detalle"},
-                             *const GLO[4] = {"canción", "interpret.", "pasos", "acerca de"};   /* (Port 37) */
+                             *const GLO[5] = {"canción", "interpret.", "pasos", "teclas", "acerca de"};   /* (Port 37, 0.53) */
     if (pu.scr < PB_NSCR)
         *nm = PB_PAGE_NAME, *nn = PB_NSCR, *cur = pu.scr;
     else if (pu.scr == PB_SAVE)
@@ -773,7 +773,7 @@ static int pb_fam_pages(const char *const **nm, uint32_t *nn, uint32_t *cur)
     else if (pu.scr == PB_ARP)
         *nm = ARP, *nn = 2u, *cur = pu.apage;
     else if (pu.scr == PB_GLO)
-        *nm = GLO, *nn = 4u, *cur = pu.gpage;
+        *nm = GLO, *nn = 5u, *cur = pu.gpage;
     else
         return 0;
     *cur %= *nn;
@@ -1800,15 +1800,59 @@ static uint32_t pb_meter_mute(uint32_t prog, char *b, uint32_t full)
 #ifndef PIBOT_VERSION
 #define PIBOT_VERSION "?"
 #endif
+/* (0.53) GLO teclas: la ayuda memoria del teclado de acordes. Las 27 teclas en dos filas (fa a fa, fa# a sol), como
+ * están en el FM-1: en cada blanca su grado en la tonalidad de lo que tocas; sobre cada negra, lo que agrega. Lo que
+ * mantienes apretado se ilumina */
+static void pb_draw_keys(void)
+{
+    static const char *const BN[11] = {"7", "9", "sus4", "inv1", "inv2", "6/9", "#11", "sus2", "abierto", "sostén",
+                                       "prestado"};
+    pv_key K = pb_key();
+    uint32_t i, r;
+    char b[16];
+    for (r = 0; r < 2u; r++) {                    /* las blancas */
+        int32_t y = 52 + (int32_t)r * 80;
+        for (i = 0; i < 8u; i++) {
+            uint32_t w = r * 8u + i, on = (pb.prev >> PB_WHITE_NOTE[w]) & 1u;
+            int32_t x = 8 + (int32_t)i * 28;
+            pv_chord c;
+            cv_rect(x, y, 27, 48, on ? PB_ACC : PB_INK);
+            pv_palette_chord((uint8_t)w, 0, 0, &c);
+            pb_croman(K, &c, b);
+            {   /* maj7 → M7, para que quepa en la tecla */
+                char *m = strstr(b, "maj7");
+                if (m)
+                    memmove(m + 1, m + 3, strlen(m + 3) + 1u), m[0] = 'M';
+            }
+            pb_clip(x + 2, y + 43, &AF_S, b, PB_DARK, on ? PB_ACC : PB_INK, 24);
+        }
+    }
+    for (i = 0; i < 11u; i++) {                   /* las negras, en el borde de la blanca que sigue; arriba, su nombre */
+        uint32_t nt = PB_BLACK_NOTE[i], j = 0, on = (pb.prev >> nt) & 1u, up;
+        int32_t x, y, l, w;
+        while (j < 15u && PB_WHITE_NOTE[j] != nt + 1u)
+            j++;
+        x = 8 + (int32_t)(j % 8u) * 28;
+        y = 52 + (int32_t)(j / 8u) * 80;
+        l = x - 8 < 8 ? 8 : x - 8;
+        cv_rect(l, y, x + 8 - l, 26, on ? PB_ACC : PB_LINE);
+        up = (i < 5u ? i : i - 5u) % 2u == 0u;    /* los nombres, alternados en dos líneas para que quepan */
+        w = pb_w(&AF_S, BN[i]);
+        x -= w / 2;
+        x = x < 8 ? 8 : x + w > 232 ? 232 - w : x;
+        pb_text(x, y - (up ? 15 : 4), &AF_S, BN[i], on ? PB_ACC : PB_GRAY, PB_BG, 'l');
+    }
+    pb_hint("GLO otra vez: siguiente página", PB_GRAY);
+}
 static void pb_draw_glo(void)
 {
-    static const char *const NAME[4] = {"canción", "interpretación", "primeros pasos", "acerca de"};
+    static const char *const NAME[5] = {"canción", "interpretación", "primeros pasos", "teclas", "acerca de"};
     pb_grow R[8];
     uint32_t i, n, G = pb_grp();
     int32_t y = 40;
     const char *help = 0;
     char b[64];
-    pb_head("GLO", NAME[pu.gpage % 4u], 0, PB_GRAY);
+    pb_head("GLO", NAME[pu.gpage % 5u], 0, PB_GRAY);
     if (pu.gpage == 2u) {                         /* (Port 37) primeros pasos: lo mínimo para empezar, en orden */
         static const char *const STEP[8] = {"Blanca: un acorde de la tonalidad",
                                             "Blanca + negra: 7, 9, sus4, inversión…",
@@ -1828,7 +1872,11 @@ static void pb_draw_glo(void)
         pb_hint("GLO otra vez: siguiente página", PB_GRAY);
         return;
     }
-    if (pu.gpage == 3u) {                         /* (v4.64) acerca de: la firma, la versión y los créditos */
+    if (pu.gpage == 3u) {                         /* (0.53) teclas */
+        pb_draw_keys();
+        return;
+    }
+    if (pu.gpage == 4u) {                         /* (v4.64) acerca de: la firma, la versión y los créditos */
         static const char *const ROW[5][2] = {{"Versión", ""}, {"Base", "Skiff (fork)"}, {"Autor", "Carlo Alarcón"},
                                              {"Código", "carloabh/pibot-fm1"}, {"Gracias", "Skiff · JAZZY"}};
         uint32_t k, r, j;
@@ -4618,6 +4666,8 @@ static uint32_t pb_signature(void)
     if (pb_gen.on)
         PB_MIX(pb_gen.i);
     PB_MIX(pu.gpage | (uint32_t)(uint8_t)pu.transp << 1 | (uint32_t)pb.metro << 9 | (uint32_t)pb.countin << 10);
+    if (pu.scr == PB_GLO && pu.gpage == 3u)       /* (0.53) teclas: lo apretado se ilumina */
+        PB_MIX(pb.prev);
     PB_MIX(pb_hot(PB_HOT_SELECT));
     if (pu.scr == PB_LOOP)                                /* (Port 30) */
         PB_MIX(pl_sig());
@@ -5534,7 +5584,7 @@ static void pibot_input(void)
         }
         else if (b == B_GLO) {                    /* GLO: canción ↔ interpretación */
             if (pu.scr == PB_GLO)
-                pu.gpage = (uint8_t)((pu.gpage + 1u) % 4u);   /* canción › interpretación › primeros pasos › acerca de */
+                pu.gpage = (uint8_t)((pu.gpage + 1u) % 5u);   /* canción › interpretación › primeros pasos › teclas (0.53) › acerca de */
             else {
                 pb.seq = pb.rec = 0;
                 pu.scr = PB_GLO;

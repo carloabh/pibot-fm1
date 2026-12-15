@@ -161,6 +161,8 @@ T += [['secc. {}','sect. {}'],['{} · base {} por acorde','{} · base {} per cho
 add({  # (0.52) REC TIEMPO
 'REC TIEMPO':'REC TIME','blanca: acorde nuevo en su corchea':'white key: new chord on its eighth','PLAY: cuenta y graba a tiempo':'PLAY: counts in, records in time',
 'REC o STOP: termina':'REC or STOP: ends','cada acorde dura hasta el siguiente':'each chord lasts until the next'})
+add({  # (0.53) GLO teclas: la ayuda memoria del teclado
+'teclas':'keys','sus4':'sus4','sus2':'sus2','inv1':'inv1','inv2':'inv2','prestado':'borrowed'})
 T += [['cuenta: {}','count-in: {}'],['grabando · compás {}','recording · bar {}']]
 T += [['filtro fijo de {}','fixed filter for {}'],['de fábrica: {}','factory: {}'],['OCT+ a la canción, tras parte {}','OCT+ to the song, after part {}']]
 json.dump({'_doc':'Textos de pantalla de πbot (prototipo y firmware). El código escribe en español; se traduce al dibujar. words: texto entero (o "pantalla|texto" cuando cambia según la pantalla). templates: [español, inglés], {} = parte variable, que a su vez se traduce.',
