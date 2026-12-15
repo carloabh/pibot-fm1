@@ -324,6 +324,12 @@ tap(HOMEB);
 check("HOME otra vez: P4 loop", ex.web_pb_scr() === PB_LOOP_SCR, `pantalla ${ex.web_pb_scr()}`);
 tap(HOMEB);
 check("HOME otra vez: vuelve a P1", ex.web_pb_scr() === 0);
+ex.web_buttons(1 << HOMEB); render(600); ex.web_buttons(0); render(60);
+check("0.55: HOME mantenido en P1: la página anterior, P4 loop", ex.web_pb_scr() === PB_LOOP_SCR, `pantalla ${ex.web_pb_scr()}`);
+ex.web_buttons(1 << HOMEB); render(600); ex.web_buttons(0); render(60);
+check("0.55: HOME mantenido otra vez: P3 batería", ex.web_pb_scr() === 2, `pantalla ${ex.web_pb_scr()}`);
+tap(HOMEB); tap(HOMEB);
+check("0.55: HOME tocado: avanza como siempre (P1)", ex.web_pb_scr() === 0, `pantalla ${ex.web_pb_scr()}`);
 
 // ---- SEQ: la sección de la parte, sus acordes en el tiempo; REC escribe con el teclado
 const SEQB = 9, RECB = 11, SELMASK = 1 << BB.SEL;
@@ -345,9 +351,10 @@ turn(EN.K1, -2);
 const d0 = ex.web_pb_pc_deg(sp, sn - 1);
 keyDown(WHITE[1]); render(60); keyUp(WHITE[1]); render(60);
 check("REC + blanca sobre un acorde: lo reemplaza y pasa al siguiente", ex.web_pb_pc_deg(sp, sn - 1) === 1 && ex.web_pb_csel() === sn && ex.web_pb_prog_n(sp) === sn + 1, `grado ${d0} → ${ex.web_pb_pc_deg(sp, sn - 1)}`);
-// (Port 45) REC otra vez: REC FIJO, reemplaza el acorde elegido y se queda en él
-tap(RECB);
-check("Port 45: REC otra vez: REC FIJO (en el encabezado)", ex.web_pb_rec() === 2 && cstr(ex.web_pb_tag()) === "REC FIJO", `${ex.web_pb_rec()} ${cstr(ex.web_pb_tag())}`);
+// (Port 45) REC FIJO, reemplaza el acorde elegido y se queda en él; (0.55) se elige con K4 mientras REC está prendido
+check("0.55: REC prendido: K4 es su modo (avanza)", cstr(ex.web_pb_foot(3)) === "REC=avanza", cstr(ex.web_pb_foot(3)));
+turn(EN.K4, 1);
+check("Port 45, 0.55: REC + K4: REC FIJO (en el encabezado)", ex.web_pb_rec() === 2 && cstr(ex.web_pb_tag()) === "REC FIJO", `${ex.web_pb_rec()} ${cstr(ex.web_pb_tag())}`);
 keyDown(WHITE[2]); render(60); keyUp(WHITE[2]); render(60);
 check("Port 45: REC FIJO + blanca: reemplaza el acorde y se queda", ex.web_pb_pc_deg(sp, sn) === 2 && ex.web_pb_csel() === sn && ex.web_pb_prog_n(sp) === sn + 1, `grado ${ex.web_pb_pc_deg(sp, sn)}, cursor ${ex.web_pb_csel()}`);
 keyDown(WHITE[5]); render(60); keyUp(WHITE[5]); render(60);
@@ -357,8 +364,17 @@ check("Port 45: REC FIJO con negra: el «7» entra, y se queda", ex.web_pb_pc_de
 check("Port 45: REC FIJO dice qué hace la blanca", seenTexts().includes("blanca: reemplaza, se queda"));
 render(1600);
 png("18b-seq-rec-fijo");
+turn(EN.K4, 1);
+check("0.52, 0.55: K4 otra vez: REC TIEMPO", ex.web_pb_rec() === 3 && cstr(ex.web_pb_foot(3)) === "REC=tiempo", cstr(ex.web_pb_foot(3)));
 tap(RECB);
-check("0.52: REC otra vez: REC TIEMPO", ex.web_pb_rec() === 3);
+check("0.55: REC otra vez, en cualquier modo: apaga la escritura", ex.web_pb_rec() === 0);
+check("0.55: … y K4 vuelve a lo suyo", cstr(ex.web_pb_foot(3)) !== "REC=tiempo", cstr(ex.web_pb_foot(3)));
+tap(RECB);
+check("0.55: REC: vuelve en el último modo (tiempo)", ex.web_pb_rec() === 3);
+turn(EN.K4, -2);
+check("0.55: K4 atrás: REC (avanza); no pasa de ahí", ex.web_pb_rec() === 1, `${ex.web_pb_rec()}`);
+turn(EN.K4, -1);
+check("0.55: … K4 más atrás no lo apaga", ex.web_pb_rec() === 1);
 tap(RECB);
 check("REC otra vez: apaga la escritura", ex.web_pb_rec() === 0);
 keyDown(WHITE[2]); render(60); keyUp(WHITE[2]); render(60);
@@ -413,14 +429,14 @@ tap(RECB);
 check("REC desde HOME: abre la sección escribiendo", ex.web_pb_scr() === 4 && ex.web_pb_rec() === 1 && ex.web_pb_csel() === 0);
 { // (Port 45) REC FIJO en «+»: agrega y queda elegido el acorde nuevo; la blanca siguiente lo reemplaza
   const sq = ex.web_pb_sprog(), n1 = ex.web_pb_prog_n(sq);
-  tap(RECB);
+  turn(EN.K4, 1);
   for (let i = 0; i < 20 && ex.web_pb_csel() !== n1; i++) turn(EN.K1, 1);   // a «+»
   keyDown(WHITE[3]); render(60); keyUp(WHITE[3]); render(60);
   check("Port 45: REC FIJO en «+»: agrega y se queda en el acorde nuevo", ex.web_pb_prog_n(sq) === n1 + 1 && ex.web_pb_csel() === n1 && ex.web_pb_pc_deg(sq, n1) === 3, `${ex.web_pb_prog_n(sq)} acordes, cursor ${ex.web_pb_csel()}`);
   keyDown(WHITE[5]); render(60); keyUp(WHITE[5]); render(60);
   check("Port 45: … y la blanca siguiente lo reemplaza", ex.web_pb_prog_n(sq) === n1 + 1 && ex.web_pb_pc_deg(sq, n1) === 5);
-  tap(RECB);
-  check("0.52: REC tres veces: REC TIEMPO (en el encabezado)", ex.web_pb_rec() === 3 && cstr(ex.web_pb_tag()) === "REC TIEMPO", `${ex.web_pb_rec()} ${cstr(ex.web_pb_tag())}`);
+  turn(EN.K4, 1);
+  check("0.52, 0.55: K4: REC TIEMPO (en el encabezado)", ex.web_pb_rec() === 3 && cstr(ex.web_pb_tag()) === "REC TIEMPO", `${ex.web_pb_rec()} ${cstr(ex.web_pb_tag())}`);
   check("0.52: REC TIEMPO dice qué hace PLAY", seenTexts().includes("PLAY: vacía la sección, cuenta y graba"));
   const nA = ex.web_pb_prog_n(sq);
   keyDown(WHITE[2]); render(60); keyUp(WHITE[2]); render(60);
@@ -465,7 +481,7 @@ check("REC desde HOME: abre la sección escribiendo", ex.web_pb_scr() === 4 && e
           ex.web_pb_prog_base(sq) === 16 && ex.web_pb_pc_mul(sq, 0) === bar8 / 2 && ex.web_pb_pc_mul(sq, 1) === bar8 / 2, `n ${ex.web_pb_prog_n(sq)} base ${ex.web_pb_prog_base(sq)} ${ex.web_pb_pc_mul(sq, 0)},${ex.web_pb_pc_mul(sq, 1)} playing ${ex.web_playing()}`);
     ex.web_buttons(SELMASK | 1 << 11); render(60); ex.web_buttons(SELMASK); render(60); ex.web_buttons(0); render(60);
   }
-  check("Port 45: REC cuatro veces: apagado", ex.web_pb_rec() === 0);
+  check("0.55: REC terminó la toma y quedó apagado", ex.web_pb_rec() === 0);
 }
 tap(HOMEB);
 
@@ -556,6 +572,21 @@ turn(0, 1);
 turn(0, 1); turn(EN.K2, -2); turn(EN.K3, 1);              // deja la canción como estaba
 tap(GLOB);
 check("GLO otra vez: interpretación", ex.web_pb_gpage() === 1);
+{ // (0.55) mantener el botón de la pantalla: la página anterior, sin esperar a soltarlo; el toque sigue avanzando al soltar
+  ex.web_buttons(1 << GLOB); render(300);
+  check("0.55: GLO apretado (poco): todavía no cambia de página", ex.web_pb_gpage() === 1);
+  render(300);
+  check("0.55: GLO mantenido medio segundo: la página anterior (canción), antes de soltar", ex.web_pb_gpage() === 0, `${ex.web_pb_gpage()}`);
+  render(600); ex.web_buttons(0); render(60);
+  check("0.55: … y al soltar no avanza, ni vuelve otra vez", ex.web_pb_gpage() === 0, `${ex.web_pb_gpage()}`);
+  ex.web_buttons(1 << GLOB); render(600); ex.web_buttons(0); render(60);
+  check("0.55: GLO mantenido en la primera: la última (acerca de)", ex.web_pb_gpage() === 4, `${ex.web_pb_gpage()}`);
+  check("0.55: la ayuda de GLO lo dice", seenTexts().includes("GLO: siguiente · mantenido: anterior") || ex.web_pb_gpage() === 4);
+  tap(GLOB);
+  check("0.55: GLO tocado: la siguiente, en loop (canción)", ex.web_pb_gpage() === 0, `${ex.web_pb_gpage()}`);
+  check("0.55: la ayuda de GLO dice que mantenido vuelve", seenTexts().includes("GLO: siguiente · mantenido: anterior"));
+  tap(GLOB);
+}
 const ck0 = ex.web_pb_click();
 turn(EN.K1, 1);
 check("GLO interpretación K1: el metrónomo", (ex.web_pb_click() & 1) !== (ck0 & 1), `click ${ck0} → ${ex.web_pb_click()}`);

@@ -82,7 +82,8 @@ static struct {
     uint8_t mel, lock, shift, shift_used, ped_tonic, ped_toast;
     int8_t oct;                              /* octava de la melodía, -2..+2 */
     uint8_t melnote[27];                     /* la nota que suena por tecla (0: ninguna) */
-    uint8_t seq, seqnew, sprog, rec, full;   /* full: REC no pudo agregar (máximo 16 acordes); rec: 0, 1 REC, 2 FIJO */
+    uint8_t seq, seqnew, sprog, rec, full;   /* full: REC no pudo agregar (máximo 16 acordes); rec: 0, 1 REC, 2 FIJO, 3 TIEMPO */
+    uint8_t recm;                            /* (0.55) el último modo de REC (0 = REC), el que vuelve con su toque */
     int8_t csel;                             /* -1 la sección, 0..n-1 un acorde, n "+" */
     uint32_t ord;                            /* las blancas apretadas, en orden */
     /* el metrónomo y la cuenta de entrada (GLO): los hace πbot con el clic de Skiff (click.c click_req), con los tiempos
@@ -137,6 +138,7 @@ static void pb_chord(uint8_t white, pv_chord *c)
 
 #define PB_REC_FIX 2u                        /* (Port 45) pb.rec: REC FIJO, reemplaza sin avanzar */
 #define PB_REC_TIME 3u                       /* (0.52) pb.rec: REC TIEMPO, graba cuándo se toca cada acorde */
+static uint32_t pb_rec_mode(void) { return pb.recm >= 1u && pb.recm <= PB_REC_TIME ? pb.recm : 1u; }   /* (0.55) */
 /* (0.52) la toma de REC TIEMPO: con PLAY cuenta (al menos un compás) y graba, con el metrónomo, cuándo empieza cada
  * acorde, ajustado a la corchea. Cada uno dura hasta el siguiente; el último, hasta el final del compás en que se paró.
  * La sección queda con tiempos exactos (PV_PG_EXACT): la métrica no los mueve. REC, STOP o el acorde 17 terminan; si no

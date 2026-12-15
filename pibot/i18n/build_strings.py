@@ -145,7 +145,7 @@ T = [
 ]
 W.update({'ALGORITHM variante':'ALGORITHM variant','SEL+ALGORITHM fábrica':'SEL+ALGORITHM factory','SELECT drive':'SELECT drive','SELECT macros':'SELECT macros',
 'SELECT filtro':'SELECT filter','drive':'drive','FM 2 op.':'FM 2 op.','FM 6 op. · alg. 5':'FM 6 op. · alg. 5','síntesis':'synthesis','muestras · Knight':'samples · Knight','instr.':'instr.','nombre':'names',
-'GLO otra vez: siguiente página':'GLO again: next page','pulsos por minuto de toda la canción':'beats per minute, whole song','sube o baja toda la canción':'moves the whole song up or down',
+'GLO otra vez: siguiente página':'GLO again: next page','GLO: siguiente · mantenido: anterior':'GLO: next · held: previous','avanza':'moves on','pulsos por minuto de toda la canción':'beats per minute, whole song','sube o baja toda la canción':'moves the whole song up or down',
 'repite: vuelve al inicio · detiene: para':'repeats: back to start · stops: ends','compases de cuenta antes de sonar':'count-in bars before playing','cómo se escriben los acordes':'how chords are spelled',
 'pulsos por compás de la canción':'beats per bar','clic en cada pulso':'click on every beat','la melodía no sale de la escala':'melody stays in the scale','canal MIDI de los acordes':'MIDI channel for chords',
 'canal MIDI de la melodía':'MIDI channel for melody','corre el teclado de la melodía':'shifts the melody keyboard','dibujo en pantalla mientras suena':'drawing on screen while playing','idioma de la pantalla':'screen language',
