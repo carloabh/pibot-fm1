@@ -358,6 +358,8 @@ check("Port 45: REC FIJO dice qué hace la blanca", seenTexts().includes("blanca
 render(1600);
 png("18b-seq-rec-fijo");
 tap(RECB);
+check("0.52: REC otra vez: REC TIEMPO", ex.web_pb_rec() === 3);
+tap(RECB);
 check("REC otra vez: apaga la escritura", ex.web_pb_rec() === 0);
 keyDown(WHITE[2]); render(60); keyUp(WHITE[2]); render(60);
 check("sin REC la blanca sólo suena", ex.web_pb_prog_n(sp) === sn + 1 && ex.web_pb_pc_deg(sp, sn) === 4);
@@ -417,7 +419,50 @@ check("REC desde HOME: abre la sección escribiendo", ex.web_pb_scr() === 4 && e
   keyDown(WHITE[5]); render(60); keyUp(WHITE[5]); render(60);
   check("Port 45: … y la blanca siguiente lo reemplaza", ex.web_pb_prog_n(sq) === n1 + 1 && ex.web_pb_pc_deg(sq, n1) === 5);
   tap(RECB);
-  check("Port 45: REC tres veces: apagado", ex.web_pb_rec() === 0);
+  check("0.52: REC tres veces: REC TIEMPO (en el encabezado)", ex.web_pb_rec() === 3 && cstr(ex.web_pb_tag()) === "REC TIEMPO", `${ex.web_pb_rec()} ${cstr(ex.web_pb_tag())}`);
+  check("0.52: REC TIEMPO dice qué hace PLAY", seenTexts().includes("PLAY: cuenta y graba a tiempo"));
+  const nA = ex.web_pb_prog_n(sq);
+  keyDown(WHITE[2]); render(60); keyUp(WHITE[2]); render(60);
+  check("0.52: REC TIEMPO sin PLAY: la blanca no escribe", ex.web_pb_prog_n(sq) === nA);
+  { // la toma: PLAY cuenta (al menos un compás) y graba en corcheas; el último acorde, hasta el final del compás
+    const s16 = 15000 / (ex.web_pb_bpm() & 255), e8 = 2 * s16, bar8 = ex.web_pb_prog_meter(sq) === 0 ? 8 : 6;
+    ex.web_pb_undo_clear();
+    ex.web_buttons(1 << B.PLAY); render(20); ex.web_buttons(0);
+    const c0 = ex.web_pb_tk() >> 8;
+    check("0.52: PLAY: cuenta, con la sección vacía", (ex.web_pb_tk() & 255) === 1 && ex.web_pb_prog_n(sq) === 0 && seenTexts().some((x) => x.startsWith("cuenta: ")), `${ex.web_pb_tk() & 255}`);
+    let w = 0;
+    while ((ex.web_pb_tk() & 255) === 1 && w < 20000) { render(5); w += 5; }
+    check("0.52: … y después graba, con el metrónomo", (ex.web_pb_tk() & 255) === 2 && (ex.web_pb_tk() >> 8) - c0 >= 4, `${w} ms, ${(ex.web_pb_tk() >> 8) - c0} clics`);
+    let t = 0;                                                   // ms desde el comienzo de la toma (± 5 ms)
+    const at = (ms) => { if (ms > t) render(ms - t); t = Math.max(t, ms); };
+    at(e8 * 1 - 20); keyDown(WHITE[0]); render(40); keyUp(WHITE[0]); t += 40;            // corchea 1, un poco antes
+    at(e8 * 5 + 30); keyDown(WHITE[3]); render(40); keyUp(WHITE[3]); t += 40;            // corchea 5, un poco después
+    at(e8 * 6 + 0.3 * s16); keyDown(WHITE[4]); render(20); keyUp(WHITE[4]); t += 20;     // corchea 6…
+    at(e8 * 6 + 0.7 * s16); keyDown(WHITE[5]); render(20); keyUp(WHITE[5]); t += 20;     // … la misma: la reemplaza
+    check("0.52: grabando, el acorde crece y el encabezado dice el compás", seenTexts().includes("grabando · compás 1"));
+    png("20b-seq-rec-tiempo");
+    at(e8 * (bar8 + 3)); ex.web_buttons(1 << B.PLAY); render(20); ex.web_buttons(0); render(200);
+    const ds = [0, 1, 2, 3].map((i) => ex.web_pb_pc_mul(sq, i)), ncs = [0, 1, 2, 3].map((i) => (ex.web_pb_pc_deg(sq, i) >> 4) & 3);
+    const dg = [1, 2, 3].map((i) => ex.web_pb_pc_deg(sq, i) & 7);
+    check("0.52: STOP termina: silencio, I, IV, VI; en corcheas, el último hasta el final del compás 2", ex.web_pb_prog_n(sq) === 4 && (ex.web_pb_tk() & 255) === 0 && ex.web_pb_prog_base(sq) === 8 &&
+          ds.join() === `1,4,1,${2 * bar8 - 6}` && ncs.join() === "2,0,0,0" && dg.join() === "0,3,5", `n ${ex.web_pb_prog_n(sq)}, base ${ex.web_pb_prog_base(sq)}, ${ds.join()} · ${ncs.join()} · ${dg.join()}`);
+    check("0.52: la sección queda con tiempos exactos", ex.web_pb_prog_flags(sq) === 1 && ex.web_playing() === 0);
+    check("0.52: toda la toma es un paso del deshacer", ex.web_pb_undo_n() === 1, `${ex.web_pb_undo_n()}`);
+    ex.web_buttons(SELMASK | 1 << 11); render(60); ex.web_buttons(SELMASK); render(60); ex.web_buttons(0); render(60);
+    check("0.52: SEL + REC: la sección vuelve a como estaba", ex.web_pb_prog_n(sq) === nA && ex.web_pb_prog_flags(sq) === 0, `${ex.web_pb_prog_n(sq)}`);
+    // en compases enteros la base sube: dos acordes de un compás, base 16 (un compás) y ×1
+    ex.web_buttons(1 << B.PLAY); render(20); ex.web_buttons(0);
+    while ((ex.web_pb_tk() & 255) === 1) render(5);
+    t = 0;
+    keyDown(WHITE[1]); render(30); keyUp(WHITE[1]); t += 30;
+    at(e8 * bar8 - 10); keyDown(WHITE[4]); render(30); keyUp(WHITE[4]); t += 30;
+    at(e8 * (bar8 + 2)); tap(RECB);
+    render(300);
+    check("0.52: REC termina la toma; compases enteros: base de un compás", ex.web_pb_rec() === 0 && ex.web_pb_prog_n(sq) === 2 && ex.web_playing() === 0 &&
+          ex.web_pb_prog_base(sq) === 16 && ex.web_pb_pc_mul(sq, 0) === bar8 / 2 && ex.web_pb_pc_mul(sq, 1) === bar8 / 2, `n ${ex.web_pb_prog_n(sq)} base ${ex.web_pb_prog_base(sq)} ${ex.web_pb_pc_mul(sq, 0)},${ex.web_pb_pc_mul(sq, 1)} playing ${ex.web_playing()}`);
+    ex.web_buttons(SELMASK | 1 << 11); render(60); ex.web_buttons(SELMASK); render(60); ex.web_buttons(0); render(60);
+  }
+  check("Port 45: REC cuatro veces: apagado", ex.web_pb_rec() === 0);
 }
 tap(HOMEB);
 

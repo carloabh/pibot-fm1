@@ -742,7 +742,7 @@ static const char *pb_head_tag(uint16_t *c)
     *c = PB_RGB(0x2E, 0x7D, 0x6B);
     if (pb.rec || (pls.rec && pu.scr == PB_LOOP)) {    /* (Port 30) también REC del loop */
         *c = PB_RGB(0xE2, 0x4B, 0x4A);
-        return pb.rec == PB_REC_FIX && pu.scr == PB_SEQ ? "REC FIJO" : "REC";   /* (Port 45) */
+        return pu.scr != PB_SEQ ? "REC" : pb.rec == PB_REC_FIX ? "REC FIJO" : pb.rec == PB_REC_TIME ? "REC TIEMPO" : "REC";
     }
     if (pu.scr == PB_PAR && pu.pfam == PB_LFO)
         return pb_itag(LT[pb_lfo[pu.ppage & 1u].tgt % 4u], c);
@@ -1498,6 +1498,24 @@ static void pb_dashed(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
 }
 
 static uint32_t pb_meter_mute(uint32_t prog, char *b, uint32_t full);
+/* (0.52) REC TIEMPO en SEQ: lista para PLAY, contando o grabando (en qué compás) */
+static void pb_seq_take(char *b, char *t)
+{
+    int32_t k = pb_tk.t16 - 1, bar = pv_meter_bar(pb_meter()), click = (int32_t)pb_click_len();
+    if (pb_tk.on == 1u) {
+        strcpy(b, "cuenta: ");
+        pb_num((uint32_t)((-k + click - 1) / click), b + strlen(b));
+    } else if (pb_tk.on) {
+        strcpy(b, "grabando · compás ");
+        pb_num((uint32_t)(k / bar + 1), b + strlen(b));
+    } else
+        strcpy(b, "REC TIEMPO");
+    pb_clip(8, 128, &AF_M, b, pb_tk.on ? PB_RED : PB_INK, PB_BG, 224);
+    pb_text(8, 146, &AF_S, pb_tk.on ? "blanca: acorde nuevo en su corchea" : "PLAY: cuenta y graba a tiempo", PB_RED, PB_BG,
+            'l');
+    strcpy(t, pb_tk.on ? "REC o STOP: termina" : "cada acorde dura hasta el siguiente");
+    pb_text(8, 162, &AF_S, t, PB_GRAY, PB_BG, 'l');
+}
 static void pb_draw_seq(void)
 {
     const pv_prog *P;
@@ -1574,7 +1592,9 @@ static void pb_draw_seq(void)
     pb_dashed(ax, y0, 22, h, sel >= (int32_t)n ? 0xFFFFu : PB_RGB(0x5f, 0x5e, 0x5a));
     pb_text(ax + 11, y0 + 29, &AF_M, "+", sel >= (int32_t)n ? 0xFFFFu : PB_RGB(0x5f, 0x5e, 0x5a), PB_BG, 'c');
     /* lo elegido */
-    if (sel == -1) {
+    if (pb.rec == PB_REC_TIME)                            /* (0.52) REC TIEMPO: la toma */
+        pb_seq_take(b, t);
+    else if (sel == -1) {
         if (pu.bdup) {
             strcpy(b, "¿duplicar ");
             strcat(b, P->name);
@@ -4553,6 +4573,7 @@ static uint32_t pb_signature(void)
     PB_MIX(pu.kill);
     PB_MIX(pu.add);
     PB_MIX(pb.seq | pb.seqnew << 1 | pb.rec << 6 | pu.ckill << 3 | pu.bdup << 4 | pu.bkill << 5);
+    PB_MIX(pb_tk.on ? (uint32_t)pb_tk.on | (uint32_t)(pb_tk.t16 + 4096) << 2 : 0u);   /* (0.52) la toma */
     PB_MIX(pb.sprog);
     PB_MIX(pb.csel);
     PB_MIX(pu.addrole);
@@ -4692,11 +4713,18 @@ static int pb_undo_uses(uint32_t s)
  * por REC), lo de antes se guarda */
 static void pb_undo_frame(void)
 {
-    if (!memcmp(&pb_undo_prev, &pb.song, sizeof pb.song) && !pl_keys_changed())
+    int ch = memcmp(&pb_undo_prev, &pb.song, sizeof pb.song) || pl_keys_changed();
+    if (pb_tk.ustep == 2u && !pb_tk.on && !ch)    /* (0.52) la toma de REC TIEMPO terminó: un solo paso */
+        pb_tk.ustep = 0;
+    if (!ch)
         return;
-    if (!(pu_u.tag == pu_u.last && fm1_ms - pu_u.t < 1500u))
+    if (pb_tk.ustep != 2u && (pb_tk.ustep || !(pu_u.tag == pu_u.last && fm1_ms - pu_u.t < 1500u)))
         pb_undo_push(0)->u.song = pb_undo_prev;
-    pu_u.last = pu_u.tag;
+    if (pb_tk.ustep) {
+        pb_tk.ustep = pb_tk.on ? 2u : 0u;
+        pu_u.last = 0;
+    } else
+        pu_u.last = pu_u.tag;
     pu_u.t = fm1_ms;
     pb_undo_prev = pb.song;
     pl_keys_sync();
@@ -5536,7 +5564,9 @@ static void pibot_input(void)
             else if (pu.scr == PB_SEQ && pb.seqnew)
                 pb_toast("primero crea la sección: OCT+");
             else if (pu.scr == PB_SEQ) {
-                pb.rec = (uint8_t)((pb.rec + 1u) % 3u);   /* (Port 45) apagado → REC → REC FIJO → apagado */
+                pb.rec = (uint8_t)((pb.rec + 1u) % 4u);   /* (Port 45, 0.52) apagado → REC → REC FIJO → REC TIEMPO */
+                if (pb.rec == PB_REC_TIME && pb.playing)
+                    pb_stop_now();                /* (0.52) el próximo PLAY cuenta y graba */
                 if (pb.rec && pb.csel < 0)
                     pb.csel = 0;
                 if (pb.rec && pb.mel)

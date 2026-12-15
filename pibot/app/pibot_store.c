@@ -106,6 +106,7 @@ static int pb_song_ok(pv_song *s)
             P->meter = s->meter < PV_NMETER ? s->meter : PV_M44;
         if (P->arp >= PV_NARP)
             P->arp = 0;
+        P->flags &= PV_PG_MASK;                  /* (0.52) tiempos exactos (REC TIEMPO) */
         for (i = 0; i < P->n; i++)
             if (P->ch[i].arp > PV_NARP)
                 P->ch[i].arp = 0;

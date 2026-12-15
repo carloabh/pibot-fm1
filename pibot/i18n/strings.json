@@ -706,7 +706,12 @@
   "una vez": "once",
   "sin usar": "unused",
   "secc. {}": "sect. {}",
-  "K1: la manera que editas": "K1: the way you edit"
+  "K1: la manera que editas": "K1: the way you edit",
+  "REC TIEMPO": "REC TIME",
+  "blanca: acorde nuevo en su corchea": "white key: new chord on its eighth",
+  "PLAY: cuenta y graba a tiempo": "PLAY: counts in, records in time",
+  "REC o STOP: termina": "REC or STOP: ends",
+  "cada acorde dura hasta el siguiente": "each chord lasts until the next"
  },
  "templates": [
   [
@@ -1036,6 +1041,14 @@
   [
    "{} · base {} por acorde",
    "{} · base {} per chord"
+  ],
+  [
+   "cuenta: {}",
+   "count-in: {}"
+  ],
+  [
+   "grabando · compás {}",
+   "recording · bar {}"
   ],
   [
    "filtro fijo de {}",

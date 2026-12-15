@@ -76,7 +76,10 @@ typedef struct {
     pv_chord ch[PV_MAX_CHORDS];
     uint8_t  meter;       /* (0.49) la métrica de la sección: PV_M44, PV_M34, PV_M68 */
     uint8_t  arp;         /* (0.49) cómo se tocan sus acordes: 0..PV_NARP-1 = la manera A..L */
+    uint8_t  flags;       /* (0.52) PV_PG_*                                                   */
 } pv_prog;
+#define PV_PG_EXACT 0x01  /* (0.52) los largos son semicorcheas reales, sin ajustarlos a la métrica (REC TIEMPO) */
+#define PV_PG_MASK  0x01
 
 /* Estructura: una parte pone una progresión en un lugar, con tonalidad propia */
 typedef struct {

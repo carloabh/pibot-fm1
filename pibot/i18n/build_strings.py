@@ -158,6 +158,10 @@ add({  # (Port 41) EDIT P5, la mezcla
 add({  # (0.48-0.50) el acorde en el encabezado; el compás de cada sección; las 12 maneras del ARP
 'charleston':'charleston','tresillo':'tresillo','hemiola':'hemiola','contratiempo':'offbeat','2 y 4':'2 and 4','2 y 3':'2 and 3','2º pulso':'2nd pulse','bossa':'bossa','clave':'clave','campana':'bell','galope':'gallop','sincopado':'syncopated','Toque':'Style','Manera':'Way','una vez':'once','sin usar':'unused','secc. {}':'sect. {}','K1: la manera que editas':'K1: the way you edit'})
 T += [['secc. {}','sect. {}'],['{} · base {} por acorde','{} · base {} per chord']]
+add({  # (0.52) REC TIEMPO
+'REC TIEMPO':'REC TIME','blanca: acorde nuevo en su corchea':'white key: new chord on its eighth','PLAY: cuenta y graba a tiempo':'PLAY: counts in, records in time',
+'REC o STOP: termina':'REC or STOP: ends','cada acorde dura hasta el siguiente':'each chord lasts until the next'})
+T += [['cuenta: {}','count-in: {}'],['grabando · compás {}','recording · bar {}']]
 T += [['filtro fijo de {}','fixed filter for {}'],['de fábrica: {}','factory: {}'],['OCT+ a la canción, tras parte {}','OCT+ to the song, after part {}']]
 json.dump({'_doc':'Textos de pantalla de πbot (prototipo y firmware). El código escribe en español; se traduce al dibujar. words: texto entero (o "pantalla|texto" cuando cambia según la pantalla). templates: [español, inglés], {} = parte variable, que a su vez se traduce.',
            'words':W,'templates':T}, open(os.path.join(os.path.dirname(__file__),'strings.json'),'w'), ensure_ascii=False, indent=1)

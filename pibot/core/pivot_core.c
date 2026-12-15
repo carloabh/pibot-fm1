@@ -411,14 +411,25 @@ void pv_song_set_meter(pv_song *s, int meter) {
     s->meter = (uint8_t)meter;
     for (int i = 0; i < PV_MAX_PROGS; i++) s->prog[i].meter = (uint8_t)meter;
 }
+/* (0.52) una sección con tiempos exactos: cada acorde dura base × mul / 4 semicorcheas reales, sin ajustar */
+static int layout_exact(const pv_prog *p, int n, uint16_t *st) {
+    st[0] = 0;
+    for (int i = 0; i < n; i++) {
+        uint16_t m = p->ch[i].mul ? p->ch[i].mul : 4, l = (uint16_t)((p->base * m + 2) / 4);
+        st[i + 1] = (uint16_t)(st[i] + (l ? l : 1));
+    }
+    return st[n];
+}
 uint16_t pv_chord_steps(int meter, const pv_prog *p, int i) {
     uint16_t st[PV_MAX_CHORDS + 1];
     if (i < 0 || i >= p->n) return 1;
-    pv_layout(meter, p->base, p->ch, i + 1, st);
+    if (p->flags & PV_PG_EXACT) layout_exact(p, i + 1, st);
+    else pv_layout(meter, p->base, p->ch, i + 1, st);
     return (uint16_t)(st[i + 1] - st[i]);
 }
 uint16_t pv_prog_steps(int meter, const pv_prog *p) {
     uint16_t st[PV_MAX_CHORDS + 1];
+    if (p->flags & PV_PG_EXACT) return (uint16_t)layout_exact(p, p->n, st);
     return (uint16_t)pv_layout(meter, p->base, p->ch, p->n, st);
 }
 
@@ -492,7 +503,7 @@ int pv_prog_add(pv_song *s, uint8_t role) {
     if (s->nprog >= PV_MAX_PROGS) return -1;
     pv_prog *p = &s->prog[s->nprog];
     p->role = role; p->base = 16; p->n = 0;
-    p->meter = s->meter < PV_NMETER ? s->meter : PV_M44; p->arp = 0;   /* (0.49) */
+    p->meter = s->meter < PV_NMETER ? s->meter : PV_M44; p->arp = 0; p->flags = 0;   /* (0.49, 0.52) */
     for (int i = 0; i < PV_MAX_CHORDS; i++) p->ch[i].arp = 0;           /* (0.50) nada de una sección anterior */
     s->nprog++;
     autoname(s, s->nprog - 1);

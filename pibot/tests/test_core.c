@@ -437,6 +437,12 @@ int main(void) {
         CHECK(na >= 0 && sx.prog[na].meter == sx.meter && sx.prog[na].arp == 0, "sección nueva: la métrica de la canción, manera A");
         sx.meter = PV_M68; na = pv_prog_variant(&sx, p0);
         CHECK(na >= 0 && sx.prog[na].meter == PV_M34, "copiar una sección copia su métrica");
+        /* (0.52) tiempos exactos: en 3/4 un acorde puede empezar en el «y» (6 semicorcheas), sin ajustarse al tiempo */
+        { pv_prog ex = sx.prog[p0]; ex.base = 2; ex.n = 2; ex.ch[0].mul = 12; ex.ch[1].mul = 12;
+          int a = pv_chord_steps(PV_M34, &ex, 0), b = pv_prog_steps(PV_M34, &ex);
+          ex.flags = PV_PG_EXACT;
+          int c = pv_chord_steps(PV_M34, &ex, 0), d = pv_prog_steps(PV_M34, &ex);
+          CHECK(a != 6 && c == 6 && d == 12, "tiempos exactos en 3/4: %d (ajustado %d), vuelta %d (%d)", c, a, d, b); }
     }
 
     /* teclas de color */

@@ -136,6 +136,113 @@ static void pb_chord(uint8_t white, pv_chord *c)
 }
 
 #define PB_REC_FIX 2u                        /* (Port 45) pb.rec: REC FIJO, reemplaza sin avanzar */
+#define PB_REC_TIME 3u                       /* (0.52) pb.rec: REC TIEMPO, graba cuándo se toca cada acorde */
+/* (0.52) la toma de REC TIEMPO: con PLAY cuenta (al menos un compás) y graba, con el metrónomo, cuándo empieza cada
+ * acorde, ajustado a la corchea. Cada uno dura hasta el siguiente; el último, hasta el final del compás en que se paró.
+ * La sección queda con tiempos exactos (PV_PG_EXACT): la métrica no los mueve. REC, STOP o el acorde 17 terminan; si no
+ * se tocó nada, la sección vuelve a como estaba. Toda la toma es un paso del deshacer (undo) */
+static struct {
+    uint8_t on;                              /* 0 no, 1 la cuenta, 2 grabando */
+    uint8_t prog, ustep;                     /* la sección; el deshacer: 1 por guardar el paso, 2 ya guardado */
+    int32_t t16;                             /* la próxima semicorchea (desde el comienzo; negativas: la cuenta) */
+    uint32_t acc, s16;                       /* muestras desde la última semicorchea; las de una */
+    uint16_t on8;                            /* dónde empezó el último acorde, en corcheas */
+    uint16_t clk;                            /* los clics del metrónomo (para las pruebas) */
+    pv_prog keep;                            /* la sección como estaba */
+} pb_tk PB_POOL;
+/* ahora, en corcheas desde el comienzo (redondeado: lo tocado un poco antes de la corchea es de ella); -1 en la cuenta */
+static int32_t pb_tk_now8(void)
+{
+    int32_t ps = (pb_tk.t16 - 1) * (int32_t)pb_tk.s16 + (int32_t)pb_tk.acc;
+    return ps < -(int32_t)pb_tk.s16 ? -1 : (ps + (int32_t)pb_tk.s16) / (int32_t)(2u * pb_tk.s16);
+}
+static void pb_tk_end(void)
+{
+    pv_prog *P = &pb.song.prog[pb_tk.prog];
+    if (!pb_tk.on)
+        return;
+    pb_tk.on = 0;
+    if (!P->n) {
+        *P = pb_tk.keep;
+        return;
+    }
+    {   /* el último, hasta el final del compás; luego la base más grande (hasta 16, un compás de 4/4) que los mide */
+        int32_t bar8 = pv_meter_bar(pv_pmeter(P)) / 2, e = pb_tk_now8(), i, ok = 1;
+        if (e < (int32_t)pb_tk.on8 + 1)
+            e = (int32_t)pb_tk.on8 + 1;
+        e = (e + bar8 - 1) / bar8 * bar8 - (int32_t)pb_tk.on8;
+        P->ch[P->n - 1].mul = (uint8_t)(e > 255 ? 255 : e);
+        while (ok && P->base < 16u) {
+            for (i = 0; i < P->n; i++)
+                ok = ok && !(P->ch[i].mul & 1u);
+            if (ok) {
+                for (i = 0; i < P->n; i++)
+                    P->ch[i].mul >>= 1;
+                P->base = (uint8_t)(P->base * 2u);
+            }
+        }
+        pb.csel = 0;
+    }
+}
+/* PLAY en SEQ con REC TIEMPO: la sección se vacía y empieza la cuenta */
+static void pb_tk_start(uint32_t s16)
+{
+    pv_prog *P = &pb.song.prog[pb.sprog];
+    pb_tk.prog = pb.sprog;
+    pb_tk.keep = *P;
+    P->n = 0;
+    P->base = 8;                             /* mul: corcheas (base 8 × mul / 4 = 2 × mul semicorcheas) */
+    P->flags |= PV_PG_EXACT;
+    pb.csel = 0;
+    pb_tk.s16 = s16;
+    pb_tk.t16 = -(int32_t)((pb.countin ? pb.countin : 1u) * (uint32_t)pv_meter_bar(pv_pmeter(P)));
+    pb_tk.acc = s16;                         /* la primera semicorchea (el primer clic), ya */
+    pb_tk.on = 1;
+    pb_tk.ustep = 1;
+    pb.cin_toast = 1;
+}
+/* una blanca durante la toma: un acorde nuevo en su corchea (en la misma corchea, reemplaza al último) */
+static void pb_tk_press(pb_held_t *h)
+{
+    pv_prog *P = &pb.song.prog[pb_tk.prog];
+    int32_t q, i;
+    if (!pb_tk.on || pb.sprog != pb_tk.prog)
+        return;
+    q = pb_tk_now8();
+    if (q < 0)
+        return;
+    if (P->n && q <= (int32_t)pb_tk.on8)
+        i = P->n - 1;
+    else {
+        if (P->n >= PV_MAX_CHORDS) {         /* el 17: termina la toma */
+            pb.full = 1;
+            pb_tk_end();
+            if (song.playing)
+                transport_req = 2;
+            pb.nostart = 1;
+            return;
+        }
+        if (!P->n && q > 0) {                /* antes del primero, silencio */
+            pb_chord(h->white, &P->ch[0]);
+            pv_chord_set_nc(&P->ch[0], PV_NC_SIL);
+            P->ch[0].arp = 0;
+            P->ch[0].mul = (uint8_t)(q > 255 ? 255 : q);
+            P->n = 1;
+        } else if (P->n)
+            P->ch[P->n - 1].mul = (uint8_t)(q - (int32_t)pb_tk.on8 > 255 ? 255 : q - (int32_t)pb_tk.on8);
+        i = P->n++;
+        P->ch[i].mul = 1;
+        pb_tk.on8 = (uint16_t)q;
+    }
+    {
+        uint8_t mul = P->ch[i].mul;
+        pb_chord(h->white, &P->ch[i]);
+        P->ch[i].mul = mul;
+        P->ch[i].arp = 0;
+    }
+    h->rec = (int8_t)i;
+    pb.csel = (int8_t)i;
+}
 /* REC en SEQ (w_rec_append / w_rec_replace del prototipo): sobre un acorde lo reemplaza conservando su duración y pasa
  * al siguiente; sobre "+" agrega al final. (Port 45) REC FIJO (pb.rec 2): no avanza; queda elegido el acorde escrito
  * (sobre "+", el que agregó), para probar otros en el mismo lugar */
@@ -145,6 +252,10 @@ static void pb_rec_write(pb_held_t *h)
     h->rec = -1;
     if (!pb.rec || !pb.seq || pb.seqnew)
         return;
+    if (pb.rec == PB_REC_TIME) {             /* (0.52) sólo durante la toma */
+        pb_tk_press(h);
+        return;
+    }
     if (pb.csel < 0)
         pb.csel = 0;
     if (pb.csel >= P->n) {
@@ -975,6 +1086,50 @@ static void pb_tick(void)
         }
 }
 
+/* (0.52) REC TIEMPO: la toma lleva su reloj, con el metrónomo siempre (también si está apagado en GLO); la sección no
+ * suena, sólo lo que se toca. Devuelve 1 si la toma está corriendo */
+static void pb_tk_stop(void)
+{
+    pb_tk_end();
+    if (song.playing)
+        transport_req = 2;
+    pb.nostart = 1;
+}
+static int pb_tk_block(uint32_t n, uint32_t s16)
+{
+    int want = song.playing && pb.rec == PB_REC_TIME && pb.seq && !pb.seqnew && !pb.nostart;
+    if (!pb_tk.on) {
+        if (!want || pb.playing)
+            return 0;
+        pb_tk_start(s16);
+    } else if (!want || pb.sprog != pb_tk.prog) {
+        pb_tk_stop();
+        return 1;
+    }
+    pb_tk.s16 = s16;
+    pb_tk.acc += n;
+    while (pb_tk.on && pb_tk.acc >= s16) {
+        pv_prog *P = &pb.song.prog[pb_tk.prog];
+        int32_t t = pb_tk.t16++, bar = pv_meter_bar(pv_pmeter(P)), m = (t % bar + bar) % bar;
+        pb_tk.acc -= s16;
+        if (m % (int32_t)pb_click_len() == 0) {
+            click_req = m == 0 ? 2u : 1u;
+            pb_tk.clk++;
+        }
+        if (t < 0)
+            continue;
+        pb_tk.on = 2;
+        if (P->n && !(t & 1)) {              /* el último acorde crece mientras suena */
+            int32_t e = t / 2 - (int32_t)pb_tk.on8 + 1;
+            if (e > 255)
+                pb_tk_stop();
+            else if (e > (int32_t)P->ch[P->n - 1].mul)
+                P->ch[P->n - 1].mul = (uint8_t)e;
+        }
+    }
+    return 1;
+}
+
 /* PLAY y STOP son los de Skiff (song.playing): πbot sigue su transporte */
 static void pb_transport(uint32_t n)
 {
@@ -982,6 +1137,8 @@ static void pb_transport(uint32_t n)
     uint32_t beat = s16 * pb_click_len(), per = (uint32_t)pv_meter_bar(pb_meter()) / pb_click_len();
     if (!song.playing)
         pb.nostart = pb.cin_run = 0;
+    if (pb_tk_block(n, s16))
+        return;
     if (song.playing && !pb.playing && !pb.nostart && pb.countin) {   /* la cuenta de entrada: 1 o 2 compases */
         if (!pb.cin_run) {
             pb.cin_run = 1;
@@ -1098,6 +1255,7 @@ static void pb_stop_now(void)
     }
     pb.nostart = 1;
     pb.cin_run = 0;
+    pb_tk_end();                             /* (0.52) la toma de REC TIEMPO se cierra ya (antes de deshacer, cargar…) */
 }
 
 /* el generador (SAVE P3, genPreview del prototipo): la progresión generada en loop, con un ritmo del estilo; PLAY la

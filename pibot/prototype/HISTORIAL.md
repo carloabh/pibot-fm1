@@ -1344,3 +1344,28 @@ Carlo pidió que el Repite del ARP pueda tener patrones rítmicos, de una lista 
 - **Por oír en el FM-1:** si los ritmos suenan bien con cada sonido; si alguno de 3/4 o 6/8 no convence, se cambia.
 - **Pendiente en el prototipo.**
 - Versión 0.51.
+
+## 0.52: REC TIEMPO, grabar cuándo se toca cada acorde (decidido con Carlo)
+Carlo pidió un modo de grabar en SEQ que registre el tiempo en que se aprieta cada acorde, con metrónomo, en corcheas.
+- **REC en SEQ:** apagado → REC → REC FIJO → **REC TIEMPO** → apagado. El encabezado dice «REC TIEMPO». Al entrar con
+  la canción sonando, se detiene: el próximo PLAY es la toma. Sin PLAY, las blancas sólo suenan.
+- **La toma:** PLAY vacía la sección y cuenta (la entrada de GLO; al menos un compás). Después graba con el metrónomo
+  siempre (aunque esté apagado en GLO); la sección no suena, sólo lo que tocas. Cada blanca empieza un acorde en su
+  corchea (redondeada: un poco antes cuenta para esa corchea); en la misma corchea, reemplaza al anterior. Las negras
+  lo cambian como en REC. Lo tocado antes del primer acorde queda como silencio (N.C.). En pantalla: «cuenta: N»,
+  «grabando · compás N», y el último acorde crece mientras suena.
+- **Termina** con REC, con STOP, con el acorde 17 («máximo 16 acordes») o si cambias de sección. El último acorde dura
+  hasta el final del compás en que paraste. Si no tocaste nada, la sección vuelve a como estaba. Toda la toma es un
+  solo paso de SEL + REC (deshacer).
+- **Tiempos exactos (núcleo):** `pv_prog.flags` con `PV_PG_EXACT`. En una sección así los largos son semicorcheas
+  reales (base × mul / 4), sin ajustarlos a los tiempos de la métrica (`pv_layout` en 3/4 y 6/8 movería los comienzos).
+  La toma queda con base 8 (mul = corcheas) o, si todo cae en negras, base 16. Se puede editar después como cualquier
+  sección. 201 pruebas del núcleo (una nueva: 3/4 exacto).
+- Guardado: `flags` entra en la versión 8 (todavía no publicada); las de antes lo leen en 0.
+- Simulador: `web_pb_tk`, `web_pb_undo_n`, `web_pb_prog_base`, `web_pb_prog_flags`. Pruebas: el ciclo de REC con cuatro
+  pasos; sin PLAY no escribe; PLAY cuenta con la sección vacía y luego graba con clics; silencio 1 · I 4 · IV 1 · VI
+  hasta el final del compás 2 (corcheas), con el reemplazo en la misma corchea; un paso de deshacer que la devuelve;
+  REC termina la toma y detiene; dos acordes de un compás quedan en base 16, ×1.
+- **Por probar en el FM-1:** que la cuenta y el metrónomo se oigan bien; si la tolerancia de la corchea se siente justa.
+- **Pendiente en el prototipo.**
+- Versión 0.52.
