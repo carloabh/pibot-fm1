@@ -240,6 +240,8 @@ def build_app():
     if PIBOT:                       # (πbot) sus encabezados antes que los de Skiff (ui_fonts.h)
         flags = [*CFLAGS, *BOARD_DEFS[BOARD], "-DPIBOT=1", "-Ifirmware/hal", "-Ifirmware/src", "-Ibuild/pibot-gen",
                  "-Ibuild/gen", "-Ipibot/core"]
+        # (πbot, 0.66) la versión de pibot/VERSION, como en el simulador: sin ella GLO «acerca de» decía «v?»
+        flags.append('-DPIBOT_VERSION="%s"' % (SRC / "pibot" / "VERSION").read_text(encoding="utf-8").strip())
     for flag in ("FELUCCA_FLASH", "FELUCCA_OTA", "FELUCCA_OTA_DRYRUN", "FELUCCA_OTA_RAMONLY", "FELUCCA_CDC",
                  "FELUCCA_UART", "FELUCCA_UAC", "FELUCCA_UAC_TONE", "FELUCCA_UAC_48K", "FELUCCA_ICONS", "FELUCCA_SLICE", "FELUCCA_FM4",
                  "FELUCCA_CDC_DEFAULT", "FELUCCA_CPU2", "FELUCCA_CAST"):

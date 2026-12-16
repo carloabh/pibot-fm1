@@ -1662,3 +1662,8 @@ de progresiones no servía a eso.
   de prueba I vi IV V (`web_pb_test_part`, sólo del simulador); la de «insertar una parte en medio» se quitó, porque
   sólo el generador insertaba en medio. Captura 65.
 - Versión 0.65.
+
+## Después de la 0.65: la versión en el aparato
+- GLO «acerca de» decía «v?» en el FM-1: el firmware del aparato (`tools/build.py`) nunca recibió `PIBOT_VERSION`;
+  sólo el simulador la recibía. Ahora el aparato la toma de `pibot/VERSION`, como el simulador. Llega con la próxima
+  versión.
