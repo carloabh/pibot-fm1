@@ -670,24 +670,25 @@ png("29b-bajo");
   const code = (d) => 2 + (d + 24) * 3 + 1;
   tap(RECB);
   check("0.60: bajo + REC: la toma de la línea 1 cuenta, y lo dicen la etiqueta y el aviso", (ex.web_pb_bt() & 15) === 1 && (ex.web_pb_bt() >> 4 & 15) === 0 && cstr(ex.web_pb_tag()) === "REC BAJO" && cstr(ex.web_pb_toast()) === "línea 1: cuenta y graba 1 compás", `${ex.web_pb_bt() & 15} ${cstr(ex.web_pb_tag())} · ${cstr(ex.web_pb_toast())}`);
-  const s16 = 15000 / (ex.web_pb_bpm() & 255), e8 = 2 * s16, c0 = ex.web_pb_bt() >>> 16;
+  const s16 = 15000 / (ex.web_pb_bpm() & 255), e8 = 2 * s16, c0 = ex.web_pb_bt() >>> 18;   // (0.72) len: 6 bits
   let w = 0;
   while ((ex.web_pb_bt() & 15) === 1 && w < 20000) { render(5); w += 5; }
-  const len = ex.web_pb_bt() >> 12 & 15;
-  check("0.60: … y graba, con el metrónomo", (ex.web_pb_bt() & 15) === 2 && (ex.web_pb_bt() >>> 16) - c0 >= 3 && (len === 8 || len === 6), `${w} ms, ${(ex.web_pb_bt() >>> 16) - c0} clics, ${len} corcheas`);
+  const len = ex.web_pb_bt() >> 12 & 63;
+  check("0.60, 0.72: … y graba un compás en semicorcheas, con el metrónomo", (ex.web_pb_bt() & 15) === 2 && (ex.web_pb_bt() >>> 18) - c0 >= 3 && (len === 16 || len === 12), `${w} ms, ${(ex.web_pb_bt() >>> 18) - c0} clics, ${len} semicorcheas`);
   let t = 0;
   const at = (ms) => { if (ms > t) render(ms - t); t = Math.max(t, ms); };
   at(10); keyDown(bassKey);                                   // corchea 0: la tónica, dos corcheas
   at(e8 * 2 + 10); keyUp(bassKey);
   at(e8 * 4 - 15); keyDown(bassKey + 7);                      // corchea 4 (un poco antes): la quinta, una
   at(e8 * 5 + 10); keyUp(bassKey + 7);
-  at(e8 * (len - 1) + 10); keyDown(bassKey + 12);             // la última: la octava, sostenida hasta el final
+  at(e8 * (len / 2 - 1) + 10); keyDown(bassKey + 12);         // la última corchea: la octava, sostenida hasta el final
   while ((ex.web_pb_bt() & 15) && t < 20000) at(t + 10);
   keyUp(bassKey + 12); render(60);
-  const st = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => ex.web_pb_fig(0, k));
-  const want = [code(d0), 1, 0, 0, code(d0 + 4), 0, 0, 0];
-  want[len - 1] = code(d0 + 7);
-  check("0.60: la línea 1: tónica (2 corcheas), quinta, octava; por grados", ex.web_pb_fig(0, 8) === len && st.join() === want.join(), `${st.join()} / ${want.join()}`);
+  const st = [...Array(len).keys()].map((k) => ex.web_pb_fig(0, k));
+  const want = Array(len).fill(0);                            // (0.72) en semicorcheas: cada corchea, dos
+  want[0] = code(d0); want[1] = want[2] = want[3] = 1; want[8] = code(d0 + 4); want[9] = 1;
+  want[len - 2] = code(d0 + 7); want[len - 1] = 1;
+  check("0.60: la línea 1: tónica (2 corcheas), quinta, octava; por grados", ex.web_pb_fig(0, 32) === len && st.join() === want.join(), `${st.join()} / ${want.join()}`);
   check("0.60: … el aviso dice que nadie la usa todavía; la etiqueta vuelve a BAJO", cstr(ex.web_pb_toast()) === "línea 1 grabada · sin usar" && cstr(ex.web_pb_tag()) === "BAJO", `${cstr(ex.web_pb_toast())} · ${cstr(ex.web_pb_tag())}`);
   // ARP P3: la grilla de líneas, la 1 dibujada
   tap(ARPB0); tap(ARPB0); tap(ARPB0);
@@ -742,22 +743,22 @@ png("29b-bajo");
   check("0.61: K2 «Borrar» sí: dice qué hace OCT+ y quién la usa", seenTexts().includes("OCT+ borra la línea 1") && seenTexts().includes("nadie la usa"), seenTexts().filter((x) => /OCT|usa/.test(x)).join("|"));
   png("29d-arp-borrar-linea");
   tap(BB.OCTUP);
-  check("0.61: OCT+ la borra (queda vacía) y lo dice", ex.web_pb_fig(0, 8) === 0 && cstr(ex.web_pb_toast()) === "línea 1 borrada", cstr(ex.web_pb_toast()));
+  check("0.61: OCT+ la borra (queda vacía) y lo dice", ex.web_pb_fig(0, 32) === 0 && cstr(ex.web_pb_toast()) === "línea 1 borrada", cstr(ex.web_pb_toast()));
   selRec();
-  check("0.61: SEL + REC: vuelve, como estaba", ex.web_pb_fig(0, 8) === len && ex.web_pb_fig(0, 0) === want[0] && cstr(ex.web_pb_toast()).startsWith("deshecho"), `${ex.web_pb_fig(0, 8)} ${cstr(ex.web_pb_toast())}`);
+  check("0.61: SEL + REC: vuelve, como estaba", ex.web_pb_fig(0, 32) === len && ex.web_pb_fig(0, 0) === want[0] && cstr(ex.web_pb_toast()).startsWith("deshecho"), `${ex.web_pb_fig(0, 32)} ${cstr(ex.web_pb_toast())}`);
   turn(EN.K1, 1);
   tap(RECB);
   check("0.61: REC en ARP P3: graba en la línea elegida (la 2)", (ex.web_pb_bt() & 15) === 1 && (ex.web_pb_bt() >> 4 & 15) === 1 && cstr(ex.web_pb_toast()) === "línea 2: cuenta y graba 1 compás", cstr(ex.web_pb_toast()));
   render(300); selRec();
-  check("0.61: SEL + REC durante la toma: la cancela, la línea sigue vacía", (ex.web_pb_bt() & 15) === 0 && ex.web_pb_fig(1, 8) === 0 && cstr(ex.web_pb_toast()) === "toma cancelada", cstr(ex.web_pb_toast()));
+  check("0.61: SEL + REC durante la toma: la cancela, la línea sigue vacía", (ex.web_pb_bt() & 15) === 0 && ex.web_pb_fig(1, 32) === 0 && cstr(ex.web_pb_toast()) === "toma cancelada", cstr(ex.web_pb_toast()));
   tap(RECB);
   w = 0; while ((ex.web_pb_bt() & 15) === 1 && w < 20000) { render(5); w += 5; }
   render(10); keyDown(bassKey); render(100); keyUp(bassKey);
   w = 0; while ((ex.web_pb_bt() & 15) && w < 20000) { render(10); w += 10; }
   render(60);
-  check("0.61: … otra toma graba la línea 2", ex.web_pb_fig(1, 8) === len && ex.web_pb_fig(1, 0) === code(d0), `${ex.web_pb_fig(1, 8)} ${ex.web_pb_fig(1, 0)}`);
+  check("0.61: … otra toma graba la línea 2", ex.web_pb_fig(1, 32) === len && ex.web_pb_fig(1, 0) === code(d0), `${ex.web_pb_fig(1, 32)} ${ex.web_pb_fig(1, 0)}`);
   selRec();
-  check("0.61: SEL + REC deshace la toma: la línea 2 vacía otra vez; la 1 sigue", ex.web_pb_fig(1, 8) === 0 && ex.web_pb_fig(0, 8) === len);
+  check("0.61: SEL + REC deshace la toma: la línea 2 vacía otra vez; la 1 sigue", ex.web_pb_fig(1, 32) === 0 && ex.web_pb_fig(0, 32) === len);
   turn(EN.K1, -1);
   tap(HOMEB); render(100);
   check("0.61: (el teclado en bajo)", ex.web_pb_mel() === 2);
@@ -2087,41 +2088,83 @@ render(4000);
   tap(HOMEB);
 }
 
-// ---- (0.67) ARP P4 «línea»: editar la línea de bajo paso a paso
+// ---- (0.67, 0.72) ARP P4 «línea»: como el rollo de la melodía. K1 la nota, K2 altura, K3 posición, K4 duración;
+// SELECT: K2 fuerza, K3 borrar, K4 nueva (OCT+). ARP P3: K3 «Oír» (en loop, sin PLAY) y K4 sus compases
 {
   const REC = 11, code = (d, a) => 2 + (d + 24) * 3 + (a + 1), fig = (k) => ex.web_pb_fig(7, k);
   const selTap = (b) => { ex.web_buttons(1 << BB.SEL); render(60); ex.web_buttons(1 << BB.SEL | 1 << b); render(60); ex.web_buttons(1 << BB.SEL); render(60); ex.web_buttons(0); render(60); };
+  const selTurn = (k, d) => { ex.web_buttons(1 << BB.SEL); render(60); turn(k, d); ex.web_buttons(0); render(60); };
+  const foot = (k) => cstr(ex.web_pb_foot(k));
   ex.web_pb_set_mel(0); tap(HOMEB); tap(ARPB);
   for (let i = 0; i < 4 && ex.web_pb_arp(5) !== 2; i++) tap(ARPB);
   turn(EN.K1, 8);                                                 // la línea 8 (vacía)
-  check("0.67: la línea 8 está vacía", fig(8) === 0 && (ex.web_pb_bt() >> 8 & 15) === 7, `${fig(8)}`);
-  tap(ARPB); turn(EN.K1, -8); render(100);
+  check("0.67: la línea 8 está vacía", fig(32) === 0 && (ex.web_pb_bt() >> 8 & 15) === 7, `${fig(32)}`);
+  tap(ARPB); render(100);
   let tx = seenTexts();
-  check("0.67: ARP otra vez: P4 «línea» (P4/4), K1 Paso · K2 Nota · K3 Largo · K4 Alter.", ex.web_pb_arp(5) === 3 && tx.includes("línea") && tx.includes("P4/4") && tx.includes("Paso") && tx.includes("Nota") && tx.includes("Largo") && tx.includes("Alter."), tx.slice(0, 16).join("|"));
-  turn(EN.K2, 1);
-  check("0.67: K2 sobre un silencio: la fundamental (C2) en el paso 1; la línea, un compás de silencios", fig(0) === code(0, 0) && fig(8) >= 6 && fig(1) === 0, `${fig(0)} len ${fig(8)}`);
+  check("0.72: ARP otra vez: P4 «línea» (P4/4), K1 Nota · K2 Altura · K3 Posic. · K4 Durac.", ex.web_pb_arp(5) === 3 && tx.includes("línea") && tx.includes("P4/4") && foot(0) === "Nota=—" && foot(1) === "Altura=—" && foot(2) === "Posic.=—" && foot(3) === "Durac.=—", [0, 1, 2, 3].map(foot).join(" | "));
+  turn(0, 1); render(60);
+  check("0.72: SELECT: K2 Fuerza · K3 Borrar · K4 Nueva", foot(1) === "Fuerza=—" && foot(2) === "Borrar=no" && foot(3) === "Nueva=no", [0, 1, 2, 3].map(foot).join(" | "));
+  turn(EN.K4, 1); render(60);
+  check("0.72: K4 «Nueva» sí: dice qué hace OCT+", seenTexts().includes("OCT+ agrega una nota después de la elegida"));
+  tap(BB.OCTUP); render(60);
+  const per = fig(32);
+  check("0.72: OCT+: una nota, la fundamental (C2), una corchea, al comienzo; la línea, un compás", fig(0) === code(0, 0) && fig(1) === 1 && fig(2) === 0 && (per === 16 || per === 12) && cstr(ex.web_pb_toast()) === "nota nueva", `${fig(0)} ${fig(1)} ${fig(2)} len ${per}`);
+  turn(EN.K4, 1); tap(BB.OCTUP); render(60);
+  check("0.72: otra: después de la elegida (en la 3ª semicorchea), y queda elegida", fig(2) === code(0, 0) && fig(3) === 1 && foot(0) === "Nota=2/2", `${fig(2)} ${foot(0)}`);
+  turn(0, -1); render(60);
   turn(EN.K2, 2); render(100);
-  check("0.67: K2 +2: E2 (dos grados arriba)", fig(0) === code(2, 0) && seenTexts().includes("E2"), `${fig(0)}`);
-  turn(EN.K3, 1); render(100);
-  check("0.67: K3 +1: dura 1/4 (el paso 2 la sigue)", fig(1) === 1 && seenTexts().includes("1/4"), `${fig(1)}`);
-  turn(EN.K1, 1); turn(EN.K4, -1); render(100);
-  check("0.67: en el paso 2 (dentro de la nota), K4 −1 la baja: Eb2", fig(0) === code(2, -1) && seenTexts().includes("Eb2"), `${fig(0)}`);
-  png("67-linea");
+  check("0.72: K2 +2: E2 (dos grados arriba)", fig(2) === code(2, 0) && foot(1) === "Altura=E2", `${fig(2)} ${foot(1)}`);
+  turn(EN.K4, 2); render(60);
+  check("0.72: K4 +2: dura 1/4 (cuatro semicorcheas)", fig(3) === 1 && fig(4) === 1 && fig(5) === 1 && fig(6) === 0 && foot(3) === "Durac.=1/4", `${[2, 3, 4, 5, 6].map(fig)} ${foot(3)}`);
+  turn(EN.K3, 3); render(60);
+  check("0.72: K3 +3: empieza tres semicorcheas después (1.2.2)", fig(2) === 0 && fig(5) === code(2, 0) && fig(8) === 1 && fig(9) === 0 && foot(2) === "Posic.=1.2.2", `${[2, 5, 8, 9].map(fig)} ${foot(2)}`);
+  turn(EN.K3, -9); render(60);
+  check("0.72: K3 atrás: se detiene donde termina la anterior", fig(2) === code(2, 0) && fig(5) === 1 && fig(6) === 0, `${[2, 5, 6].map(fig)}`);
+  selTurn(EN.K2, -1); render(100);
+  check("0.72: SEL + K2 −1: la alteración, Eb2", fig(2) === code(2, -1) && foot(1) === "Altura=Eb2", `${fig(2)} ${foot(1)}`);
+  png("72-linea-rollo");
   selTap(REC); render(100);
-  check("0.67: SEL + REC deshace la alteración", fig(0) === code(2, 0), `${fig(0)}`);
-  turn(EN.K1, 2); turn(EN.K3, 1);
-  check("0.67: paso 4, K3 +1 sobre un silencio: la fundamental", fig(3) === code(0, 0));
-  turn(EN.K3, -1);
-  check("0.67: K3 −1: otra vez silencio", fig(3) === 0);
-  turn(EN.K1, -3); turn(EN.K3, 2);
-  check("0.67: paso 1, K3 +2: dura 1/2 (pasos 2 a 4 la siguen)", fig(1) === 1 && fig(2) === 1 && fig(3) === 1 && fig(4) === 0);
-  turn(EN.K3, -2);
-  check("0.67: K3 −2: dura 1/4; los pasos 3 y 4, silencio", fig(1) === 1 && fig(2) === 0 && fig(3) === 0);
+  check("0.72: SEL + REC deshace la alteración", fig(2) === code(2, 0), `${fig(2)}`);
+  turn(0, 1); turn(EN.K2, 2); render(60);
+  check("0.72: SELECT K2 +2: la fuerza sube dos niveles (102 → 119)", ex.web_pb_fig(7, 64 + 2) === 119 && foot(1) === "Fuerza=119", `${ex.web_pb_fig(7, 66)} ${foot(1)}`);
+  check("0.72: … y se guarda (4 bits)", ex.web_pb_figpk_rt(7, 2) === 119 && ex.web_pb_figpk_rt(7, 0) === 102, `${ex.web_pb_figpk_rt(7, 2)} ${ex.web_pb_figpk_rt(7, 0)}`);
+  turn(EN.K1, -1); turn(EN.K3, 1); render(60);
+  check("0.72: K1 la nota 1, K3 «Borrar» sí: dice qué hace OCT+", seenTexts().includes("OCT+ borra la nota 1"), seenTexts().filter((x) => /OCT/.test(x)).join("|"));
+  png("72b-linea-borrar");
+  tap(BB.OCTUP); render(60);
+  check("0.72: OCT+ la borra; queda la otra, elegida", fig(0) === 0 && fig(1) === 0 && fig(2) === code(2, 0) && foot(0) === "Nota=1/1" && cstr(ex.web_pb_toast()) === "nota borrada", `${[0, 1, 2].map(fig)} ${foot(0)}`);
+  turn(0, -1);
   keyDown(WHITE[0]); let heard = 0; for (let i = 0; i < 60; i++) { render(10); if (ex.web_pb_fnote() & 255) heard++; } keyUp(WHITE[0]); render(200);
   check("0.67: en P4 la blanca toca la línea que se edita", heard > 0 && ex.web_pb_al() === 8, `${heard} al ${ex.web_pb_al()}`);
-  tap(ARPB);
-  check("0.67: ARP otra vez: vuelve a patrón (cuatro páginas)", ex.web_pb_arp(5) === 0);
-  tap(HOMEB);
+  // P3: «Oír» y los compases
+  tap(ARPB); check("0.67: ARP otra vez: vuelve a patrón (cuatro páginas)", ex.web_pb_arp(5) === 0);
+  tap(ARPB); tap(ARPB); render(100);
+  check("0.72: ARP P3: K3 «Oír» no · K4 «Comp.» 1", foot(2) === "Oír=no" && foot(3) === "Comp.=1", [0, 1, 2, 3].map(foot).join(" | "));
+  keyDown(WHITE[3]); render(100); keyUp(WHITE[3]); render(300);           // la última blanca: el IV
+  turn(EN.K3, 1); render(200);
+  let on = 0, notes = new Set();
+  for (let i = 0; i < 120; i++) { render(10); const f = ex.web_pb_fnote() & 255; if (f) { on++; notes.add(f); } }
+  check("0.72: «Oír» sí: la línea suena sola, sin PLAY ni teclas, y lo dice el encabezado", (ex.web_pb_hear() & 1) === 1 && on > 0 && !(ex.web_pb_click() & 16) && seenTexts().includes("oyendo"), `${ex.web_pb_hear().toString(16)} ${on} ${[...notes]}`);
+  png("72c-lineas-oir");
+  const ivRoot = [...notes][0];
+  keyDown(WHITE[0]); render(150); keyUp(WHITE[0]); render(400);
+  const n2 = new Set(); for (let i = 0; i < 120; i++) { render(10); const f = ex.web_pb_fnote() & 255; if (f) n2.add(f); }
+  check("0.72: … la blanca cambia el acorde (I en vez de IV) y la línea lo sigue, sin parar", (ex.web_pb_hear() & 1) === 1 && n2.size > 0 && ![...n2].includes(ivRoot), `${ivRoot} → ${[...n2]}`);
+  turn(EN.K4, 1); render(60);
+  check("0.72: K4 «Compases» 2: el segundo compás repite el primero", fig(33) === 2 && fig(32) === 2 * per && fig(per + 2) === fig(2) && fig(per + 2) === code(2, 0), `${fig(33)} ${fig(32)} ${fig(per + 2)}`);
+  turn(EN.K4, -1); render(60);
+  check("0.72: … y de vuelta a 1", fig(33) === 1 && fig(32) === per, `${fig(33)} ${fig(32)}`);
+  turn(EN.K3, -1); render(300);
+  let after = 0; for (let i = 0; i < 60; i++) { render(10); if (ex.web_pb_fnote() & 255) after++; }
+  check("0.72: «Oír» no: calla", (ex.web_pb_hear() & 1) === 0 && after === 0, `${ex.web_pb_hear().toString(16)} ${after}`);
+  turn(EN.K3, 1); render(100); tap(HOMEB); render(200);
+  check("0.72: al salir de ARP, «Oír» se apaga", (ex.web_pb_hear() & 0x101) === 0, ex.web_pb_hear().toString(16));
+  turn(EN.K1, -8);
+}
+// ---- (0.72) una canción de la versión 12: sus líneas en corcheas pasan a semicorcheas (cada corchea, dos)
+{
+  const r = ex.web_pb_v12_fig();
+  check("0.72: versión 12: una línea de 4 corcheas (nota, sigue, silencio, nota) → 8 semicorcheas", r === (8 | 1 << 8 | 0 << 16 | 1 << 24), r.toString(16));
 }
 
 // ---- (0.66) una canción de la versión 10: la manera de la sección pasa a sus acordes (si no es la de fábrica)

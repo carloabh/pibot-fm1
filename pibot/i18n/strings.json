@@ -61,7 +61,7 @@
   "Agregar": "Add",
   "Rol": "Role",
   "Base": "Base",
-  "Durac.": "Length",
+  "Durac.": "Dur.",
   "Tipo": "Type",
   "Invers.": "Inv.",
   "Grado": "Degree",
@@ -159,6 +159,19 @@
   "Metrónomo": "Metronome",
   "Transponer": "Transpose",
   "Al terminar": "At the end",
+  "oyendo": "hearing",
+  "Oír": "Hear",
+  "Comp.": "Bars",
+  "Nueva": "New",
+  "suena en loop · la blanca cambia el acorde": "loops · a white key changes the chord",
+  "nota borrada": "note deleted",
+  "nota nueva": "new note",
+  "no hay lugar: acorta una nota": "no room: shorten a note",
+  "OCT+ agrega una nota después de la elegida": "OCT+ adds a note after the chosen one",
+  "sin notas · SELECT, K4 «Nueva» y OCT+": "no notes · SELECT, K4 «New» and OCT+",
+  "K2 fuerza · K3 borrar · K4 nueva · OCT+ hace": "K2 velocity · K3 delete · K4 new · OCT+ does it",
+  "SEL + K2: alteración · SELECT: más": "SEL + K2: accidental · SELECT: more",
+  ": cuenta y graba 2 compases": ": counts in, records 2 bars",
   "escala fija: cada tecla, en la escala": "fixed scale: every key in the scale",
   "canales": "channels",
   "Canales": "Channels",
@@ -553,7 +566,6 @@
   "¿borrar la toma de esta vuelta? OCT+": "delete this pass's take? OCT+",
   "¿borrar esta parte?": "delete this part?",
   "nada que cuantizar": "nothing to quantize",
-  "nota borrada": "note deleted",
   "no hay nada que borrar": "nothing to delete",
   "REC: toma de canción": "REC: song take",
   "REC: por gajo (se repite)": "REC: by slice (repeats)",
@@ -671,7 +683,6 @@
   "bajo": "bass",
   "BAJO": "BASS",
   "primeros pasos": "first steps",
-  "Nueva": "New",
   "Blanca: un acorde de la tonalidad": "White key: a chord of the key",
   "Blanca + negra: 7, 9, sus4, inversión…": "White + black key: 7, 9, sus4, inversion…",
   "SEQ, REC: escribe tus acordes": "SEQ, REC: write your chords",
@@ -1135,6 +1146,14 @@
   [
    "{} justo",
    "{} on beat"
+  ],
+  [
+   "OCT+ borra la nota {}",
+   "OCT+ deletes note {}"
+  ],
+  [
+   "nota {}: {} · {} · {} · fuerza {}",
+   "note {}: {} · {} · {} · velocity {}"
   ],
   [
    "manera {}",

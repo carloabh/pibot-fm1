@@ -8,7 +8,7 @@
  *   OBJ_PROJECT0 + 3  (Port 30) el LOOP del autoguardado
  * El registro: "PIB1", la versión, el tamaño de pv_song, la canción, los sonidos y el teclado. */
 #define PB_ST_MAGIC 0x31424950u                  /* "PIB1" */
-#define PB_ST_VER 12u                            /* 2: con el ARP (la 1 se lee sin él); 3: con las LFO; 4: los tipos de FX;
+#define PB_ST_VER 13u                            /* 2: con el ARP (la 1 se lee sin él); 3: con las LFO; 4: los tipos de FX;
                                                   * 5: el bajo; 6: el sonido del loop (Port 35); 7: el bajo en la mezcla
                                                   * (Port 41); 8: (0.49) la métrica y la manera de tocar de cada sección y
                                                   * acorde (pv_song más grande) y las 12 maneras del ARP con su ritmo;
@@ -24,6 +24,14 @@ _Static_assert(PV_NARP <= PB_ST_NARP, "las maneras caben en el registro");
 #define PB_ST_LOOP(obj) ((obj) + 2u)            /* (Port 30) el bloque del loop de cada canción */
 #define PB_AUTO_IDLE_MS 3000u                    /* el autoguardado espera 3 s sin cambios (y sin nada sonando) */
 
+typedef struct { uint8_t len, st[8]; } pb_bfig8;   /* (0.60–0.71) una línea de bajo de un compás en corcheas */
+/* (0.72) las líneas de bajo en semicorcheas, empaquetadas (registro 13): cada una, su largo y sus compases (1 byte), sus
+ * 32 semicorcheas (1 byte cada una) y la fuerza de cada una en 4 bits. No caben en lo que quedaba libre del registro:
+ * van donde estaban los parámetros de la pista del loop (tl: desde Port 38 el loop copia los de la melodía en cada
+ * cuadro y al leer nadie los usaba), las líneas en corcheas (fig) y una cola (fig3) */
+#define PB_FIGPK (PB_NFIG * (1u + PB_FIG_MAX + PB_FIG_MAX / 2u))
+#define PB_FIGPK_TAIL (PB_FIGPK - 2u * (uint32_t)P_COUNT - PB_NFIG * 9u)
+_Static_assert(PB_FIGPK > 2u * (uint32_t)P_COUNT + PB_NFIG * 9u, "las líneas empaquetadas llenan tl y fig, y algo más");
 typedef struct {
     uint32_t magic;
     uint16_t ver, size;
@@ -43,11 +51,13 @@ typedef struct {
     int16_t tl[P_COUNT];                         /* (6) los parámetros de Skiff de la pista del loop: macros, envío, ENV */
     int8_t mxb;                                  /* (7) el bajo en la mezcla (EDIT P5; los demás van en su P_LEVEL o en el
                                                   * bloque del loop) */
-    pb_bfig fig[PB_NFIG];                        /* (9) las líneas de bajo */
+    pb_bfig8 fig[PB_NFIG];                       /* (9) las líneas de bajo, en corcheas; (13) ya no: en 0 */
     int16_t tb[P_COUNT];                         /* (10) los parámetros de Skiff de la pista del bajo: ENV, macros */
+    uint8_t fig3[PB_FIGPK_TAIL];                 /* (13) la cola de las líneas en semicorcheas (pb_figpk_io) */
 } pb_strec_t;
 #define PB_ST8_SIZE PB_ST_RSZ(offsetof(pb_strec_t, fig))   /* (0.60) el registro de la 8 terminaba ahí */
 #define PB_ST9_SIZE PB_ST_RSZ(offsetof(pb_strec_t, tb))    /* (0.63) el de la 9, ahí */
+#define PB_ST12_SIZE PB_ST_RSZ(offsetof(pb_strec_t, fig3)) /* (0.72) el de la 10 a la 12, ahí */
 
 /* (0.49) los registros de antes (versiones 1 a 7): la canción sin métrica ni manera por sección y acorde, un solo ARP
  * sin ritmo. Se leen a un búfer aparte y se pasan al registro de hoy (pb_store_old) */
@@ -89,6 +99,40 @@ static const uint8_t PB_ST_G[11] = {G_DTIME, G_DFDBK, G_DCOLOR, G_DMIX, G_RSIZE,
 _Static_assert(sizeof(pb_strec_t) <= ST_PAYLOAD_MAX, "la canción de πbot cabe en un objeto del almacén");
 
 static pb_strec_t pb_strec PB_POOL;
+static uint8_t pb_figpk[PB_FIGPK] PB_POOL;
+/* (0.72) las líneas, empaquetadas en pb_figpk, a su lugar en el registro (put) o de vuelta */
+static void pb_figpk_io(int put)
+{
+    uint8_t *a = (uint8_t *)pb_strec.tl, *b = (uint8_t *)pb_strec.fig, *o = pb_figpk;
+    uint32_t na = sizeof pb_strec.tl, nb = sizeof pb_strec.fig, i, k;
+    if (put) {
+        for (i = 0; i < PB_NFIG; i++) {
+            const pb_bfig *F = &pb_figs[i];
+            *o++ = (uint8_t)((F->len > PB_FIG_MAX ? 0u : F->len) | (F->bars == 2u ? 0x80u : 0u));
+            memcpy(o, F->st, PB_FIG_MAX);
+            o += PB_FIG_MAX;
+            for (k = 0; k < PB_FIG_MAX; k += 2u)
+                *o++ = (uint8_t)(pb_vel_q(F->vel[k]) | pb_vel_q(F->vel[k + 1u]) << 4);
+        }
+        memcpy(a, pb_figpk, na);
+        memcpy(b, pb_figpk + na, nb);
+        memcpy(pb_strec.fig3, pb_figpk + na + nb, sizeof pb_strec.fig3);
+        return;
+    }
+    memcpy(pb_figpk, a, na);
+    memcpy(pb_figpk + na, b, nb);
+    memcpy(pb_figpk + na + nb, pb_strec.fig3, sizeof pb_strec.fig3);
+}
+static void pb_figpk_get(uint32_t i, pb_bfig *F)   /* la línea i de pb_figpk */
+{
+    const uint8_t *in = pb_figpk + i * (PB_FIGPK / PB_NFIG);
+    uint32_t k;
+    F->len = (uint8_t)(in[0] & 0x3Fu);
+    F->bars = (uint8_t)(in[0] & 0x80u ? 2u : 1u);
+    memcpy(F->st, in + 1, PB_FIG_MAX);
+    for (k = 0; k < PB_FIG_MAX; k++)
+        F->vel[k] = (uint8_t)(in[1u + PB_FIG_MAX + k / 2u] >> (k & 1u ? 4 : 0) & 15u ? pb_vel_of(in[1u + PB_FIG_MAX + k / 2u] >> (k & 1u ? 4 : 0) & 15u) : 0u);
+}
 static uint8_t pl_st_buf[PL_ST_MAX] __attribute__((aligned(4), section(".pool")));   /* (Port 30) */
 _Static_assert(PL_ST_MAX <= ST_PAYLOAD_MAX, "el loop de una canción cabe en un objeto del almacén");
 _Static_assert(sizeof(pb_strec7_t) <= PL_ST_MAX, "(0.49) un registro viejo cabe en el búfer del loop mientras se pasa");
@@ -202,13 +246,13 @@ static int pb_store_put(uint32_t obj)
         uint32_t i;
         for (i = 0; i < 3u; i++)
             memcpy(pb_strec.tp[i], trk[PB_ST_TRK[i]].p, sizeof pb_strec.tp[i]);
-        memcpy(pb_strec.tl, trk[PB_LOOP_TRK].p, sizeof pb_strec.tl);   /* (Port 35) */
+        /* (Port 35) tl eran los parámetros de la pista del loop; (0.72) ahí van las líneas de bajo (pb_figpk_io) */
         memcpy(pb_strec.tb, trk[PB_BASS_TRK].p, sizeof pb_strec.tb);   /* (0.63) */
         for (i = 0; i < sizeof PB_ST_G; i++)
             pb_strec.gp[i] = song.g[PB_ST_G[i]];
     }
     memcpy(pb_strec.arp, pb_arps, sizeof pb_arps);
-    memcpy(pb_strec.fig, pb_figs, sizeof pb_figs);   /* (0.60) */
+    pb_figpk_io(1);                              /* (0.60; 0.72 en semicorcheas, empaquetadas) */
     memcpy(pb_strec.lfo, pb_lfo, sizeof pb_lfo);
     memcpy(pb_strec.mst, pb_mst, sizeof pb_mst);
     memcpy(pb_strec.fxt, pb_fxs, sizeof pb_fxs);
@@ -332,9 +376,9 @@ static int pb_store_get(uint32_t obj)
     } else if (pb_strec.ver < 10u) {               /* (0.66) la 10 es como la 11: abajo */
         if (!pb_store_old(n))
             return 0;
-    } else if (n != (int)sizeof pb_strec || (pb_strec.ver != PB_ST_VER && pb_strec.ver != 10u && pb_strec.ver != 11u) ||
-               pb_strec.size != sizeof(pv_song))
-        return 0;
+    } else if (pb_strec.size != sizeof(pv_song) ||
+               (pb_strec.ver == PB_ST_VER ? n != (int)sizeof pb_strec : pb_strec.ver > 12u || n != (int)PB_ST12_SIZE))
+        return 0;                                /* (0.72) de la 10 a la 12, sin las líneas en semicorcheas */
     else
         pb_st_lh = pl_song_hash(&pb_strec.song);
     if (pb_strec.ver < 9u) {                     /* (0.60) antes no había líneas de bajo: esos bits, en 0 (los acordes del
@@ -396,13 +440,29 @@ static void pb_store_use(void)                   /* lo leído pasa a ser la canc
                         P->ch[c].arp = (uint8_t)(P->ch[c].arp | (w + 1u));
             P->arp &= 0xF0u;
         }
-        memcpy(pb_figs, pb_strec.fig, sizeof pb_figs);   /* (0.60) las líneas de bajo, dentro de los rangos */
-        for (i = 0; i < PB_NFIG; i++) {
+        if (pb_strec.ver >= 13u)
+            pb_figpk_io(0);
+        for (i = 0; i < PB_NFIG; i++) {          /* (0.60) las líneas de bajo, dentro de los rangos */
+            pb_bfig *F = &pb_figs[i];
             uint32_t k;
-            pb_figs[i].len = (uint8_t)(pb_figs[i].len > 8u ? 0u : pb_figs[i].len);
-            for (k = 0; k < 8u; k++)
-                if (pb_figs[i].st[k] > 2u + 47u * 3u + 2u)
-                    pb_figs[i].st[k] = PB_BF_REST;
+            if (pb_strec.ver < 13u) {            /* (0.72) las de antes, en corcheas: cada una, dos semicorcheas */
+                const pb_bfig8 *O = &pb_strec.fig[i];
+                uint32_t n8 = O->len > 8u ? 0u : O->len;
+                memset(F, 0, sizeof *F);
+                F->len = (uint8_t)(2u * n8);
+                for (k = 0; k < n8; k++) {
+                    uint32_t c = O->st[k] > 2u + 47u * 3u + 2u ? PB_BF_REST : O->st[k];
+                    F->st[2u * k] = (uint8_t)c;
+                    F->st[2u * k + 1u] = (uint8_t)(c == PB_BF_REST ? PB_BF_REST : PB_BF_HOLD);
+                }
+                memset(F->vel, PB_BF_VEL, sizeof F->vel);
+                continue;
+            }
+            pb_figpk_get(i, F);
+            F->len = (uint8_t)(F->len > PB_FIG_MAX ? 0u : F->len);
+            for (k = 0; k < PB_FIG_MAX; k++)
+                if (F->st[k] > 2u + 47u * 3u + 2u)
+                    F->st[k] = PB_BF_REST;
         }
     }
     {

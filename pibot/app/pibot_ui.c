@@ -70,7 +70,8 @@ static struct {
     int16_t pet_hide[2][2];                  /* los textos del encabezado: la mascota pasa por detrás [x0, x1) */
     uint32_t pet_sig;
     uint8_t apage;                           /* ARP: 0 patrón, 1 detalle, 2 (0.60) líneas de bajo, 3 (0.67) la línea */
-    uint8_t bstep;                           /* (0.67) ARP P4: el paso (corchea) elegido de la línea */
+    uint8_t bstep;                           /* (0.67) ARP P4: (0.72) la nota elegida de la línea (era el paso) */
+    uint8_t lhear, lnew;                     /* (0.72) ARP P3 K3 «Oír»; ARP P4 «¿nota nueva?» (OCT+ la agrega) */
     uint8_t brow;                            /* (0.60) ARP P3: la línea de bajo elegida (0..7), donde graba REC */
     uint8_t lkill;                           /* (0.61) ARP P3: "¿borrar la línea?" (OCT+ la borra) */
     uint8_t arow;                            /* (0.50) ARP: la manera que se edita (0..11 = A..L) */
@@ -692,7 +693,7 @@ static uint32_t pb_grp_count(void)
     if (pu.scr == PB_SAVE)
         return 1u;
     if (pu.scr == PB_ARP)                       /* (0.50) dos grupos: K1 es la manera; (0.60) líneas, uno */
-        return pu.apage >= 2u ? 1u : 2u;
+        return pu.apage == 2u ? 1u : 2u;          /* (0.72) P4, como el rollo: nota · más */
     if (pu.scr == PB_EDIT)                      /* (0.62) uno: SELECT elige el canal */
         return 1u;
     if (pu.scr == PB_PAR)
@@ -3174,20 +3175,19 @@ static void pb_way_step(const pb_arpset *A, char *b)   /* la columna Repite/Paso
 }
 /* (0.60) ARP P3 líneas: las 8 líneas de bajo, una por fila, con quién la usa (la franja, como las maneras) y su compás
  * dibujado (cada nota a su altura, sobre do mayor). K1 elige la línea; REC graba en ella, sobre lo que suena */
-static void pb_line_cells(const uint8_t *st, uint32_t len, int32_t x0, int32_t w, int32_t ytop, int32_t h, uint16_t c)
+static void pb_line_cells(const uint8_t *st, uint32_t len, uint32_t n, int32_t x0, int32_t w, int32_t ytop, int32_t h,
+                          uint16_t c)                 /* (0.72) n: las semicorcheas de la vuelta */
 {
     static const pb_fkey CM = {0, {0, 2, 4, 5, 7, 9, 11}};
-    uint32_t n = (uint32_t)pv_meter_bar(pb_meter()) / 2u, k, lo = 127, hi = 0;
-    if (!n || n > 8u)
-        n = 8u;
+    uint32_t k, lo = 127, hi = 0, b16 = (uint32_t)pv_meter_bar(pb_meter()), cl = pb_meter() == PV_M68 ? 6u : 4u;
     for (k = 0; k < len; k++)
         if (st[k] >= 2u) {
             uint32_t v = pb_bf_note(&CM, st[k]);
             lo = v < lo ? v : lo;
             hi = v > hi ? v : hi;
         }
-    for (k = 1; k < n; k++)                              /* los tiempos */
-        cv_rect(x0 + (int32_t)k * w / (int32_t)n, ytop + h - 2, 1, k % 2u ? 1 : 2, PB_LINE);
+    for (k = cl; k < n; k += cl)                         /* los tiempos; el compás, más alto */
+        cv_rect(x0 + (int32_t)k * w / (int32_t)n, ytop + h - (k % b16 ? 2 : 5), 1, k % b16 ? 1 : 4, PB_LINE);
     for (k = 0; k < len && k < n; k++) {
         uint32_t dd = 1;
         int32_t y;
@@ -3203,7 +3203,7 @@ static void pb_draw_lines(void)
 {
     char b[48];
     uint32_t i, r = pu.brow % PB_NFIG;
-    pb_head("ARP", "líneas", 0, PB_GRAY);
+    pb_head("ARP", "líneas", pb_hearing ? "oyendo" : 0, PB_ACC);
     for (i = 0; i < PB_NFIG; i++) {
         int32_t y = 38 + (int32_t)i * 16;
         uint32_t on = i == r, rec = pb_bt.on && pb_bt.fig == i, sn = (pb.playing || pa.n) && pb_al == i + 1u,
@@ -3225,9 +3225,9 @@ static void pb_draw_lines(void)
         if (sn)                                       /* la que suena */
             pb_tri(26, y - 9, 7, PB_ACC);
         if (rec)                                      /* la toma: lo que va quedando */
-            pb_line_cells(pb_bt.st, pb_bt.len, 36, 192, y - 12, 15, PB_RED);
+            pb_line_cells(pb_bt.st, pb_bt.len, pb_bt.len, 36, 192, y - 12, 15, PB_RED);
         else if (pb_figs[i].len)
-            pb_line_cells(pb_figs[i].st, pb_figs[i].len, 36, 192, y - 12, 15, on ? 0xFFFFu : PB_VIOL);
+            pb_line_cells(pb_figs[i].st, pb_figs[i].len, pb_fig_per(&pb_figs[i]), 36, 192, y - 12, 15, on ? 0xFFFFu : PB_VIOL);
         else
             pb_text(36, y, &AF_S, "vacía", PB_GRAY, bg, 'l');
     }
@@ -3240,29 +3240,18 @@ static void pb_draw_lines(void)
         pb_clip(8, 192, &AF_S, pb_way_roles(0, r + 1u) ? b : "nadie la usa", PB_GRAY, PB_BG, 224);
         return;
     }
-    pb_text(8, 174, &AF_S, pb_bt.on ? "REC: termina la toma" : "REC: graba aquí, sobre lo que suena",
-            pb_bt.on ? PB_RED : PB_GRAY, PB_BG, 'l');
+    pb_text(8, 174, &AF_S, pb_bt.on ? "REC: termina la toma" : pu.lhear ? "suena en loop · la blanca cambia el acorde"
+            : "REC: graba aquí, sobre lo que suena", pb_bt.on ? PB_RED : pu.lhear ? PB_ACC : PB_GRAY, PB_BG, 'l');
     pb_way_uses(0, r + 1u, b);
     pb_clip(8, 192, &AF_S, b, PB_GRAY, PB_BG, 224);
 }
-/* (0.67) ARP P4: la línea elegida en P3, para editarla paso a paso. Cada corchea es una columna; cada nota, una barra a
- * su altura (por grado, sobre C: la línea se toca desde la fundamental de cada acorde) tan larga como dura. K1 elige
- * el paso; K2, K3 y K4 cambian la nota que suena en él (su grado, su largo, su alteración). Sobre un silencio, K2 o K3
- * ponen la fundamental. La blanca la toca, como en P3 */
+/* (0.67) ARP P4: la línea elegida en P3. (0.72) Como el rollo de la melodía: cada nota una barra a su altura (por grado,
+ * sobre C: la línea se toca desde la fundamental de cada acorde), en semicorcheas, 1 o 2 compases. K1 elige la nota; K2
+ * su altura (con SEL, la alteración), K3 dónde empieza, K4 cuánto dura. SELECT: K2 la fuerza, K3 borrarla, K4 una nueva
+ * (OCT+ hace lo que se eligió). La blanca la toca, como en P3 */
 #define PB_LD_LO (-7)                             /* los grados que se editan: C1 .. D4 sobre C */
 #define PB_LD_HI 14
-static uint32_t pb_ld_n(void)                     /* las corcheas del compás (hasta 8) */
-{
-    uint32_t n = (uint32_t)pv_meter_bar(pb_meter()) / 2u;
-    return n && n <= 8u ? n : 8u;
-}
-static uint32_t pb_ld_start(const pb_bfig *F, uint32_t s)   /* dónde empieza la nota que suena en el paso s */
-{
-    while (s > 0u && s < F->len && F->st[s] == PB_BF_HOLD)
-        s--;
-    return s;
-}
-static uint32_t pb_ld_len(const pb_bfig *F, uint32_t j)     /* cuántas corcheas dura la que empieza en j (0: silencio) */
+static uint32_t pb_ld_len(const pb_bfig *F, uint32_t j)     /* cuántas semicorcheas dura la que empieza en j (0: silencio) */
 {
     uint32_t L = 1;
     if (j >= F->len || F->st[j] < 2u)
@@ -3270,6 +3259,49 @@ static uint32_t pb_ld_len(const pb_bfig *F, uint32_t j)     /* cuántas corcheas
     while (j + L < F->len && F->st[j + L] == PB_BF_HOLD)
         L++;
     return L;
+}
+static uint32_t pb_ld_count(const pb_bfig *F)    /* cuántas notas tiene */
+{
+    uint32_t k, n = 0;
+    for (k = 0; k < F->len; k++)
+        n += F->st[k] >= 2u;
+    return n;
+}
+static uint32_t pb_ld_at(const pb_bfig *F, uint32_t i)   /* dónde empieza la nota i (len si no hay) */
+{
+    uint32_t k;
+    for (k = 0; k < F->len; k++)
+        if (F->st[k] >= 2u && !i--)
+            return k;
+    return F->len;
+}
+static uint32_t pb_ld_sel(const pb_bfig *F)      /* la nota elegida, dentro de las que hay */
+{
+    uint32_t n = pb_ld_count(F);
+    return n && pu.bstep >= n ? n - 1u : pu.bstep;
+}
+static void pb_ld_fill(pb_bfig *F)                /* al editar: la línea llega a su vuelta, con silencios */
+{
+    uint32_t per = pb_fig_per(F), k;
+    for (k = F->len; k < per; k++) {
+        F->st[k] = PB_BF_REST;
+        F->vel[k] = PB_BF_VEL;
+    }
+    if (F->len < per)
+        F->len = (uint8_t)per;
+}
+static void pb_ld_put(pb_bfig *F, uint32_t j, uint32_t c, uint32_t v, uint32_t L)
+{
+    uint32_t k;
+    for (k = 0; k < L && j + k < F->len; k++)
+        F->st[j + k] = (uint8_t)(k ? PB_BF_HOLD : c);
+    F->vel[j] = (uint8_t)v;
+}
+static void pb_ld_clear(pb_bfig *F, uint32_t j, uint32_t L)
+{
+    uint32_t k;
+    for (k = 0; k < L && j + k < F->len; k++)
+        F->st[j + k] = PB_BF_REST;
 }
 static void pb_ld_dec(uint32_t c, int32_t *d, int32_t *a)
 {
@@ -3287,25 +3319,49 @@ static void pb_ld_name(uint32_t c, char *b)       /* el nombre sobre C: «E2», 
         strcat(b, a < 0 ? "b" : "#");
     pb_num((uint32_t)(2 + o), b + strlen(b));
 }
-static void pb_ld_frac(uint32_t L, char *b)       /* el largo en corcheas: 1/8, 1/4, 3/8, 1/2 … 1 */
+static void pb_ld_frac(uint32_t L, char *b)       /* el largo en semicorcheas, como fracción de redonda: 1/16, 3/8, 1, 3/2 */
 {
-    static const char *const F[9] = {"—", "1/8", "1/4", "3/8", "1/2", "5/8", "3/4", "7/8", "1"};
-    strcpy(b, F[L % 9u]);
+    uint32_t n = L, d = 16u;
+    if (!L) {
+        strcpy(b, "—");
+        return;
+    }
+    while (!(n & 1u) && !(d & 1u) && d > 1u) {
+        n >>= 1;
+        d >>= 1;
+    }
+    pb_num(n, b);
+    if (d > 1u) {
+        strcat(b, "/");
+        pb_num(d, b + strlen(b));
+    }
+}
+static void pb_ld_pos(uint32_t j, char *b)        /* dónde: compás.tiempo.semicorchea, como el rollo («1.3.2») */
+{
+    uint32_t b16 = (uint32_t)pv_meter_bar(pb_meter()), cl = pb_meter() == PV_M68 ? 6u : 4u;
+    b16 = b16 ? b16 : 16u;
+    pb_num(j / b16 + 1u, b);
+    strcat(b, ".");
+    pb_num(j % b16 / cl + 1u, b + strlen(b));
+    strcat(b, ".");
+    pb_num(j % b16 % cl + 1u, b + strlen(b));
 }
 static void pb_draw_line_edit(void)
 {
     static const pb_fkey CM = {0, {0, 2, 4, 5, 7, 9, 11}};
     const pb_bfig *F = &pb_figs[pu.brow % PB_NFIG];
-    uint32_t n = pb_ld_n(), s = pu.bstep % n, k, j = pb_ld_start(F, s), L = pb_ld_len(F, j), r = pu.brow % PB_NFIG;
-    int32_t x0 = 8, w = 224, y0 = 36, h = 112, cw = w / (int32_t)n, play = -1;
-    char b[48], t[16];
+    uint32_t per = pb_fig_per(F), nn = pb_ld_count(F), si = pb_ld_sel(F), sj = nn ? pb_ld_at(F, si) : 0u, k, r = pu.brow % PB_NFIG,
+             b16 = (uint32_t)pv_meter_bar(pb_meter()), cl = pb_meter() == PV_M68 ? 6u : 4u, ni = 0;
+    int32_t x0 = 8, w = 224, y0 = 36, h = 120, play = -1;
+    char b[64], t[16];
+    (void)CM;
+#define PB_LX(k) (x0 + (int32_t)((k) * (uint32_t)w / per))
     strcpy(b, "línea ");
     pb_num(r + 1u, b + strlen(b));
-    pb_head("ARP", b, 0, PB_GRAY);
-    if (pb_al == r + 1u && pa.fnote && (pb.playing || pa.n))   /* el paso que suena */
-        play = (int32_t)((pa.fi + n - 1u) % n);
+    pb_head("ARP", b, pb_hearing ? "oyendo" : 0, PB_ACC);
+    if (pb_al == r + 1u && pa.fnote && (pb.playing || pa.n))   /* la semicorchea que suena */
+        play = (int32_t)((pa.fi + per - 1u) % per);
     cv_rect(x0, y0, w, h, PB_RGB(0x18, 0x18, 0x1a));
-    cv_rect(x0 + (int32_t)s * cw, y0, cw, h, PB_SELBG);
     for (k = 0; k <= 2u; k++) {                           /* C1, C2 (la fundamental), C3 */
         int32_t dd = (int32_t)k * 7 - 7, y = y0 + h - 6 - (dd - PB_LD_LO) * (h - 10) / (PB_LD_HI - PB_LD_LO);
         cv_rect(x0, y, w, 1, k == 1u ? PB_RGB(0x44, 0x44, 0x48) : PB_RGB(0x2c, 0x2c, 0x2a));
@@ -3314,43 +3370,55 @@ static void pb_draw_line_edit(void)
         t[2] = 0;
         pb_text(x0 + w - 2, y - 2, &AF_S, t, PB_GRAY, PB_RGB(0x18, 0x18, 0x1a), 'r');
     }
-    for (k = 1; k < n; k++)
-        cv_rect(x0 + (int32_t)k * cw, y0, 1, k % 2u ? 4 : h, PB_RGB(0x2c, 0x2c, 0x2a));
-    for (k = 0; k < F->len && k < n; k++) {
-        uint32_t c = F->st[k], dd = pb_ld_len(F, k), sel = k == j && L;
-        int32_t d, a, y;
+    for (k = cl; k < per; k += cl)                        /* los tiempos; el compás, entero */
+        cv_rect(PB_LX(k), y0, 1, k % (b16 ? b16 : 16u) ? 4 : h, PB_RGB(0x2c, 0x2c, 0x2a));
+    for (k = 0; k < F->len && k < per; k++) {
+        uint32_t c = F->st[k], dd = pb_ld_len(F, k), sel;
+        int32_t d, a, y, x1;
         if (c < 2u)
             continue;
+        sel = ni++ == si;
         pb_ld_dec(c, &d, &a);
         d = d < PB_LD_LO ? PB_LD_LO : d > PB_LD_HI ? PB_LD_HI : d;
         y = y0 + h - 6 - (d - PB_LD_LO) * (h - 10) / (PB_LD_HI - PB_LD_LO) + (a < 0 ? 2 : a > 0 ? -2 : 0);
-        cv_rect(x0 + (int32_t)k * cw + 2, y - 2, (int32_t)dd * cw - 4, 5, sel ? 0xFFFFu : PB_VIOL);
+        x1 = PB_LX(k + dd > per ? per : k + dd);
+        cv_rect(PB_LX(k) + 1, y - 2, x1 - PB_LX(k) - 2 > 1 ? x1 - PB_LX(k) - 2 : 1, 5,
+                sel ? (pu.lkill ? PB_PINK : 0xFFFFu) : PB_VIOL);
     }
     if (play >= 0)
-        pb_tri(x0 + play * cw + cw / 2 - 3, y0 + 2, 7, PB_ACC);
-    for (k = 0; k < n; k++) {                             /* los números de los pasos */
-        t[0] = (char)('1' + k);
-        t[1] = 0;
-        pb_text(x0 + (int32_t)k * cw + cw / 2, y0 + h + 14, &AF_S, t, k == s ? PB_INK : PB_GRAY, PB_BG, 'c');
+        pb_tri(PB_LX((uint32_t)play), y0 + 2, 7, PB_ACC);
+    for (k = 0; k < per; k += b16 ? b16 : 16u) {         /* los compases */
+        pb_num(k / (b16 ? b16 : 16u) + 1u, t);
+        pb_text(PB_LX(k) + 2, y0 + h + 12, &AF_S, t, PB_GRAY, PB_BG, 'l');
     }
-    strcpy(b, "paso ");
-    pb_num(s + 1u, b + strlen(b));
-    strcat(b, ": ");
-    if (L) {                                              /* (la línea: en el encabezado, «línea»; su número, en P3) */
-        pb_ld_name(F->st[j], t);
+    if (pu.lkill && nn) {
+        strcpy(b, "OCT+ borra la nota ");
+        pb_num(si + 1u, b + strlen(b));
+        pb_clip(8, 182, &AF_S, b, PB_PINK, PB_BG, 224);
+    } else if (pu.lnew)
+        pb_clip(8, 182, &AF_S, "OCT+ agrega una nota después de la elegida", PB_ACC, PB_BG, 224);
+    else if (nn) {                                        /* «nota 2/5: Eb2 · 1.2.3 · 1/8 · fuerza 100» */
+        strcpy(b, "nota ");
+        pb_num(si + 1u, b + strlen(b));
+        strcat(b, "/");
+        pb_num(nn, b + strlen(b));
+        strcat(b, ": ");
+        pb_ld_name(F->st[sj], t);
         strcat(b, t);
         strcat(b, " · ");
-        pb_ld_frac(L, t);
+        pb_ld_pos(sj, t);
         strcat(b, t);
-        if (j != s) {
-            strcat(b, " (desde el ");
-            pb_num(j + 1u, b + strlen(b));
-            strcat(b, ")");
-        }
+        strcat(b, " · ");
+        pb_ld_frac(pb_ld_len(F, sj), t);
+        strcat(b, t);
+        strcat(b, " · fuerza ");
+        pb_num(F->vel[sj] ? F->vel[sj] : PB_BF_VEL, b + strlen(b));
+        pb_clip(8, 182, &AF_S, b, PB_INK, PB_BG, 224);
     } else
-        strcat(b, "silencio");
-    pb_clip(8, 180, &AF_S, b, PB_INK, PB_BG, 224);
-    pb_hint(F->len ? "sobre C · en cada acorde, desde su fundamental" : "vacía · K2 o K3 ponen una nota", PB_GRAY);
+        pb_clip(8, 182, &AF_S, "sin notas · SELECT, K4 «Nueva» y OCT+", PB_GRAY, PB_BG, 224);
+    pb_hint(pb_grp() ? "K2 fuerza · K3 borrar · K4 nueva · OCT+ hace" : "SEL + K2: alteración · SELECT: más",
+            PB_GRAY);
+#undef PB_LX
 }
 #define PB_AROWS 7u                               /* filas a la vista */
 static void pb_draw_arp(void)
@@ -3436,28 +3504,41 @@ static void pb_arp_legend(uint32_t g, pb_slot *L)
     uint32_t m = A->mode % 6u, k;
     lt[0] = (char)('A' + pb_arow());
     lt[1] = 0;
-    if (pu.apage == 3u) {                         /* (0.67) la línea: K1 paso, K2 nota, K3 largo, K4 alteración */
+    if (pu.apage == 3u) {                         /* (0.67) la línea; (0.72) como el rollo: K1 nota, K2 altura, K3
+                                                   * posición, K4 duración; SELECT: fuerza, borrar, nueva */
         const pb_bfig *F = &pb_figs[pu.brow % PB_NFIG];
-        uint32_t s = pu.bstep % pb_ld_n(), j = pb_ld_start(F, s), ln = pb_ld_len(F, j);
-        int32_t d = 0, a = 0;
-        pb_num(s + 1u, v[0]);
-        if (ln) {
-            pb_ld_dec(F->st[j], &d, &a);
-            pb_ld_name(F->st[j], v[1]);
+        uint32_t nn = pb_ld_count(F), si = pb_ld_sel(F), sj = nn ? pb_ld_at(F, si) : 0u;
+        if (nn) {
+            pb_num(si + 1u, v[0]);
+            strcat(v[0], "/");
+            pb_num(nn, v[0] + strlen(v[0]));
         } else
-            strcpy(v[1], "—");
-        pb_ld_frac(ln, v[2]);
-        strcpy(v[3], !ln ? "—" : a < 0 ? "b" : a > 0 ? "#" : "no");
-        L[0] = (pb_slot){"Paso", v[0], 0};
-        L[1] = (pb_slot){"Nota", v[1], 0};
-        L[2] = (pb_slot){"Largo", v[2], 0};
-        L[3] = (pb_slot){"Alter.", v[3], (uint8_t)(ln ? 0 : 1)};
+            strcpy(v[0], "—");
+        L[0] = (pb_slot){"Nota", v[0], 0};
+        if (g == 1u) {
+            pb_num(nn ? (F->vel[sj] ? F->vel[sj] : PB_BF_VEL) : 0u, v[1]);
+            L[1] = (pb_slot){"Fuerza", nn ? v[1] : "—", (uint8_t)!nn};
+            L[2] = (pb_slot){"Borrar", pu.lkill ? "sí" : "no", (uint8_t)!nn};
+            L[3] = (pb_slot){"Nueva", pu.lnew ? "sí" : "no", 0};
+            return;
+        }
+        if (nn) {
+            pb_ld_name(F->st[sj], v[1]);
+            pb_ld_pos(sj, v[2]);
+            pb_ld_frac(pb_ld_len(F, sj), v[3]);
+        } else
+            strcpy(v[1], "—"), strcpy(v[2], "—"), strcpy(v[3], "—");
+        L[1] = (pb_slot){"Altura", v[1], (uint8_t)!nn};
+        L[2] = (pb_slot){"Posic.", v[2], (uint8_t)!nn};
+        L[3] = (pb_slot){"Durac.", v[3], (uint8_t)!nn};
         return;
     }
     if (pu.apage == 2u) {                         /* (0.60) líneas: K1 la línea; (0.61) K2 borrarla (OCT+) */
         lt[0] = (char)('1' + pu.brow % PB_NFIG);
         L[0] = (pb_slot){"Línea", lt, 0};
         L[1] = (pb_slot){"Borrar", pu.lkill ? "sí" : "no", (uint8_t)(pb_figs[pu.brow % PB_NFIG].len ? 0 : 1)};
+        L[2] = (pb_slot){"Oír", pu.lhear ? "sí" : "no", (uint8_t)(pb_figs[pu.brow % PB_NFIG].len ? 0 : 1)};   /* (0.72) */
+        L[3] = (pb_slot){"Comp.", pb_figs[pu.brow % PB_NFIG].bars == 2u ? "2" : "1", 0};
         return;
     }
     L[0] = (pb_slot){"Manera", lt, 0};
@@ -3489,63 +3570,137 @@ static void pb_arp_legend(uint32_t g, pb_slot *L)
     strcat(v[3], " oct");
     L[3] = (pb_slot){"Rango", v[3], 0};
 }
-/* (0.67) ARP P4: K1 el paso; K2 el grado (C1..D4 sobre C), K3 el largo (0: silencio), K4 la alteración, de la nota
- * que suena en el paso. Una línea vacía o más corta que el compás se completa con silencios al editarla */
+/* (0.67) ARP P4; (0.72) el rollo (pb_draw_line_edit). Cada cambio, un paso del deshacer (la misma perilla en la misma
+ * nota, seguida: uno) */
 static void pb_undo_line_k(uint32_t f, const pb_bfig *was, uint16_t tag);
-static void pb_ld_turn(uint32_t k, int32_t d)
+static void pb_ld_turn(uint32_t k, int32_t d, uint32_t g)
 {
     pb_bfig *F = &pb_figs[pu.brow % PB_NFIG];
-    uint32_t n = pb_ld_n(), s = pu.bstep % n, j, L, i;
+    uint32_t per = pb_fig_per(F), nn = pb_ld_count(F), si = pb_ld_sel(F), j, L, nx, pv;
     int32_t dg = 0, a = 0;
     if (k == 1u) {
-        pu.bstep = (uint8_t)clamp((int32_t)s + d, 0, (int32_t)n - 1);
+        pu.bstep = (uint8_t)(nn ? clamp((int32_t)si + d, 0, (int32_t)nn - 1) : 0);
+        pu.lkill = pu.lnew = 0;
         return;
     }
-    if (pb_bt.on || k > 4u || (k == 4u && !pb_ld_len(F, pb_ld_start(F, s))))
+    if (pb_bt.on || k > 4u)
         return;
-    pb_undo_line_k(pu.brow % PB_NFIG, F, (uint16_t)(0x4300u | k << 4 | s));   /* SEL + REC deshace (la misma perilla en
-                                                                             * el mismo paso, seguida: uno) */
-    for (i = F->len; i < n; i++)
-        F->st[i] = PB_BF_REST;
-    if (F->len < n)
-        F->len = (uint8_t)n;
-    j = pb_ld_start(F, s);
+    if (g == 1u && k >= 3u) {                     /* ¿borrar? ¿nueva?: OCT+ */
+        pu.lkill = (uint8_t)(k == 3u && d > 0 && nn);
+        pu.lnew = (uint8_t)(k == 4u && d > 0);
+        return;
+    }
+    if (!nn)
+        return;
+    j = pb_ld_at(F, si);
     L = pb_ld_len(F, j);
-    if (!L) {                                     /* un silencio: la fundamental, una corchea, en el paso */
-        if (k == 3u && d < 0)
-            return;
-        j = s;
-        F->st[j] = (uint8_t)pb_bf_code(0, 0);
-        for (i = j + 1u; i < F->len && F->st[i] == PB_BF_HOLD; i++)
-            F->st[i] = PB_BF_REST;
+    pb_undo_line_k(pu.brow % PB_NFIG, F, (uint16_t)(0x4300u | g << 7 | k << 4 | (si & 15u)));
+    pb_ld_fill(F);
+    if (g == 1u) {                                /* K2: la fuerza, de a un nivel (15: se guarda en 4 bits) */
+        int32_t q = (int32_t)pb_vel_q(F->vel[j] ? F->vel[j] : PB_BF_VEL) + d;
+        F->vel[j] = (uint8_t)pb_vel_of((uint32_t)clamp(q, 1, 15));
         return;
     }
-    pb_ld_dec(F->st[j], &dg, &a);
-    if (k == 2u)
-        F->st[j] = (uint8_t)pb_bf_code(clamp(dg + d, PB_LD_LO, PB_LD_HI), 0);
-    else if (k == 4u)
-        F->st[j] = (uint8_t)pb_bf_code(dg, clamp(a + d, -1, 1));
-    else {
-        uint32_t nl = (uint32_t)clamp((int32_t)L + d, 0, (int32_t)(n - j));
-        if (!nl)
-            F->st[j] = PB_BF_REST;
-        for (i = 1; i < n - j; i++)
-            if (i < nl)
-                F->st[j + i] = PB_BF_HOLD;
-            else if (i < L || F->st[j + i] == PB_BF_HOLD)
-                F->st[j + i] = PB_BF_REST;
-            else
-                break;
-        if (nl && nl < L)
-            pu.bstep = (uint8_t)(s < j + nl ? s : j + nl - 1u);
+    nx = si + 1u < nn ? pb_ld_at(F, si + 1u) : per;       /* hasta la nota que sigue (o el final) */
+    pv = si ? pb_ld_at(F, si - 1u) : 0u;                  /* desde donde termina la anterior */
+    pv = si ? pv + pb_ld_len(F, pv) : 0u;
+    if (k == 2u) {                                /* la altura: un grado; con SEL, la alteración */
+        pb_ld_dec(F->st[j], &dg, &a);
+        if (pb_sel_held())
+            a = clamp(a + d, -1, 1);
+        else {
+            dg = clamp(dg + d, PB_LD_LO, PB_LD_HI);
+            a = 0;
+        }
+        F->st[j] = (uint8_t)pb_bf_code(dg, a);
+    } else if (k == 3u) {                         /* dónde empieza: entre la anterior y la que sigue */
+        int32_t nj = clamp((int32_t)j + d, (int32_t)pv, (int32_t)nx - (int32_t)L);
+        uint32_t c = F->st[j], v = F->vel[j];
+        if (nj < 0 || (uint32_t)nj == j)
+            return;
+        pb_ld_clear(F, j, L);
+        pb_ld_put(F, (uint32_t)nj, c, v, L);
+    } else {                                      /* cuánto dura: hasta la que sigue */
+        uint32_t nl = (uint32_t)clamp((int32_t)L + d, 1, (int32_t)(nx - j));
+        uint32_t c = F->st[j], v = F->vel[j];
+        pb_ld_clear(F, j, L);
+        pb_ld_put(F, j, c, v, nl);
     }
+}
+/* (0.72) OCT+ en ARP P4: borra la nota elegida, o agrega una después de ella (la misma altura, una corchea, en el primer
+ * lugar libre) */
+static void pb_undo_line(uint32_t f, const pb_bfig *was);
+static void pb_ld_oct(void)
+{
+    pb_bfig *F = &pb_figs[pu.brow % PB_NFIG];
+    uint32_t per = pb_fig_per(F), nn = pb_ld_count(F), si = pb_ld_sel(F), j = nn ? pb_ld_at(F, si) : 0u, s0, k, s, L, r;
+    if (pb_bt.on)
+        return;
+    if (pu.lkill && nn) {
+        pb_undo_line(pu.brow % PB_NFIG, F);
+        pb_ld_clear(F, j, pb_ld_len(F, j));
+        if (nn == 1u)
+            F->len = 0;                           /* sin notas: vacía (suena el bajo de siempre) */
+        pu.bstep = (uint8_t)(si ? si - 1u : 0u);
+        pb_toast("nota borrada");
+    } else if (pu.lnew) {
+        s0 = nn ? j + pb_ld_len(F, j) : 0u;
+        for (k = 0, s = per; k < per && s == per; k++) {   /* el primer lugar libre desde ahí (da la vuelta) */
+            uint32_t q = (s0 + k) % per;
+            if (q >= F->len || F->st[q] == PB_BF_REST)
+                s = q;
+        }
+        if (s == per) {
+            pb_toast("no hay lugar: acorta una nota");
+            pu.lkill = pu.lnew = 0;
+            return;
+        }
+        pb_undo_line(pu.brow % PB_NFIG, F);
+        pb_ld_fill(F);
+        for (L = 0; L < 2u && s + L < per && F->st[s + L] == PB_BF_REST; L++)
+            ;
+        pb_ld_put(F, s, nn ? F->st[j] : pb_bf_code(0, 0), nn && F->vel[j] ? F->vel[j] : PB_BF_VEL, L);
+        for (k = 0, r = 0; k < s; k++)            /* queda elegida */
+            r += F->st[k] >= 2u;
+        pu.bstep = (uint8_t)r;
+        pb_toast("nota nueva");
+    }
+    pu.lkill = pu.lnew = 0;
+}
+/* (0.72) ARP P3 K4: 1 o 2 compases. Al pasar a 2, el segundo repite el primero (para variarlo en P4); al volver a 1, el
+ * segundo se va (SEL + REC lo trae) */
+static void pb_line_bars(int32_t d)
+{
+    pb_bfig *F = &pb_figs[pu.brow % PB_NFIG];
+    uint32_t b = (uint32_t)clamp((F->bars == 2u ? 2 : 1) + d, 1, 2), per0 = pb_fig_per(F), k;
+    if (pb_bt.on || b == (F->bars == 2u ? 2u : 1u))
+        return;
+    pb_undo_line(pu.brow % PB_NFIG, F);
+    F->bars = (uint8_t)b;
+    if (b == 2u && F->len == per0) {
+        uint32_t per = pb_fig_per(F);
+        for (k = per0; k < per; k++) {
+            F->st[k] = F->st[k - per0];
+            F->vel[k] = F->vel[k - per0];
+        }
+        F->len = (uint8_t)per;
+    } else if (b == 1u && F->len > pb_fig_per(F))
+        F->len = (uint8_t)pb_fig_per(F);
 }
 static void pb_arp_turn(uint32_t k, int32_t d, uint32_t g)
 {
     pb_arpset *A = &PB_AE;
     uint32_t m = A->mode % 6u;
-    if (pu.apage == 3u) {                         /* (0.67) la línea, paso a paso (no durante la toma) */
-        pb_ld_turn(k, d);
+    if (pu.apage == 3u) {                         /* (0.67) la línea; (0.72) como el rollo */
+        pb_ld_turn(k, d, g);
+        return;
+    }
+    if (pu.apage == 2u && k == 3u) {              /* (0.72) «Oír»: la línea en loop (una vacía, no) */
+        pu.lhear = (uint8_t)(d > 0 && pb_figs[pu.brow % PB_NFIG].len);
+        return;
+    }
+    if (pu.apage == 2u && k == 4u) {              /* (0.72) sus compases */
+        pb_line_bars(d);
         return;
     }
     if (k == 1u && pu.apage == 2u) {              /* (0.60) la línea de bajo elegida (no durante la toma) */
@@ -5314,8 +5469,9 @@ static uint32_t pb_signature(void)
         PB_MIX(((const uint8_t *)pb_arps)[i]);
     for (i = 0; i < sizeof pb_figs; i++)                  /* (0.60) las figuras de bajo y su toma */
         PB_MIX(((const uint8_t *)pb_figs)[i]);
-    PB_MIX(pb_bt.on | (uint32_t)pb_al << 2 | (uint32_t)pu.brow << 6 | (uint32_t)pu.lkill << 9 | (uint32_t)pu.bstep << 10);
-    if (pu.scr == PB_ARP && pu.apage == 3u)          /* (0.67) el paso que suena */
+    PB_MIX(pb_bt.on | (uint32_t)pb_al << 2 | (uint32_t)pu.brow << 6 | (uint32_t)pu.lkill << 9 | (uint32_t)pu.bstep << 10 |
+           (uint32_t)pu.lhear << 18 | (uint32_t)pu.lnew << 19 | (uint32_t)pb_hearing << 20);   /* (0.72) */
+    if (pu.scr == PB_ARP && pu.apage >= 2u)          /* (0.67) el paso que suena; (0.72) también en P3 */
         PB_MIX(pa.fnote ? pa.fi : 255u);   /* (0.60) la toma, la línea que suena, la elegida */
     for (i = 0; i < sizeof pb_bt.st; i++)
         PB_MIX(pb_bt.st[i]);
@@ -6084,12 +6240,20 @@ static void pb_oct(int d)
             pb_lmx_toggle();
         return;
     }
+    if (pu.scr == PB_ARP && pu.apage == 3u && (pu.lkill || pu.lnew)) {   /* (0.72) ARP P4: borrar o agregar la nota */
+        if (d > 0)
+            pb_ld_oct();
+        pu.lkill = pu.lnew = 0;
+        return;
+    }
     if (pu.scr == PB_ARP && pu.apage == 2u) {     /* (0.61) ARP P3: OCT+ borra la línea elegida; OCT−, no */
         uint32_t f = pu.brow % PB_NFIG;
         if (pu.lkill && d > 0 && pb_figs[f].len && !pb_bt.on) {
             char t[32] = "línea ";
+            uint8_t bars = pb_figs[f].bars;
             pb_undo_line(f, &pb_figs[f]);
             memset(&pb_figs[f], 0, sizeof pb_figs[f]);
+            pb_figs[f].bars = bars;               /* (0.72) sus compases quedan */
             pb_num(f + 1u, t + strlen(t));
             strcat(t, " borrada");
             pb_toast(t);
@@ -6263,7 +6427,8 @@ static void pb_rec_tap(void)                      /* REC: escribir acordes con e
             pb_set_mel(PB_KB_BASS);
         pb_bt_arm(pu.brow);
         pb_num(pu.brow % PB_NFIG + 1u, t + strlen(t));
-        strcat(t, pb_bt.own ? ": cuenta y graba 1 compás" : ": desde el próximo compás");
+        strcat(t, !pb_bt.own ? ": desde el próximo compás" : pb_figs[pb_bt.fig].bars == 2u ? ": cuenta y graba 2 compases"
+                  : ": cuenta y graba 1 compás");
         pb_toast(t);
     }
     else if (pu.scr == PB_SEQ && pb.seqnew)
@@ -6301,7 +6466,8 @@ static void pb_rec_pick(uint32_t i)
             pb_set_mel(PB_KB_BASS);
         pb_bt_arm(pu.brow);
         pb_num(pu.brow % PB_NFIG + 1u, t + strlen(t));
-        strcat(t, pb_bt.own ? ": cuenta y graba 1 compás" : ": desde el próximo compás");
+        strcat(t, !pb_bt.own ? ": desde el próximo compás" : pb_figs[pb_bt.fig].bars == 2u ? ": cuenta y graba 2 compases"
+                  : ": cuenta y graba 1 compás");
         pb_toast(t);
     }
 }
@@ -6316,6 +6482,10 @@ static void pibot_input(void)
         pb_pet_poke();                            /* (y despierta a la mascota) */
     }
     pb_lfo_slots();                               /* las LFO de πbot en la matriz de cada pista */
+    if (pu.scr != PB_ARP)                         /* (0.72) «Oír» se apaga al salir de ARP */
+        pu.lhear = 0;
+    pb_hear_want = (uint8_t)(pu.lhear && pu.scr == PB_ARP && pu.apage >= 2u && pb_figs[pu.brow % PB_NFIG].len
+                             ? pu.brow % PB_NFIG + 1u : 0u);
     if (!held && (pressed & (1u << B_EDIT | 1u << B_FX | 1u << B_ENV | 1u << B_LFO | 1u << B_ARP | 1u << B_GLO)))
         pu.flash_until = fm1_ms + 1400u;          /* (Port 34, v4.65) los nombres de las páginas, al llegar, en todas */
     pl_snd_apply();                               /* (Port 38) el loop, con el instrumento de la melodía */

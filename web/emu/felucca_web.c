@@ -1068,8 +1068,14 @@ EXPORT uint32_t web_pb_arp(uint32_t f) { const uint8_t *a = &PB_AE.mode; return 
 EXPORT uint32_t web_pb_way(uint32_t w, uint32_t f) { const uint8_t *a = &pb_arps[w % (PV_NARP + 1u)].mode; return a[f % 5u]; }   /* (πbot 0.50) */
 /* (πbot 0.60) las líneas de bajo: la toma (on, línea, la elegida en ARP P3, corcheas, clics), cada línea, la nota que
  * toca con la fundamental del acorde, la semicorchea del compás y el bajo sostenido; guardar y leer */
-EXPORT uint32_t web_pb_bt(void) { return pb_bt.on | (uint32_t)pb_bt.fig << 4 | (uint32_t)pu.brow << 8 | (uint32_t)pb_bt.len << 12 | (uint32_t)pb_bt.clk << 16; }
-EXPORT uint32_t web_pb_fig(uint32_t f, uint32_t k) { return k < 8u ? pb_figs[f % PB_NFIG].st[k] : pb_figs[f % PB_NFIG].len; }
+EXPORT uint32_t web_pb_bt(void) { return pb_bt.on | (uint32_t)pb_bt.fig << 4 | (uint32_t)pu.brow << 8 | (uint32_t)pb_bt.len << 12 | (uint32_t)pb_bt.clk << 18; }   /* (0.72) len: 6 bits */
+/* (0.72) la línea f: k < 32 su semicorchea k; 32 su largo; 33 sus compases; 64 + k la fuerza de la k */
+EXPORT uint32_t web_pb_fig(uint32_t f, uint32_t k)
+{
+    const pb_bfig *F = &pb_figs[f % PB_NFIG];
+    return k < PB_FIG_MAX ? F->st[k] : k == 32u ? F->len : k == 33u ? (F->bars == 2u ? 2u : 1u) : k >= 64u && k < 96u ? F->vel[k - 64u] : 0u;
+}
+EXPORT uint32_t web_pb_hear(void) { return pb_hearing | (uint32_t)pb_hear_want << 4 | (uint32_t)pu.lhear << 8 | (uint32_t)pb_hwhite << 12; }   /* (0.72) */
 EXPORT uint32_t web_pb_fnote(void) { return pa.fnote | (uint32_t)pa.cur[0] << 8 | (uint32_t)(pb.pl.lpos % (uint32_t)pv_meter_bar(pb_meter())) << 16 | (uint32_t)pa.bass << 24; }
 EXPORT uint32_t web_pb_key(void) { pv_key K = pb_key(); return K.tonic | (uint32_t)K.mode << 8; }
 EXPORT uint32_t web_pb_fig_store(uint32_t v8)   /* v8: escribe un registro de la versión 8 (sin figuras) */
@@ -1085,11 +1091,51 @@ EXPORT uint32_t web_pb_fig_store(uint32_t v8)   /* v8: escribe un registro de la
     if (!pb_store_get(PB_ST_AUTO))
         return 0xFFFFFFFDu;
     pb_auto.sig = 0;                             /* (el autoguardado lo vuelve a escribir) */
-    return pb_strec.fig[0].len | (uint32_t)pb_strec.fig[0].st[0] << 8 | (uint32_t)pb_strec.fig[1].len << 16;
+    if (pb_strec.ver < 13u)                      /* (0.72) en corcheas: el largo, en semicorcheas */
+        return 2u * pb_strec.fig[0].len | (uint32_t)pb_strec.fig[0].st[0] << 8 | 2u * (uint32_t)pb_strec.fig[1].len << 16;
+    {
+        pb_bfig a, b;
+        pb_figpk_io(0);
+        pb_figpk_get(0, &a);
+        pb_figpk_get(1, &b);
+        return a.len | (uint32_t)a.st[0] << 8 | (uint32_t)b.len << 16;
+    }
 }
 /* (πbot 0.66) las pruebas: guarda la canción como registro de la versión 10 con la sección 0 en la manera B (cambiada:
  * arriba) y sus acordes siguiéndola, la 1 en A (de fábrica), y la lee. Devuelve las maneras de los acordes de la
  * sección 0, 4 bits cada uno (hasta 8) */
+/* (πbot, 0.72) una canción de la 12: la línea 1 en corcheas (C2, sigue, silencio, C2); devuelve su largo y sus
+ * semicorcheas 1, 4 y 6 ya pasadas (sigue, silencio, sigue), un byte cada una. Las líneas quedan como estaban */
+EXPORT uint32_t web_pb_v12_fig(void)
+{
+    static pb_bfig b[PB_NFIG];
+    uint32_t r;
+    memcpy(b, pb_figs, sizeof b);
+    if (pb_store_put(PB_ST_AUTO))
+        return 0xFFFFFFFFu;
+    pb_strec.ver = 12;
+    memset(pb_strec.fig, 0, sizeof pb_strec.fig);
+    pb_strec.fig[0].len = 4;
+    pb_strec.fig[0].st[0] = pb_strec.fig[0].st[3] = (uint8_t)pb_bf_code(0, 0);
+    pb_strec.fig[0].st[1] = PB_BF_HOLD;
+    if (st_save(PB_ST_AUTO, &pb_strec, PB_ST12_SIZE))
+        return 0xFFFFFFFEu;
+    if (!pb_store_get(PB_ST_AUTO))
+        return 0xFFFFFFFDu;
+    pb_store_use();
+    r = pb_figs[0].len | (uint32_t)pb_figs[0].st[1] << 8 | (uint32_t)pb_figs[0].st[4] << 16 | (uint32_t)pb_figs[0].st[7] << 24;
+    memcpy(pb_figs, b, sizeof b);
+    pb_auto.sig = 0;
+    return r;
+}
+EXPORT uint32_t web_pb_figpk_rt(uint32_t f, uint32_t k)   /* (πbot, 0.72) la fuerza de la línea f, paso k, empaquetada y vuelta */
+{
+    pb_bfig F;
+    pb_figpk_io(1);
+    pb_figpk_io(0);
+    pb_figpk_get(f % PB_NFIG, &F);
+    return F.vel[k % PB_FIG_MAX] ? F.vel[k % PB_FIG_MAX] : PB_BF_VEL;
+}
 EXPORT uint32_t web_pb_v11_lfo(void)   /* (πbot, 0.70) una canción de la 11: el destino de la LFO era 0..3 */
 {
     pb_lfoset b[2];
@@ -1100,7 +1146,7 @@ EXPORT uint32_t web_pb_v11_lfo(void)   /* (πbot, 0.70) una canción de la 11: e
     pb_strec.ver = 11;
     pb_strec.lfo[0].tgt = 3;
     pb_strec.lfo[1].tgt = 1;
-    if (st_save(PB_ST_AUTO, &pb_strec, sizeof pb_strec))
+    if (st_save(PB_ST_AUTO, &pb_strec, PB_ST12_SIZE))   /* (0.72) las de antes, sin la cola de las líneas */
         return 0xFFFFFFFEu;
     if (!pb_store_get(PB_ST_AUTO))
         return 0xFFFFFFFDu;
@@ -1118,13 +1164,14 @@ EXPORT uint32_t web_pb_v10_way(void)
     if (pb_store_put(PB_ST_AUTO))
         return 0xFFFFFFFFu;
     pb_strec.ver = 10;
+    memset(pb_strec.fig, 0, sizeof pb_strec.fig);   /* (0.72) ahí iban las líneas en corcheas */
     pb_strec.song.prog[0].arp = (uint8_t)((pb_strec.song.prog[0].arp & 0xF0u) | 1u);
     pb_strec.song.prog[1].arp &= 0xF0u;
     for (i = 0; i < pb_strec.song.prog[0].n; i++)
         pb_strec.song.prog[0].ch[i].arp &= 0xF0u;
     for (i = 0; i < pb_strec.song.prog[1].n; i++)
         pb_strec.song.prog[1].ch[i].arp &= 0xF0u;
-    if (st_save(PB_ST_AUTO, &pb_strec, sizeof pb_strec))
+    if (st_save(PB_ST_AUTO, &pb_strec, PB_ST12_SIZE))
         return 0xFFFFFFFEu;
     if (!pb_store_get(PB_ST_AUTO))
         return 0xFFFFFFFDu;

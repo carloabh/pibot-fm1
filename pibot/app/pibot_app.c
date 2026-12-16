@@ -320,10 +320,17 @@ static uint8_t pb_aw;
  * (pivot_core.h). Cada corchea: nada, sigue la anterior, o una nota por grado de la escala desde la fundamental del
  * acorde (−24..+23) con su alteración (−1, 0, +1): en Am, una línea do-mi-sol grabada sobre C toca la-do-mi. len 0:
  * vacía. Con línea, el bajo sostenido de la manera no suena */
+/* (0.72) En semicorcheas (antes corcheas), de 1 o 2 compases (bars), con la fuerza de cada nota (vel, en el paso donde
+ * empieza; 0: la de siempre). Se edita como el rollo de la melodía (ARP P4). Monofónica: una nota corta a la anterior */
 #define PB_NFIG 8u
 #define PB_BF_REST 0u
 #define PB_BF_HOLD 1u
-typedef struct pb_bfig_s { uint8_t len, st[8]; } pb_bfig;
+#define PB_FIG_MAX 32u                           /* dos compases de 4/4 */
+#define PB_BF_VEL 102u                           /* la de siempre: el nivel 12 de 15 (pb_vel_of) */
+typedef struct pb_bfig_s { uint8_t len, bars, st[PB_FIG_MAX], vel[PB_FIG_MAX]; } pb_bfig;
+/* (0.72) la fuerza va en 15 niveles (se guarda en 4 bits): 1 → 8 … 15 → 127; 0, la de siempre */
+static uint32_t pb_vel_q(uint32_t v) { return v ? (v > 127u ? 127u : v) * 15u / 127u + ((v > 127u ? 127u : v) * 15u % 127u >= 64u) : 0u; }
+static uint32_t pb_vel_of(uint32_t q) { return q ? (127u * (q > 15u ? 15u : q) + 7u) / 15u : PB_BF_VEL; }
 static pb_bfig pb_figs[PB_NFIG];
 #define PB_CW(c) ((uint32_t)(c)->arp & 15u)   /* el acorde: 1..8 su manera A..H; 0 «—» (0.66; era la de su sección) */
 #define PB_CL(c) ((uint32_t)(c)->arp >> 4)    /* el acorde: 0 la línea de su sección, 1 ninguna, 2..9 la 1..8 */
@@ -401,10 +408,9 @@ static struct {
     uint16_t id, own[128];                   /* cada encendido, su número; la nota es del último que la encendió */
     uint32_t i, rnd;
     uint32_t rhits;                          /* (0.51) golpes del ritmo (el rasgueo alterna con ellos) */
-    uint32_t fi;                             /* (0.60) la línea de bajo: la próxima corchea (desde el compás) */
+    uint32_t fi;                             /* (0.60) la línea de bajo: la próxima semicorchea (0.72; eran corcheas) */
     int32_t funtil;                          /* muestras hasta ella */
-    uint8_t flen, ffirst, fhalf, fnote, ftrk;   /* corcheas del compás; la primera del acorde; a media corchea; la nota
-                                              * que suena y su pista */
+    uint8_t ffirst, fnote, ftrk;             /* la primera del acorde; la nota que suena y su pista */
     uint16_t fid;
     int32_t until;                           /* muestras hasta el próximo paso, desde el comienzo del bloque */
     struct { uint8_t note, vel, fl; uint16_t id; int32_t due; } q[PB_AQ];   /* vel 0: apagar */
@@ -599,12 +605,12 @@ static void pa_step(int32_t t0)              /* un paso del arpegio (arpRun) a t
  * compás, cada nota en su corchea. Mientras, el ARP no toca el bajo */
 static struct {
     uint8_t on;                              /* 0 no, 1 la cuenta o esperando el compás, 2 grabando */
-    uint8_t fig, len, own;                   /* la línea (0..7), sus corcheas; own: con su reloj (la canción detenida) */
+    uint8_t fig, len, own;                   /* la línea (0..7), sus semicorcheas (0.72); own: con su reloj (la canción detenida) */
     uint8_t hk, any;                         /* la tecla que sostiene la última nota (27: ninguna); se tocó algo */
     int8_t he;                               /* la corchea de esa nota */
     int32_t t16;                             /* la semicorchea de ahora, desde el comienzo (negativas: la cuenta) */
     uint32_t acc, s16;                       /* muestras desde ella; las de una */
-    uint8_t st[8];
+    uint8_t st[PB_FIG_MAX];
     uint8_t res;                             /* para el aviso (pibot_ui.c): 1 grabada, 2 nada */
     pb_bfig keep;                            /* (0.61) la línea como estaba: un paso del deshacer si se grabó */
     uint16_t clk;                            /* los clics (pruebas) */
@@ -623,9 +629,9 @@ static void pa_fnote_off(void)
     }
     pa.fnote = 0;
 }
-static void pa_fplay(uint32_t c)
+static void pa_fplay(uint32_t c, uint32_t vel)
 {
-    uint32_t n = pb_bf_note(&pa_fk, c), v = 99u * pb_dyn / 100u;
+    uint32_t n = pb_bf_note(&pa_fk, c), v = vel * pb_dyn / 100u;   /* (0.72) la fuerza de la nota */
     pa_fnote_off();
     pa.fid = ++pa.id;
     pa.own[n] = pa.fid;
@@ -635,32 +641,43 @@ static void pa_fplay(uint32_t c)
     pa.lastnote = (uint8_t)n;
     pb.ons++;
 }
-/* la corchea k de la línea; la que vale en ella (la nota que sigue sonando: la última que empezó antes), o nada */
-static uint32_t pa_fcode(const pb_bfig *F, uint32_t k, uint32_t back)
+/* (0.72) cuántas semicorcheas da la vuelta de la línea en el compás de ahora: sus compases (1 o 2), hasta 32 */
+static uint32_t pb_fig_per(const pb_bfig *F)
 {
-    uint32_t L = pa.flen ? pa.flen : 8u, c = k % L < F->len ? F->st[k % L] : PB_BF_REST, j;
-    for (j = 1; back && c == PB_BF_HOLD && j < L; j++)
-        c = (k + L - j) % L < F->len ? F->st[(k + L - j) % L] : PB_BF_REST;
+    uint32_t b = (uint32_t)pv_meter_bar(pb_meter()), n = (F && F->bars == 2u ? 2u : 1u) * (b ? b : 16u);
+    return n > PB_FIG_MAX ? PB_FIG_MAX : n;
+}
+/* la semicorchea k de la línea; la que vale en ella (la nota que sigue sonando: la última que empezó antes), o nada; en
+ * *v, su fuerza */
+static uint32_t pa_fcode(const pb_bfig *F, uint32_t k, uint32_t back, uint32_t *v)
+{
+    uint32_t L = pb_fig_per(F), i = k % L, c = i < F->len ? F->st[i] : PB_BF_REST, j;
+    for (j = 1; back && c == PB_BF_HOLD && j < L; j++) {
+        i = (k % L + L - j) % L;
+        c = i < F->len ? F->st[i] : PB_BF_REST;
+    }
+    if (v)
+        *v = F->vel[i] ? F->vel[i] : PB_BF_VEL;
     return back && c == PB_BF_HOLD ? PB_BF_REST : c;
 }
-static void pa_fstep(const pb_bfig *F)       /* una corchea: la nota nueva corta la anterior; nada, la apaga */
+static void pa_fstep(const pb_bfig *F)       /* una semicorchea: la nota nueva corta la anterior; nada, la apaga */
 {
-    uint32_t c = pa_fcode(F, pa.fi++, pa.ffirst);
+    uint32_t v, c = pa_fcode(F, pa.fi, pa.ffirst, &v);
+    pa.fi = (pa.fi + 1u) % pb_fig_per(F);
     pa.ffirst = 0;
     if (c == PB_BF_HOLD)
         return;
     if (c == PB_BF_REST)
         pa_fnote_off();
     else
-        pa_fplay(c);
+        pa_fplay(c, v);
 }
-/* el comienzo de un acorde a pos semicorcheas del compás: la línea sigue desde ahí (a media corchea: la nota que
- * sonaría, y la próxima a la semicorchea) */
+/* el comienzo de un acorde a pos semicorcheas del comienzo de la sección (o del acorde, 0): la línea sigue desde ahí
+ * (0.72: una de dos compases sigue entera a lo largo de la sección) */
 static void pa_fig_sync(uint32_t pos)
 {
-    pa.flen = (uint8_t)(pv_meter_bar(pb_meter()) / 2);
-    pa.fi = pos / 2u;
-    pa.fhalf = (uint8_t)(pos & 1u);
+    const pb_bfig *F = pa_fig();
+    pa.fi = pos % pb_fig_per(F);
     pa.ffirst = 1;
     pa.funtil = 0;
 }
@@ -750,9 +767,9 @@ static void pa_live_set(const uint8_t *ns, uint32_t n)
     pa_bass();
     if (pa.fnote) {                          /* (0.60) la nota de la línea que sigue, en el acorde nuevo */
         const pb_bfig *F = pa_fig();
-        uint32_t c = F ? pa_fcode(F, pa.fi + (pa.flen ? pa.flen : 8u) - 1u, 1) : PB_BF_REST;
+        uint32_t v = PB_BF_VEL, c = F ? pa_fcode(F, pa.fi + pb_fig_per(F) - 1u, 1, &v) : PB_BF_REST;
         if (c >= 2u)
-            pa_fplay(c);
+            pa_fplay(c, v);
     }
 }
 /* rasgueo sin repetir, al tocar: las notas de la tecla, de grave a aguda cada 35 ms (las apaga la tecla) */
@@ -784,14 +801,13 @@ static void pa_block(uint32_t n)
         pa.until -= (int32_t)n;
     } else
         pa.until = 0;
-    {                                        /* (0.60) la línea de bajo, por corcheas */
+    {                                        /* (0.60) la línea de bajo, (0.72) por semicorcheas */
         const pb_bfig *F = pa.n ? pa_fig() : 0;
         if (F) {
-            uint32_t st = beat_samples() / 2u;
+            uint32_t st = beat_samples() / 4u;
             while (pa.funtil < (int32_t)n) {
                 pa_fstep(F);
-                pa.funtil += (int32_t)(pa.fhalf ? st / 2u : st);
-                pa.fhalf = 0;
+                pa.funtil += (int32_t)st;
             }
             pa.funtil -= (int32_t)n;
         } else if (pa.fnote)
@@ -834,6 +850,22 @@ static void pb_off(uint32_t ti, uint32_t n)
     trk_note_off(&trk[ti], n);
 }
 static int pb_live_arp_ok(void);
+/* (0.72) «Oír» (ARP P3, K3): la línea elegida suena sola, en loop, sobre el acorde de la última blanca (el I al empezar),
+ * sin PLAY. La interfaz pide (pb_hear_want: la línea 1..8, 0 no); aquí, en el audio, se empieza y se termina */
+static uint8_t pb_hear_want, pb_hearing, pb_hwhite;
+static void pa_hear_keep(void)               /* las blancas se soltaron: el acorde calla, la línea sigue */
+{
+    uint32_t i, k = 0;
+    for (i = 0; i < pa.nq; i++)
+        if (!pa.q[i].vel || (pa.q[i].fl & PB_AQ_KEY))
+            pa.q[k++] = pa.q[i];
+    pa.nq = k;
+    for (i = 0; i < pa.nhold; i++)
+        if (pa.own[pa.hold[i]] == pa.holdid[i])
+            trk_note_off(&trk[pa.holdt[i]], pa.hold[i]);
+    pa.nhold = 0;
+    pb_aw = PB_AW_DEF;                        /* (sin pulso: sólo la línea) */
+}
 /* la tecla blanca que arpegia: la última apretada de las que siguen (liveArpSet); ninguna, calla */
 static void pa_live_refresh(void)
 {
@@ -844,7 +876,9 @@ static void pa_live_refresh(void)
     if (best < 27u) {
         if (pa.live || !pa.n)
             pa_live_set(pb.held[best].notes, pb.held[best].n);
-    } else if (pa.live)
+    } else if (pa.live && pb_hearing)        /* (0.72) oyendo: la línea sigue sobre el último acorde */
+        pa_hear_keep();
+    else if (pa.live)
         pa_stop();
 }
 
@@ -908,6 +942,7 @@ static void pb_voice(pb_held_t *h, int fresh)
     n = (uint32_t)pv_voice(pb_key(), &c, &pb.vs, ns);
     n = pb_fit_chord(pb_key(), &c, ns, n);
     if (fresh) {
+        pb_hwhite = h->white;                /* (0.72) el acorde que «Oír» sigue */
         pb_aw_live();                        /* (0.50) la manera de lo que se toca: la del contexto (pb_live_way) */
         h->arp = (uint8_t)pb_live_arp_ok();
         h->ord = ++pb.ord;
@@ -1132,12 +1167,12 @@ static void pl_rec_off(uint32_t k);
  * medio), por la pista del bajo; la escala fija vale igual. El loop no lo graba */
 #define PB_KB_MEL 1u
 #define PB_KB_BASS 2u
-/* (0.60) la toma de la línea de bajo (pb_bt, arriba). Ahora en corcheas desde su comienzo, redondeado como REC TIEMPO;
- * -1 en la cuenta. Con la canción, t16 es su semicorchea y pb.acc lo que pasó desde ella */
-static int32_t pb_bt_now8(void)
+/* (0.60) la toma de la línea de bajo (pb_bt, arriba). Ahora en semicorcheas (0.72; eran corcheas) desde su comienzo, a
+ * la más cercana; -1 en la cuenta. Con la canción, t16 es su semicorchea y pb.acc lo que pasó desde ella */
+static int32_t pb_bt_now16(void)
 {
     int32_t s = (int32_t)pb_bt.s16, ps = pb_bt.t16 * s + (int32_t)(pb_bt.own ? pb_bt.acc : pb.acc);
-    return ps < -s ? -1 : (ps + s) / (2 * s);
+    return ps < -s ? -1 : (ps + s / 2) / s;
 }
 static void pb_bt_fill(int32_t to)           /* la nota sostenida sigue hasta la corchea to */
 {
@@ -1158,6 +1193,7 @@ static void pb_bt_end(void)                  /* termina: si se tocó algo, queda
     if (pb_bt.any) {
         pb_figs[pb_bt.fig].len = pb_bt.len;
         memcpy(pb_figs[pb_bt.fig].st, pb_bt.st, sizeof pb_bt.st);
+        memset(pb_figs[pb_bt.fig].vel, PB_BF_VEL, sizeof pb_figs[0].vel);   /* (0.72) la fuerza, después en el rollo */
         pb_bt.res = 1;
     }
     pa_bass();                               /* el bajo del ARP vuelve (la línea, desde su próxima corchea) */
@@ -1179,7 +1215,7 @@ static void pb_bt_arm(uint32_t f)
     memset(&pb_bt, 0, sizeof pb_bt);
     pb_bt.fig = (uint8_t)(f % PB_NFIG);
     pb_bt.keep = pb_figs[pb_bt.fig];
-    pb_bt.len = (uint8_t)(bar / 2u > 8u ? 8u : bar / 2u);
+    pb_bt.len = (uint8_t)pb_fig_per(&pb_figs[pb_bt.fig]);   /* (0.72) sus compases (ARP P3, K4) */
     pb_bt.hk = 27;
     pb_bt.own = (uint8_t)!pb.playing;
     pb_bt.s16 = beat_samples() / 4u;
@@ -1194,7 +1230,7 @@ static void pb_bt_arm(uint32_t f)
 /* una semicorchea de la toma con la canción (pb_tick) */
 static void pb_bt_songtick(void)
 {
-    uint32_t bar = 2u * pb_bt.len, pos = pb.pl.lpos % (uint32_t)pv_meter_bar(pb_meter());
+    uint32_t bar = pb_bt.len, pos = pb.pl.lpos % (uint32_t)pv_meter_bar(pb_meter());
     if (pb_bt.on == 1u) {
         pb_bt.t16 = (int32_t)pos - (int32_t)pv_meter_bar(pb_meter());
         if (pos == 0u) {
@@ -1207,7 +1243,7 @@ static void pb_bt_songtick(void)
 /* cada bloque: con la canción detenida, su reloj y su metrónomo; la canción arrancó o paró: termina */
 static void pb_bt_block(uint32_t n, uint32_t s16)
 {
-    int32_t bar = 2 * (int32_t)pb_bt.len, cl = pb_meter() == PV_M68 ? 6 : 4;
+    int32_t bar = (int32_t)pb_bt.len, cl = pb_meter() == PV_M68 ? 6 : 4, b16 = pv_meter_bar(pb_meter());
     if (!pb_bt.on)
         return;
     if (pb_bt.own ? song.playing : !pb.playing) {
@@ -1226,7 +1262,7 @@ static void pb_bt_block(uint32_t n, uint32_t s16)
             break;
         }
         if (m % cl == 0) {
-            click_req = m == 0 ? 2u : 1u;
+            click_req = m % (b16 ? b16 : 16) == 0 ? 2u : 1u;   /* (0.72) cada compás, acentuado */
             pb_bt.clk++;
         }
         if (t >= 0)
@@ -1240,7 +1276,7 @@ static void pb_bt_key(uint32_t k, int32_t n, int down)
     int32_t e;
     if (!pb_bt.on)
         return;
-    e = pb_bt_now8();
+    e = pb_bt_now16();
     if (!down) {
         if (k == pb_bt.hk) {
             pb_bt_fill(e);
@@ -1436,7 +1472,7 @@ static void pb_tick(void)
         pa_chord(pb.up, pb.nup, 0);
         if (pb_arp_rhy(&pb_as))              /* (0.51) el ritmo sigue el compás de la sección, no el comienzo del acorde */
             pa.i = pb.pl.lpos;
-        pa_fig_sync(pb.pl.lpos % (uint32_t)pv_meter_bar(pb_meter()));   /* (0.60) la línea de bajo también */
+        pa_fig_sync(pb.pl.lpos);             /* (0.60) la línea de bajo también; (0.72) desde la sección (dos compases) */
         pb.last[0] = pb.nup;
         memcpy(pb.last + 1, pb.up, pb.nup);
         pb.chords++;
@@ -1983,12 +2019,46 @@ static void pb_lfo_slots(void)
     }
 }
 
+/* (0.72) «Oír»: empieza (el acorde de la última blanca, sin sonar: sólo la línea) o termina */
+static void pb_hear_block(void)
+{
+    uint32_t k, held = 0;
+    if (pb_hear_want && !pb.playing && !pb_bt.on) {
+        if (pb_al != pb_hear_want || !pb_hearing) {
+            pb_al = pb_hear_want;
+            pa_fig_sync(0);
+        }
+        if (!pa.n) {
+            pv_chord c;
+            uint8_t ns[PV_MAX_NOTES + 1];
+            uint32_t n;
+            pb_chord(pb_hwhite, &c);
+            n = (uint32_t)pv_voice(pb_key(), &c, &pb.vs, ns);
+            n = pb_fit_chord(pb_key(), &c, ns, n);   /* (y la escala de la línea: la de ese acorde) */
+            memcpy(pa.cur, ns, n);
+            pa.n = (uint8_t)n;
+            pa.live = 1;
+            pb_aw = PB_AW_DEF;
+            pa_fig_sync(0);
+        }
+        pb_hearing = 1;
+        return;
+    }
+    if (!pb_hearing)
+        return;
+    pb_hearing = 0;
+    for (k = 0; k < 27u; k++)
+        held |= pb.held[k].on && pb.held[k].arp;
+    if (pa.live && !pb.playing && !held)
+        pa_stop();
+}
 static void pibot_block(uint32_t n)
 {
     pb_transport(n);
     pl_block(n);                             /* (Port 30) */
     pb_aud_block(n);
     pb_keys();
+    pb_hear_block();
     pb_keys_time(n);
     pa_block(n);
     pb_lfo_block(n);

@@ -26,7 +26,13 @@ add({'Parte':'Part','Sección':'Section','Acorde':'Chord','Elige':'Pick','Gira':
 'Escala fija':'Scale lock','Canal acordes':'Chord channel','Canal melodía':'Melody channel','Octava melodía':'Melody octave','Octava de melodía':'Melody octave',
 'Arte al tocar':'Art while playing','Metrónomo':'Metronome','Transponer':'Transpose','Al terminar':'At the end'})
 # --- valores ---
-add({'escala fija: cada tecla, en la escala':'fixed scale: every key in the scale',
+add({'oyendo':'hearing','Oír':'Hear','Comp.':'Bars','Fuerza':'Velocity','Nueva':'New','Posic.':'Pos.','Durac.':'Dur.','Altura':'Pitch',
+'suena en loop · la blanca cambia el acorde':'loops · a white key changes the chord','nota borrada':'note deleted','nota nueva':'new note',
+'no hay lugar: acorta una nota':'no room: shorten a note','OCT+ agrega una nota después de la elegida':'OCT+ adds a note after the chosen one',
+'sin notas · SELECT, K4 «Nueva» y OCT+':'no notes · SELECT, K4 «New» and OCT+','K2 fuerza · K3 borrar · K4 nueva · OCT+ hace':'K2 velocity · K3 delete · K4 new · OCT+ does it',
+'SEL + K2: alteración · SELECT: más':'SEL + K2: accidental · SELECT: more',
+': cuenta y graba 2 compases':': counts in, records 2 bars',
+'escala fija: cada tecla, en la escala':'fixed scale: every key in the scale',
 'canales':'channels','Canales':'Channels','ninguno':'none','sin afin.':'no pitch','OCT+ marca o quita · K3 prof. · K4 destino':'OCT+ marks or clears · K3 depth · K4 target',
 'SELECT canales y fase · LFO P3: la matriz':'SELECT channels and phase · LFO P3: the matrix',' (no)':' (off)',
 'ajustes':'settings','Fila':'Row','K1 la fila · K2 el valor · GLO: más':'K1 the row · K2 the value · GLO: more',
@@ -167,7 +173,7 @@ add({  # (Port 41) EDIT P5, la mezcla
 'SELECT la base · con SEL, fino':'SELECT backing · with SEL, fine'})
 add({  # (0.48-0.50) el acorde en el encabezado; el compás de cada sección; las 12 maneras del ARP
 'charleston':'charleston','tresillo':'tresillo','hemiola':'hemiola','contratiempo':'offbeat','2 y 4':'2 and 4','2 y 3':'2 and 3','2º pulso':'2nd pulse','bossa':'bossa','clave':'clave','campana':'bell','galope':'gallop','sincopado':'syncopated','Toque':'Style','Manera':'Way','una vez':'once','sin usar':'unused','secc. {}':'sect. {}','K1: la manera que editas':'K1: the way you edit'})
-T += [['manera {}','way {}'],['bajo {}','bass {}'],['{} canales','{} channels'],['línea {}','line {}'],['paso {}','step {}'],['desde el {}','from {}'],['secc. {}','sect. {}'],['{} · base {} por acorde','{} · base {} per chord']]
+T += [['OCT+ borra la nota {}','OCT+ deletes note {}'],['nota {}: {} · {} · {} · fuerza {}','note {}: {} · {} · {} · velocity {}'],['manera {}','way {}'],['bajo {}','bass {}'],['{} canales','{} channels'],['línea {}','line {}'],['paso {}','step {}'],['desde el {}','from {}'],['secc. {}','sect. {}'],['{} · base {} por acorde','{} · base {} per chord']]
 add({  # (0.52) REC TIEMPO
 'REC TIEMPO':'REC TIME','blanca: acorde nuevo en su corchea':'white key: new chord on its eighth','PLAY: cuenta y graba a tiempo':'PLAY: counts in, records in time',
 'REC o STOP: termina':'REC or STOP: ends','cada acorde dura hasta el siguiente':'each chord lasts until the next'})

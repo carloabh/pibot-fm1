@@ -1724,6 +1724,29 @@ Paso 4 de las ideas de Carlo: una página con los canales en un eje y los efecto
   cambiaron por éstas; la de las barras de SELECT (0.57) usa FX filtro, que sigue con dos grupos. Captura 68.
 - Versión 0.68.
 
+## 0.72: la línea de bajo como el rollo; «Oír»
+Pedido de Carlo: editar el bajo con el detalle de la melodía, y escuchar las líneas sin PLAY.
+- **Las líneas son de semicorcheas** (antes corcheas) y de **1 o 2 compases** (ARP P3, K4 «Comp.»; al pasar a 2, el
+  segundo repite el primero para variarlo). Cada nota tiene su **fuerza**. Siguen siendo por grados desde la
+  fundamental de cada acorde, y de a una nota (la nueva corta a la anterior). Con la canción, una de dos compases
+  corre entera a lo largo de la sección.
+- **ARP P4 «línea» es un rollo, como el de la melodía:** K1 la nota, K2 su altura (con SEL, la alteración), K3 dónde
+  empieza (entre la anterior y la que sigue; «1.2.3» = compás, tiempo, semicorchea), K4 cuánto dura. SELECT: K2 la
+  fuerza, K3 borrarla, K4 una nueva; OCT+ lo hace (la nueva va después de la elegida, a su altura, una corchea).
+  Abajo: «nota 2/5: Eb2 · 1.2.3 · 1/8 · fuerza 102».
+- **REC graba en semicorcheas** (a la más cercana), los compases de la línea.
+- **ARP P3, K3 «Oír»:** la línea elegida suena sola, en loop, sin PLAY, sobre el acorde de la última blanca (el I si
+  no tocaste ninguna); otra blanca cambia el acorde y la línea lo sigue. El encabezado dice «oyendo». Sigue en P4
+  mientras editas; se apaga al salir de ARP.
+- **Guardar:** el registro de la canción no tenía lugar (le quedaban 84 bytes de 3840). Las líneas van empaquetadas
+  (la fuerza en 15 niveles, 4 bits) donde estaban los parámetros de la pista del loop, que desde Port 38 se copian de
+  la melodía en cada cuadro y nadie leía, más las líneas en corcheas y una cola. Formato 13; las canciones de antes se
+  leen y sus líneas pasan a semicorcheas (cada corchea, dos: suenan igual).
+- Pruebas: la toma en semicorcheas; el rollo (nueva, altura, duración, posición con tope, alteración, deshacer,
+  fuerza y su guardado en 4 bits, borrar); «Oír» (suena sin PLAY, sigue a la blanca, calla, se apaga al salir); los
+  compases; una canción de la 12. Capturas 72, 72b y 72c.
+- Versión 0.72.
+
 ## 0.71: la etiqueta del teclado siempre; inglés de fábrica; SEQ y GLO teclas
 Pedidos de Carlo al probar la 0.70.
 - **La etiqueta del teclado (ACORDES, MELODÍA, BAJO) está en todas las pantallas**, como en HOME. Antes, en EDIT,
