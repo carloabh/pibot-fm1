@@ -742,7 +742,9 @@
   "suena con los acordes": "plays with the chords",
   "la del estilo": "the style's",
   "después del sonido": "after the sound",
-  "Cantidad": "Amount"
+  "Cantidad": "Amount",
+  "el bajo suena con los acordes": "the bass plays with the chords",
+  "PRESETS un bajo propio": "PRESETS a bass of its own"
  },
  "templates": [
   [

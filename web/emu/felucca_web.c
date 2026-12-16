@@ -1052,9 +1052,9 @@ EXPORT uint32_t web_pb_fig_store(uint32_t v8)   /* v8: escribe un registro de la
 {
     if (pb_store_put(PB_ST_AUTO))
         return 0xFFFFFFFFu;
-    if (v8) {
-        pb_strec.ver = 8;
-        if (st_save(PB_ST_AUTO, &pb_strec, PB_ST8_SIZE))
+    if (v8) {                                    /* (0.63) v8 == 9: uno de la 9 (sin la pista del bajo) */
+        pb_strec.ver = (uint16_t)(v8 == 9u ? 9u : 8u);
+        if (st_save(PB_ST_AUTO, &pb_strec, v8 == 9u ? PB_ST9_SIZE : PB_ST8_SIZE))
             return 0xFFFFFFFEu;
     }
     memset(&pb_strec, 0x55, sizeof pb_strec);
@@ -1063,6 +1063,8 @@ EXPORT uint32_t web_pb_fig_store(uint32_t v8)   /* v8: escribe un registro de la
     pb_auto.sig = 0;                             /* (el autoguardado lo vuelve a escribir) */
     return pb_strec.fig[0].len | (uint32_t)pb_strec.fig[0].st[0] << 8 | (uint32_t)pb_strec.fig[1].len << 16;
 }
+EXPORT int32_t web_pb_tb(uint32_t id) { return pb_strec.tb[id % P_COUNT]; }   /* (πbot 0.63) lo leído de la pista del bajo */
+EXPORT uint32_t web_pb_envi(void) { return pu.envi; }   /* (πbot 0.63) el instrumento de ENV */
 EXPORT uint32_t web_pb_arow(void) { return pb_arow(); }   /* (πbot 0.50) la manera que se edita */
 EXPORT uint32_t web_pb_rhy(void) { return PB_AE.rhy; }   /* (πbot 0.51) el ritmo de la manera que se edita */
 EXPORT uint32_t web_pb_aw(void) { return pb_aw; }         /* (πbot 0.50) la que suena */

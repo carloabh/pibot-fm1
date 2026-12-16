@@ -1096,6 +1096,40 @@ turn(PRESETS, -1);
 check("ENV: cada familia guarda la suya (otra familia y vuelta)", ex.web_tp(0, PATK) === atFam && ex.web_pb_fenv(0) === 30, `${atFam} · ${atOther} → ${ex.web_tp(0, PATK)} · ${ex.web_pb_fenv(0)}`);
 turn(EN.K1, -10);
 check("ENV P2 K1 a cero: apagado, la matriz libre", ex.web_pb_fenv(0) === 0 && ex.web_tp(0, ex.web_pid(7)) === 0);
+// (0.63) ENV elige su instrumento: SELECT 2, K2 «Instr.» (acordes, melodía, bajo); el teclado no cambia
+{
+  const foot = (k) => cstr(ex.web_pb_foot(k)), tag = () => cstr(ex.web_pb_tag()), tp = (t) => ex.web_tp(t, PATK);
+  check("0.63: ENV abre en el que toca el teclado (acordes), con su etiqueta", ex.web_pb_envi() === 0 && tag() === "ACORDES", tag());
+  turn(0, 1);
+  check("0.63: SELECT 2: K2 «Instr.» = acordes (K1 vacía)", ex.web_pb_grp() === 1 && foot(1) === "Instr.=acordes" && foot(0) === "=", `${foot(0)} ${foot(1)}`);
+  turn(EN.K2, 1);
+  check("K2: la melodía; el teclado sigue en acordes", ex.web_pb_envi() === 1 && tag() === "MELODÍA" && foot(1) === "Instr.=melodía" && ex.web_pb_mel() === 0, `${tag()} ${foot(1)}`);
+  turn(EN.K2, 1);
+  check("K2: el bajo", ex.web_pb_envi() === 2 && tag() === "BAJO" && foot(1) === "Instr.=bajo", `${tag()} ${foot(1)}`);
+  png("34d-env-instr-bajo");
+  turn(0, -1); tap(ENVB);                                       // ENV P1, amplitud (el instrumento se queda)
+  const ba0 = tp(2), ca0 = tp(0);
+  turn(EN.K1, 3);
+  check("0.63: ENV bajo K1: el ataque de la pista del bajo (la 3), no el de los acordes", ex.web_pb_envi() === 2 && ex.web_pb_lfo(8) === 0 && tp(2) === ba0 + 12 && tp(0) === ca0, `${ba0} → ${tp(2)} · ${ca0} → ${tp(0)}`);
+  png("34e-env-bajo");
+  turn(PRESETS, 1);
+  const bOther = ex.web_pb_bass();
+  turn(PRESETS, -1);
+  check("ENV bajo: PRESETS cambia el bajo; al volver a su familia, su envolvente", bOther !== (1 << 16 | 0x100) && ex.web_pb_bass() === (1 << 16 | 0x100) && tp(2) === ba0 + 12, `${bOther.toString(16)} ${tp(2)}`);
+  const sv = ex.web_pb_fig_store(0);
+  check("0.63: el guardado lleva la pista del bajo (versión 10)", sv < 0xFFFFFFF0 && ex.web_pb_tb(PATK) === ba0 + 12, `${ex.web_pb_tb(PATK)}`);
+  const s9 = ex.web_pb_fig_store(9);
+  check("0.63: uno de la versión 9 se lee, sin la pista del bajo (queda la de fábrica)", s9 < 0xFFFFFFF0 && ex.web_pb_tb(PATK) === 0, `${s9.toString(16)} ${ex.web_pb_tb(PATK)}`);
+  turn(PRESETS, -1);
+  turn(EN.K1, 2);
+  check("0.63: el bajo con los acordes: ENV con candado, no cambia nada", ex.web_pb_bass() === 0 && foot(0) === "Ataque=—", foot(0));
+  png("34f-env-bajo-acordes");
+  turn(PRESETS, 1);
+  turn(EN.K1, -3);
+  check("… el bajo propio otra vez, y su ataque de antes", ex.web_pb_bass() === (1 << 16 | 0x100) && tp(2) === ba0, `${tp(2)} ${ba0}`);
+  turn(0, 1); turn(EN.K2, 1); turn(0, -1);
+  check("ENV de vuelta en acordes", ex.web_pb_envi() === 0);
+}
 tap(LFOB);
 const PB1 = 12;
 check("LFO: P1 LFO 1, apagada, sin lugar en la matriz", ex.web_pb_scr() === 8 && ex.web_pb_lfo(8) === 0 && ex.web_pb_lfo(2) === 0 && ex.web_mslot(0, PB1) === -1);
@@ -1837,10 +1871,11 @@ render(4000);
   const isLoop = cstr(ex.web_pb_tag()) === "MELODÍA";
   turn(EN.K2, -5); turn(EN.K3, 4); render(100);
   tap(PB.HOME); tap(PB.EDIT); render(100); turn(EN.K2, 3); turn(EN.K4, -2);   // y las macros de acordes (el mismo error)
+  ex.web_enc(0, 1); render(80); turn(EN.K3, 4);                                 // (0.63) y las del bajo
   tap(PB.HOME); render(4500);
   // web_pb_tp toma id % P_COUNT (150): 256 por pista pasa por todos
-  const T = [0, 1, 3, 4];                                  // acordes, melodía, batería, loop
-  const lp = []; for (let i = 0; i < 1024; i++) lp.push(ex.web_pb_tp(T[i >> 8], i & 255));
+  const T = [0, 1, 3, 4, 2];                               // acordes, melodía, batería, loop; (0.63) bajo
+  const lp = []; for (let i = 0; i < 1280; i++) lp.push(ex.web_pb_tp(T[i >> 8], i & 255));
   const nor = new Uint8Array(mem.buffer, ex.web_nor(), ex.web_nor_size()).slice();
   const { instance: i2 } = await WebAssembly.instantiate(bytes, { wasi_snapshot_preview1: wasi, env: wasi });
   const e2 = i2.exports;
@@ -1848,15 +1883,16 @@ render(4000);
   e2.web_nor_erase();
   new Uint8Array(e2.memory.buffer, e2.web_nor(), e2.web_nor_size()).set(nor);
   e2.web_boot();
-  const lp2 = []; for (let i = 0; i < 1024; i++) lp2.push(e2.web_pb_tp(T[i >> 8], i & 255));
+  const lp2 = []; for (let i = 0; i < 1280; i++) lp2.push(e2.web_pb_tp(T[i >> 8], i & 255));
   const dif = lp.map((v, i) => v !== lp2[i] ? `${T[i >> 8]}/${i & 255}:${v}≠${lp2[i]}` : "").filter(Boolean);
   const { instance: i3 } = await WebAssembly.instantiate(bytes, { wasi_snapshot_preview1: wasi, env: wasi });
   const e3 = i3.exports;
   if (e3._initialize) e3._initialize();
   e3.web_nor_erase(); e3.web_boot();
   const ed = lp.filter((v, i) => v !== e3.web_pb_tp(T[i >> 8], i & 255)).length;
+  const ed2 = lp.filter((v, i) => i >= 1024 && v !== e3.web_pb_tp(T[i >> 8], i & 255)).length;   // (0.63) del bajo
   const mirror = Array.from({ length: 150 }, (_, i) => i).every(i => i % 148 === 0 || e2.web_pb_tp(1, i) === e2.web_pb_tp(4, i));   // (Port 41: menos el volumen)
-  check("Port 35: el sonido editado de la melodía (y el loop) y de los acordes sigue igual al encender otra vez", isLoop && ed > 0 && dif.length === 0 && mirror, `${ed} editados; ${dif.join(" ")}`);
+  check("Port 35: el sonido editado de la melodía (y el loop), de los acordes y (0.63) del bajo sigue igual al encender otra vez", isLoop && ed > 0 && ed2 > 0 && dif.length === 0 && mirror, `${ed} editados (${ed2} del bajo); ${dif.join(" ")}`);
 }
 
 // ---- (Port 34, v4.65) en inglés, todas las pantallas, páginas y grupos: ningún texto sin traducir (TRMISS) ----

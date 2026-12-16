@@ -8,11 +8,12 @@
  *   OBJ_PROJECT0 + 3  (Port 30) el LOOP del autoguardado
  * El registro: "PIB1", la versión, el tamaño de pv_song, la canción, los sonidos y el teclado. */
 #define PB_ST_MAGIC 0x31424950u                  /* "PIB1" */
-#define PB_ST_VER 9u                             /* 2: con el ARP (la 1 se lee sin él); 3: con las LFO; 4: los tipos de FX;
+#define PB_ST_VER 10u                            /* 2: con el ARP (la 1 se lee sin él); 3: con las LFO; 4: los tipos de FX;
                                                   * 5: el bajo; 6: el sonido del loop (Port 35); 7: el bajo en la mezcla
                                                   * (Port 41); 8: (0.49) la métrica y la manera de tocar de cada sección y
                                                   * acorde (pv_song más grande) y las 12 maneras del ARP con su ritmo;
-                                                  * 9: (0.60) las líneas de bajo, al final (la 8 se lee sin ellas) */
+                                                  * 9: (0.60) las líneas de bajo, al final (la 8 se lee sin ellas);
+                                                  * 10: (0.63) la pista del bajo: su ENV y sus macros (la 9 se lee sin ella) */
 #define PB_ST_NARP 12u                           /* (0.60) las maneras en el registro (se usan PV_NARP) */
 _Static_assert(PV_NARP <= PB_ST_NARP, "las maneras caben en el registro");
 #define PB_ST_SAVED (OBJ_PROJECT0)
@@ -40,8 +41,10 @@ typedef struct {
     int8_t mxb;                                  /* (7) el bajo en la mezcla (EDIT P5; los demás van en su P_LEVEL o en el
                                                   * bloque del loop) */
     pb_bfig fig[PB_NFIG];                        /* (9) las líneas de bajo */
+    int16_t tb[P_COUNT];                         /* (10) los parámetros de Skiff de la pista del bajo: ENV, macros */
 } pb_strec_t;
 #define PB_ST8_SIZE PB_ST_RSZ(offsetof(pb_strec_t, fig))   /* (0.60) el registro de la 8 terminaba ahí */
+#define PB_ST9_SIZE PB_ST_RSZ(offsetof(pb_strec_t, tb))    /* (0.63) el de la 9, ahí */
 
 /* (0.49) los registros de antes (versiones 1 a 7): la canción sin métrica ni manera por sección y acorde, un solo ARP
  * sin ritmo. Se leen a un búfer aparte y se pasan al registro de hoy (pb_store_old) */
@@ -160,8 +163,8 @@ static uint32_t pb_song_sig(void)                /* FNV de la canción y de los 
         h = (h ^ ((const uint8_t *)pb_mst)[i]) * 16777619u;
     for (i = 0; i < sizeof pb_fxs; i++)
         h = (h ^ ((const uint8_t *)pb_fxs)[i]) * 16777619u;
-    for (i = 0; i < 4u; i++) {                    /* (Port 35) también la pista del loop */
-        const uint8_t *q = (const uint8_t *)trk[i < 3u ? PB_ST_TRK[i] : PB_LOOP_TRK].p;
+    for (i = 0; i < 5u; i++) {                    /* (Port 35) también la pista del loop; (0.63) y la del bajo */
+        const uint8_t *q = (const uint8_t *)trk[i < 3u ? PB_ST_TRK[i] : i == 3u ? PB_LOOP_TRK : PB_BASS_TRK].p;
         uint32_t j;
         for (j = 0; j < sizeof trk[0].p; j++)
             h = (h ^ q[j]) * 16777619u;
@@ -197,6 +200,7 @@ static int pb_store_put(uint32_t obj)
         for (i = 0; i < 3u; i++)
             memcpy(pb_strec.tp[i], trk[PB_ST_TRK[i]].p, sizeof pb_strec.tp[i]);
         memcpy(pb_strec.tl, trk[PB_LOOP_TRK].p, sizeof pb_strec.tl);   /* (Port 35) */
+        memcpy(pb_strec.tb, trk[PB_BASS_TRK].p, sizeof pb_strec.tb);   /* (0.63) */
         for (i = 0; i < sizeof PB_ST_G; i++)
             pb_strec.gp[i] = song.g[PB_ST_G[i]];
     }
@@ -313,10 +317,13 @@ static int pb_store_get(uint32_t obj)
     n = st_load(obj, &pb_strec, sizeof pb_strec);
     if (n < 8 || pb_strec.magic != PB_ST_MAGIC)
         return 0;
-    if (pb_strec.ver == 8u) {                     /* (0.60) la 8: igual, sin las figuras de bajo */
-        if (n != (int)PB_ST8_SIZE || pb_strec.size != sizeof(pv_song))
+    if (pb_strec.ver == 8u || pb_strec.ver == 9u) {   /* (0.60) la 8: igual, sin las figuras de bajo; (0.63) la 9, sin la
+                                                      * pista del bajo */
+        if (n != (int)(pb_strec.ver == 8u ? PB_ST8_SIZE : PB_ST9_SIZE) || pb_strec.size != sizeof(pv_song))
             return 0;
-        memset(pb_strec.fig, 0, sizeof pb_strec.fig);
+        if (pb_strec.ver == 8u)
+            memset(pb_strec.fig, 0, sizeof pb_strec.fig);
+        memset(pb_strec.tb, 0, sizeof pb_strec.tb);
         pb_st_lh = pl_song_hash(&pb_strec.song);
     } else if (pb_strec.ver < PB_ST_VER) {
         if (!pb_store_old(n))
@@ -488,6 +495,12 @@ static void pb_store_sounds(void)
     pb_bass_apply();
     for (i = 0; i < 3u; i++)                     /* dentro de los rangos de Skiff */
         pb_st_tp_load(&trk[PB_ST_TRK[i]], pb_strec.tp[i]);
+    if (pb_strec.ver >= 10u && pb_bas_pre()->eng != PB_BASS_CHORDS) {   /* (0.63) el bajo como quedó (las de antes: el de
+                                                                         * fábrica de su familia) */
+        pb_st_tp_load(&trk[PB_BASS_TRK], pb_strec.tb);
+        trk[PB_BASS_TRK].p[P_VOICE] = V_MONO;
+        trk[PB_BASS_TRK].p[P_LEVEL] = pb_mx_lv(PB_MX_BASS, pb_mxb);
+    }
     pl_snd_apply();                              /* (Port 38) el loop: el de la melodía (lo guardado en tl no se lee) */
     for (i = 0; i < sizeof PB_ST_G; i++)
         song.g[PB_ST_G[i]] = (int16_t)clamp(pb_strec.gp[i], GP[PB_ST_G[i]].min, GP[PB_ST_G[i]].max);

@@ -58,6 +58,7 @@ static struct {
     uint8_t pgrp[3][5];                      /* el grupo de SELECT de cada una de sus páginas ((0.62) FX: cinco) */
     uint8_t sendi;                           /* (Port 34) FX, envíos: 0 acordes, 1 melodía (y loop), 2 batería */
     uint8_t filti;                           /* (0.62) FX P5, el filtro: 0 acordes, 1 melodía */
+    uint8_t envi;                            /* (0.63) ENV: el instrumento, 0 acordes, 1 melodía, 2 bajo (SELECT 2, K2) */
     uint8_t ekb;                             /* (0.62) EDIT tomó prestado el teclado: el modo de antes + 1 (0: no) */
     uint8_t epage;                           /* EDIT (0.62): el canal del mezclador (PB_MX_*: acordes, bajo, batería, loop,
                                               * melodía; pb_ed) */
@@ -121,8 +122,10 @@ static const pb_ppage PB_PP_FX[5] = {            /* (πbot) como el prototipo; s
                    {{"Instr.", PB_W_FILTI, 0}, {"Drive", PB_W_FILT, 3}, {"", 0, 0}, {"", 0, 0}}}},
 };
 static const pb_ppage PB_PP_ENV[2] = {           /* (πbot) ENV se dibuja aparte: pb_draw_env */
-    {"amplitud", 1, {{{"Ataque", PB_W_INS, P_ATK}, {"Caída", PB_W_INS, P_DEC}, {"Sostén", PB_W_INS, P_SUS}, {"Final", PB_W_INS, P_REL}}}},
-    {"filtro", 1, {{{"", 0, 0}, {"Ataque", PB_W_INS, P_EG2_ATK}, {"Caída", PB_W_INS, P_EG2_DEC}, {"Sostén", PB_W_INS, P_EG2_SUS}}}},
+    {"amplitud", 2, {{{"Ataque", PB_W_INS, P_ATK}, {"Caída", PB_W_INS, P_DEC}, {"Sostén", PB_W_INS, P_SUS}, {"Final", PB_W_INS, P_REL}},
+                     {{"", 0, 0}, {"", 0, 0}, {"", 0, 0}, {"", 0, 0}}}},   /* (0.63) SELECT 2: K2 el instrumento (pb_env_legend) */
+    {"filtro", 2, {{{"", 0, 0}, {"Ataque", PB_W_INS, P_EG2_ATK}, {"Caída", PB_W_INS, P_EG2_DEC}, {"Sostén", PB_W_INS, P_EG2_SUS}},
+                   {{"", 0, 0}, {"", 0, 0}, {"", 0, 0}, {"", 0, 0}}}},
 };
 /* (πbot) las LFO de πbot: se dibujan aparte (pb_draw_lfo). (Hito 5) Las ocho casillas con rótulo "": una sin
  * inicializar es un puntero nulo, y leer su rótulo (pb_signature) en el FM-1 es un error de bus (la pantalla roja) */
@@ -832,8 +835,8 @@ static const char *pb_head_tag(uint16_t *c)
         return pb_itag(LT[pb_lfo[pu.ppage & 1u].tgt % 4u], c);
     if (pu.scr == PB_EDIT)
         return pb_itag(ET[pb_ed()], c);
-    if (pu.scr == PB_PAR && pu.pfam == PB_ENV)
-        return pb_itag(pb_ins(), c);
+    if (pu.scr == PB_PAR && pu.pfam == PB_ENV)          /* (0.63) el instrumento de ENV (K2 en SELECT 2) */
+        return pb_itag(pu.envi == 2u ? PB_I_BASS : pu.envi ? PB_I_MEL : PB_I_CHORD, c);
     if (pu.scr == PB_ARP)                        /* el ARP es de los acordes; (0.60) su P3, del bajo */
         return pb_itag(pu.apage == 2u ? PB_I_BASS : PB_I_CHORD, c);
     if (pu.scr < PB_NSCR || pu.scr == PB_SEQ)    /* (Port 31, v4.60) sólo donde el teclado importa; (0.59) siempre, sin el */
@@ -2605,6 +2608,7 @@ static void pb_bass_step(int fam, int d)
         pb_bas.var = (uint8_t)((((int)pb_bas.var + d) % n + n) % n);
     }
     pb_bass_apply();
+    pb_env_load(2u);                             /* (0.63) la envolvente que esta familia ya tenía */
 }
 static const char *pb_bas_name(void)
 {
@@ -2626,7 +2630,8 @@ static void pb_snd_step(uint32_t dest, int fam, int d)
 static void pb_kit_step(int32_t d);
 static void pb_snd_turn(uint32_t fam, int32_t d)   /* PRESETS (fam) y ALGORITHM: el instrumento activo */
 {
-    uint32_t dest = pu.scr == PB_EDIT ? pb_ed() : pb_ins();
+    uint32_t dest = pu.scr == PB_EDIT ? pb_ed() : pu.scr == PB_PAR && pu.pfam == PB_ENV ? (pu.envi == 2u ? 4u : pu.envi & 1u)
+                  : pb_ins();                     /* (0.63) en ENV, el que se edita ahí */
     char t[48];
     if (!d)
         return;
@@ -2676,6 +2681,7 @@ static void pb_snd_turn(uint32_t fam, int32_t d)   /* PRESETS (fam) y ALGORITHM:
 static struct { uint8_t on; int16_t size, send[3]; } pb_frz;
 static const uint8_t PB_SEND_TRK[3] = {PB_CHORD_TRK, PB_MEL_TRK, PB_DRUM_TRK};   /* (Port 38) el loop: los de la melodía */
 static const char *const PB_SEND_NAME[3] = {"acordes", "melodía", "batería"};
+static uint32_t pb_env_trk(void);
 static int16_t *pb_ps_ref(const pb_ps *P, const param_desc_t **d)
 {
     uint32_t t;
@@ -2714,7 +2720,7 @@ static int16_t *pb_ps_ref(const pb_ps *P, const param_desc_t **d)
         si = (int16_t)(pu.sendi % 3u);
         return &si;
     }
-    t = P->who == PB_W_SEND ? PB_SEND_TRK[pu.sendi % 3u] : P->who == PB_W_INS ? pb_ins_trk(pb_ins()) : P->who == PB_W_CH ? PB_CHORD_TRK
+    t = P->who == PB_W_SEND ? PB_SEND_TRK[pu.sendi % 3u] : P->who == PB_W_INS ? pb_env_trk() : P->who == PB_W_CH ? PB_CHORD_TRK
         : P->who == PB_W_MEL ? PB_MEL_TRK : PB_DRUM_TRK;
     *d = &TP[P->id];
     return &trk[t].p[P->id];
@@ -2851,7 +2857,7 @@ static void pb_draw_par(void)
         y += 4;
     }
 }
-static void pb_env_legend(pb_slot *L);
+static void pb_env_legend(uint32_t g, pb_slot *L);
 static void pb_lfo_legend(uint32_t g, pb_slot *L);
 static void pb_par_legend(uint32_t g, pb_slot *L)
 {
@@ -2859,7 +2865,7 @@ static void pb_par_legend(uint32_t g, pb_slot *L)
     const pb_ppage *G = pb_pp();
     uint32_t k;
     if (pu.pfam == PB_ENV) {
-        pb_env_legend(L);
+        pb_env_legend(g, L);
         return;
     }
     if (pu.pfam == PB_LFO) {
@@ -3666,10 +3672,15 @@ static void pb_tp_turn(uint32_t ti, uint32_t id, int32_t d)     /* los rangos la
 #define PB_MD_CUT 2                              /* N_MDST: CUT */
 static const uint8_t PB_ENV_ID[2][4] = {{P_ATK, P_DEC, P_SUS, P_REL}, {0, P_EG2_ATK, P_EG2_DEC, P_EG2_SUS}};
 static const char *const PB_ENV_L[2][4] = {{"Ataque", "Caída", "Sostén", "Final"}, {"Cantidad", "Ataque", "Caída", "Sostén"}};
-static struct { uint8_t ok; int16_t v[9]; } pb_envmem[3][PB_NFAM] PB_POOL;   /* por instrumento (acordes, melodía, loop) y familia */
+static struct { uint8_t ok; int16_t v[9]; } pb_envmem[3][PB_NFAM] PB_POOL;   /* por instrumento (acordes, melodía; (0.63) el
+                                                                              * 2: el bajo) y familia */
 static const uint8_t PB_ENVMEM_ID[8] = {P_ATK, P_DEC, P_SUS, P_REL, P_EG2_ATK, P_EG2_DEC, P_EG2_SUS, P_EG2_REL};
 
-static uint32_t pb_env_trk(void) { return pb_ins_trk(pb_ins()); }   /* (Port 34) también el loop */
+/* (0.63) el instrumento de ENV: acordes, melodía (y el loop, que la copia) o bajo; el bajo que suena con los acordes no
+ * tiene pista propia: con candado */
+static uint32_t pb_env_trk(void) { return pu.envi == 2u ? PB_BASS_TRK : pb_ins_trk(pu.envi & 1u); }
+static int pb_env_lock(void) { return pu.envi == 2u && pb_bas_pre()->eng == PB_BASS_CHORDS; }
+static const char *const PB_ENVI_NAME[3] = {"acordes", "melodía", "bajo"};
 static uint32_t pb_fenv_slot(uint32_t ti)       /* el lugar de la matriz: el nuestro, o uno libre, o el 4 */
 {
     const int16_t *p = trk[ti].p;
@@ -3700,9 +3711,10 @@ static void pb_fenv_set(uint32_t ti, int32_t a)
     p[P_M1AMT + 3u * j] = (int16_t)a;
     p[P_EG2_REL] = p[P_REL];                     /* el release del filtro es el de amplitud */
 }
-static void pb_env_save(uint32_t dest)           /* al girar: la de esta familia */
+_Static_assert(PB_NBFAM <= PB_NFAM, "(0.63) las familias del bajo caben en pb_envmem");
+static void pb_env_save(uint32_t dest)           /* al girar: la de esta familia ((0.63) dest 2: el bajo) */
 {
-    uint32_t ti = pb_ins_trk(dest), f = pb_ins_fam(dest) % PB_NFAM, i;
+    uint32_t ti = dest == 2u ? PB_BASS_TRK : pb_ins_trk(dest), f = (dest == 2u ? pb_bas.fam : pb_ins_fam(dest)) % PB_NFAM, i;
     for (i = 0; i < 8u; i++)
         pb_envmem[dest][f].v[i] = trk[ti].p[PB_ENVMEM_ID[i]];
     pb_envmem[dest][f].v[8] = (int16_t)pb_fenv_amt(ti);
@@ -3710,7 +3722,7 @@ static void pb_env_save(uint32_t dest)           /* al girar: la de esta familia
 }
 static void pb_env_load(uint32_t dest)           /* al llegar a la familia: la suya, si ya la tenía */
 {
-    uint32_t ti = pb_ins_trk(dest), f = pb_ins_fam(dest) % PB_NFAM, i;
+    uint32_t ti = dest == 2u ? PB_BASS_TRK : pb_ins_trk(dest), f = (dest == 2u ? pb_bas.fam : pb_ins_fam(dest)) % PB_NFAM, i;
     if (!pb_envmem[dest][f].ok)
         return;
     for (i = 0; i < 8u; i++)
@@ -3729,16 +3741,29 @@ static void pb_line2(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c)
 }
 static void pb_draw_env(void)
 {
-    uint32_t ti = pb_env_trk(), f = pb_ins_fam(pb_ins());
+    uint32_t ti = pb_env_trk();
     const int16_t *p = trk[ti].p;
     int32_t x0 = 10, w = 220, y0 = 160, h = 104, i;
     char b[48];
     pb_head("ENV", pu.ppage ? "filtro" : "amplitud", 0, PB_GRAY);   /* (v4.65) el instrumento va en el tag */
-    strcpy(b, PB_FAMS[f].name);
-    strcat(b, " · ");
-    strncat(b, pb_snd_preset_name(pb_ins()), sizeof b - strlen(b) - 1u);
+    if (pu.envi == 2u) {                         /* (0.63) el bajo */
+        strcpy(b, PB_BFAMS[pb_bas.fam % PB_NBFAM].name);
+        if (!pb_env_lock()) {
+            strcat(b, " · ");
+            strncat(b, pb_bas_name(), sizeof b - strlen(b) - 1u);
+        }
+    } else {
+        strcpy(b, PB_FAMS[pb_ins_fam(pu.envi & 1u)].name);
+        strcat(b, " · ");
+        strncat(b, pb_snd_preset_name(pu.envi & 1u), sizeof b - strlen(b) - 1u);
+    }
     pb_text(8, 38, &AF_S, b, PB_GRAY, PB_BG, 'l');
     cv_rect(x0, y0 - h, w, h, PB_RGB(0x18, 0x18, 0x1a));
+    if (pb_env_lock()) {                         /* (0.63) sin pista propia: nada que editar */
+        pb_text(120, y0 - h / 2, &AF_S, "el bajo suena con los acordes", PB_GRAY, PB_BG, 'c');
+        pb_text(120, y0 - h / 2 + 16, &AF_S, "PRESETS un bajo propio", PB_GRAY, PB_BG, 'c');
+        return;
+    }
     if (!pu.ppage) {
         float A = pb_env_sec(p[P_ATK]) + 0.003f, D = pb_env_sec(p[P_DEC]) + 0.02f, S = (float)p[P_SUS] / 127.0f, R = pb_env_sec(p[P_REL]);
         float hold = (A + D) * 0.4f > 0.6f ? (A + D) * 0.4f : 0.6f, tot = A + D + hold + R;
@@ -3790,11 +3815,20 @@ static void pb_draw_env(void)
     }
     pb_text(8, 186, &AF_S, "corte de cada nota · release: el de amplitud", PB_GRAY, PB_BG, 'l');
 }
-static void pb_env_legend(pb_slot *L)
+static void pb_env_legend(uint32_t g, pb_slot *L)
 {
     static char v[4][16];
-    uint32_t ti = pb_env_trk(), k;
+    uint32_t ti = pb_env_trk(), k, lk = (uint32_t)pb_env_lock();
+    if (g) {                                     /* (0.63) SELECT 2: K2, el instrumento */
+        L[0] = (pb_slot){"", "", 0};
+        L[1] = (pb_slot){"Instr.", PB_ENVI_NAME[pu.envi % 3u], 0};
+        return;
+    }
     for (k = 0; k < 4u; k++) {
+        if (lk) {
+            L[k] = (pb_slot){PB_ENV_L[pu.ppage][k], "—", 1};
+            continue;
+        }
         if (pu.ppage && !k) {
             int32_t a = pb_fenv_amt(ti);
             if (a) {
@@ -3807,18 +3841,27 @@ static void pb_env_legend(pb_slot *L)
         L[k] = (pb_slot){PB_ENV_L[pu.ppage][k], v[k], 0};
     }
 }
-static void pb_env_turn(uint32_t k, int32_t d)
+static void pb_env_turn(uint32_t k, int32_t d, uint32_t g)
 {
     uint32_t ti = pb_env_trk();
     if (k < 1u || k > 4u)
         return;
+    if (g) {                                     /* (0.63) K2: acordes → melodía → bajo, en loop */
+        if (k == 2u)
+            pu.envi = (uint8_t)((pu.envi + (d > 0 ? 1u : 2u)) % 3u);
+        return;
+    }
+    if (pb_env_lock()) {
+        pu.lock_until = fm1_ms + 900u;
+        return;
+    }
     if (pu.ppage && k == 1u)
         pb_fenv_set(ti, pb_fenv_amt(ti) + d * (pb_sel_held() ? 1 : 3));
     else {
         pb_tp_turn(ti, PB_ENV_ID[pu.ppage][k - 1u], d);
         trk[ti].p[P_EG2_REL] = trk[ti].p[P_REL];
     }
-    pb_env_save(pb_ins());
+    pb_env_save(pu.envi % 3u);
 }
 
 /* ------------------------------------------------------------------ LFO --- */
@@ -4866,7 +4909,7 @@ static uint32_t pb_signature(void)
                 if (pb_ps_on(&G->s[g2][k2]))
                     PB_MIX((uint16_t)*pb_ps_ref(&G->s[g2][k2], &dd));
         if (pu.pfam == PB_ENV)
-            PB_MIX((uint16_t)pb_fenv_amt(pb_env_trk()));
+            PB_MIX((uint16_t)pb_fenv_amt(pb_env_trk()) | (uint32_t)pu.envi << 8 | (uint32_t)pb_bas.fam << 10 | (uint32_t)pb_bas.var << 14);
         if (pu.pfam == PB_LFO && pb_lfo[pu.ppage & 1u].depth)   /* el punto se mueve */
             PB_MIX((uint16_t)(pb_lf.ph[pu.ppage & 1u] >> 25) ^ (uint16_t)pb_lf.cyc[pu.ppage & 1u]);
     }
@@ -5483,7 +5526,7 @@ static void pb_turn(uint32_t k, int32_t d)
         return;
     }
     if (pu.scr == PB_PAR && pu.pfam == PB_ENV) {
-        pb_env_turn(k, d);
+        pb_env_turn(k, d, g);
         return;
     }
     if (pu.scr == PB_PAR && pu.pfam == PB_LFO) {
@@ -5739,6 +5782,8 @@ static void pb_page_btn(uint32_t b)
             pu.scr = PB_PAR;
             pu.pfam = (uint8_t)f;
             pu.ppage = 0;
+            if (f == PB_ENV)                      /* (0.63) ENV abre en el que toca el teclado */
+                pu.envi = (uint8_t)(pb.mel == PB_KB_BASS ? 2u : pb.mel ? 1u : 0u);
         }
         pu.grps[PB_PAR] = pu.pgrp[pu.pfam][pu.ppage];
     }

@@ -1596,3 +1596,24 @@ de hoy; el filtro y el drive a FX).
   su lugar nuevo. Capturas 39d–39h, 40, 41, 41b.
 - **Pendiente en el prototipo.**
 - Versión 0.62.
+
+## 0.63: ENV elige su instrumento con una perilla (también el bajo)
+Decisión 2 del informe. Idea de Carlo: «un knob que dice a dónde va». Antes ENV editaba siempre lo que tocaba el
+teclado, sin poder elegir.
+- **SELECT 2 en las dos páginas de ENV: K2 «Instr.»** (acordes → melodía → bajo, en loop), como los envíos de FX y la
+  LFO. La etiqueta del encabezado dice cuál. ENV abre en el que toca el teclado (el bajo, si el teclado está en bajo).
+- **El teclado no cambia** (Carlo prefirió esto a prestarlo como en EDIT): para escucharlo, SEL.
+- **El bajo tiene ENV:** amplitud y filtro de su pista, como los otros; cada familia de bajo recuerda la suya al ir y
+  volver con PRESETS. Si el bajo suena con los acordes no tiene pista propia: ENV lo dice y las perillas van con
+  candado.
+- En ENV, PRESETS y ALGORITHM cambian el sonido del instrumento de ENV (antes, el del teclado, que era el mismo).
+- **Guardado, versión 10:** la canción lleva también la pista del bajo, así que su envolvente y sus macros (EDIT) siguen
+  igual al encender. Antes las macros del bajo volvían a las de fábrica al apagar. Las canciones de la 9 se leen igual
+  (el bajo, con lo de fábrica de su familia). Ocupa 300 bytes más en el pool y en la flash (cabe en el objeto del
+  almacén).
+- Pruebas: abre en acordes; K2 recorre melodía y bajo sin tocar el teclado; el ataque del bajo se mueve en su pista y
+  no en la de los acordes; PRESETS cambia el bajo y al volver vuelve su envolvente; el bajo con los acordes, con
+  candado; el guardado de la 10 lleva el bajo y uno de la 9 se lee; al encender otra vez, el bajo editado sigue igual.
+  Capturas 34d–34f.
+- **Pendiente en el prototipo.**
+- Versión 0.63.
