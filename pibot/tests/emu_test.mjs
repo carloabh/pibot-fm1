@@ -537,7 +537,7 @@ tap(HOMEB);
 // ---- GLO: la canción (tempo, transponer, final; grupo 2: nombres, métrica) y la interpretación (metrónomo)
 const GLOB = 5;
 tap(GLOB);
-check("GLO: abre la página canción", ex.web_pb_scr() === 5 && ex.web_pb_gpage() === 0);
+check("GLO: abre la página tempo y tono", ex.web_pb_scr() === 5 && ex.web_pb_gpage() === 0);
 const bpm0 = ex.web_pb_bpm() & 255;
 turn(EN.K1, 3);
 check("GLO K1: el tempo de πbot y el de Skiff", (ex.web_pb_bpm() & 255) === bpm0 + 3 && (ex.web_pb_bpm() >> 8) === bpm0 + 3, `${bpm0} → ${ex.web_pb_bpm() & 255}`);
@@ -1646,7 +1646,7 @@ render(4000);
   tap(PB.GLO); p.push(ex.web_pb_gpage()); render(100); png("glo-p5");
   const empty = [0, 1, 2, 3].every((k) => foot(k) === "=");
   tap(PB.GLO); p.push(ex.web_pb_gpage());
-  check("0.53: GLO canción › interpretación › primeros pasos › teclas › acerca de › canción", p.join() === "0,1,2,3,4,0", p.join());
+  check("0.53, 0.55: GLO tempo y tono › interpretación › primeros pasos › teclas › acerca de › canción", p.join() === "0,1,2,3,4,0", p.join());
   check("0.53: teclas: grados en las blancas y la función de cada negra; sin perillas", emptyK && romK.length === 0, `faltan: ${romK.join(" ")}`);
   check("0.53: teclas: se puede tocar mirándola (V7 suena)", /7$/.test(lit), lit);
   check("Port 37: primeros pasos: sin perillas (sin pie)", emptyP);

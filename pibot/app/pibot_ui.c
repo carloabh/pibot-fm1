@@ -66,7 +66,7 @@ static struct {
     uint8_t spage, scur, tsel;               /* SAVE: la página, la canción y la plantilla elegidas */
     uint8_t sel_down;                        /* SEL apretado: desde sel_t; al soltar sin usarlo, cambia el teclado */
     uint32_t sel_t;
-    uint8_t gpage;                           /* GLO: 0 canción, 1 interpretación, 2 primeros pasos (Port 37), 3 teclas (0.53), 4 acerca de */
+    uint8_t gpage;                           /* GLO: 0 tempo y tono (0.55: antes «canción»), 1 interpretación, 2 primeros pasos (Port 37), 3 teclas (0.53), 4 acerca de */
     int8_t transp;                           /* GLO: cuánto se transpuso la canción (sólo para mostrarlo) */
     uint32_t flash_until;                    /* al cambiar de página, el encabezado muestra las páginas un momento */
     uint8_t kill;                            /* borrar: "sí" puesto, OCT+ confirma */
@@ -834,7 +834,7 @@ static int pb_fam_pages(const char *const **nm, uint32_t *nn, uint32_t *cur)
                                                                                                         * (Port 41) la mezcla */
                              *const FX[4] = {"delay", "reverb", "mod.", "master"}, *const ENV[2] = {"amplitud", "filtro"},
                              *const LFO[2] = {"LFO 1", "LFO 2"}, *const ARP[2] = {"patrón", "detalle"},
-                             *const GLO[5] = {"canción", "interpret.", "pasos", "teclas", "acerca de"};   /* (Port 37, 0.53) */
+                             *const GLO[5] = {"tempo y tono", "interpret.", "pasos", "teclas", "acerca de"};   /* (Port 37, 0.53) */
     if (pu.scr < PB_NSCR)
         *nm = PB_PAGE_NAME, *nn = PB_NSCR, *cur = pu.scr;
     else if (pu.scr == PB_SAVE)
@@ -1981,7 +1981,7 @@ static void pb_draw_keys(void)
 }
 static void pb_draw_glo(void)
 {
-    static const char *const NAME[5] = {"canción", "interpretación", "primeros pasos", "teclas", "acerca de"};
+    static const char *const NAME[5] = {"tempo y tono", "interpretación", "primeros pasos", "teclas", "acerca de"};
     pb_grow R[8];
     uint32_t i, n, G = pb_grp();
     int32_t y = 40;
@@ -5666,7 +5666,7 @@ static void pb_page_btn(uint32_t b)
         if (pu.spage == PB_GEN && !pb_gen.n)
             pb_gen_run(0);
     }
-    else if (b == B_GLO) {                        /* GLO: canción › interpretación › primeros pasos › teclas (0.53) › acerca de */
+    else if (b == B_GLO) {                        /* GLO: tempo y tono › interpretación › primeros pasos › teclas (0.53) › acerca de */
         if (same)
             pu.gpage = pb_wrap(pu.gpage, 5u);
         else {

@@ -1434,6 +1434,10 @@ adelante. Se hace en el simulador; Carlo instala en el FM-1 una sola vez, al fin
   al apretar. Carlo no se convenció: las pantallas tienen de 2 a 5 páginas y pasarse cuesta poco. Se sacó; los
   botones vuelven a cambiar de página al apretarlos, como en la 0.54. Queda `pb_page_btn`, que junta lo que hacía
   cada botón.
+- **GLO P1 se llama «tempo y tono».** Antes se llamaba «canción», igual que P1 de HOME, y eran cosas distintas: en
+  HOME, la canción con sus partes; en GLO, sus ajustes (tempo, transponer, al terminar, cuenta, nombres). Carlo lo
+  notó al ver el mapa de páginas y eligió «tempo y tono» (en inglés, «tempo & key»). Si la lista de páginas no cabe
+  en el encabezado, se ve sólo la actual, como antes.
 - Pruebas: las de REC FIJO y REC TIEMPO eligen el modo con K4; nuevas: REC apaga desde cualquier modo, vuelve en el
   último, K4 no pasa de avanza ni lo apaga, el pie dice «REC avanza/fijo/tiempo».
 - **Pendiente en el prototipo.**
