@@ -44,9 +44,11 @@ typedef struct {
     uint8_t ext;    /* PV_X_*                                 */
     int8_t  inv;    /* 0 fundamental, 1 primera, 2 segunda... */
     uint8_t mul;    /* multiplicador de la base en cuartos: 4 = ×1, 7 = ×1.75 */
-    uint8_t arp;    /* (0.49) cómo se toca: 0 = el de su sección, 1..PV_NARP = la manera A..L de la canción */
+    uint8_t arp;    /* (0.49) cómo se toca. Bits 0-3: 0 = la manera de su sección, 1..PV_NARP = la manera A..H de la
+                     * canción. (0.60) Bits 4-7: su línea de bajo, 0 = la de su sección, 1 = ninguna, 2..9 = la 1..8 */
 } pv_chord;
-#define PV_NARP 12  /* (0.49) maneras de tocar un acorde por canción (A..L); las guarda la app, no el núcleo */
+#define PV_NARP 8   /* (0.49) maneras de tocar un acorde por canción (A..H; 0.60: eran 12); las guarda la app, no el
+                     * núcleo, como las líneas de bajo */
 
 /* N.C. (sin acorde): un acorde puede callar la armonía y dejar sólo el bajo (la nota grave que tendría: su
  * fundamental, o la de su inversión), o callar todo. La batería no depende de esto. El estado va en los bits 4-5 de
@@ -75,7 +77,8 @@ typedef struct {
     uint8_t  n;
     pv_chord ch[PV_MAX_CHORDS];
     uint8_t  meter;       /* (0.49) la métrica de la sección: PV_M44, PV_M34, PV_M68 */
-    uint8_t  arp;         /* (0.49) cómo se tocan sus acordes: 0..PV_NARP-1 = la manera A..L */
+    uint8_t  arp;         /* (0.49) cómo se tocan sus acordes. Bits 0-3: 0..PV_NARP-1 = la manera A..H.
+                           * (0.60) Bits 4-7: su línea de bajo, 0 = ninguna, 1..8 = la 1..8 */
     uint8_t  flags;       /* (0.52) PV_PG_*                                                   */
 } pv_prog;
 #define PV_PG_EXACT 0x01  /* (0.52) los largos son semicorcheas reales, sin ajustarlos a la métrica (REC TIEMPO) */

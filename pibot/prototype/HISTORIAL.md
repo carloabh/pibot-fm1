@@ -1512,32 +1512,45 @@ paso del bajo con figuras (0.60): una figura grabada que se aplica a los acordes
 - **Pendiente en el prototipo.**
 - Versión 0.59.
 
-## 0.60: figuras de bajo, como el ARP
+## 0.60: líneas de bajo, una segunda grilla en el ARP
 Carlo quería que el bajo funcionara «más como ARP»: una figura grabada que se aplica a los acordes y se mueve según el
-acorde que suena. Eligió guardarla por grados de la escala, elegirla en el «Bajo» de la manera del ARP y grabarla en
-modo bajo + REC sobre lo que suena.
-- **Grabar:** con el teclado en bajo (SEL), REC empieza la toma. Con la canción detenida, cuenta (la entrada de GLO,
-  al menos un compás) y graba un compás con el metrónomo. Con la canción sonando, espera al próximo compás. Cada nota
-  queda en su corchea (lo tocado un poco antes es de esa corchea) y dura hasta que se suelta o empieza otra. REC otra
-  vez termina antes; cambiar de modo de teclado también. Mientras dura, arriba dice REC BAJO en rojo y el ARP no
-  toca su bajo. Al terminar avisa «figura 1 → manera A» (o «REC bajo: nada grabado»).
+acorde que suena, guardada por grados de la escala. Un primer intento la puso dentro del «Bajo» de cada manera del ARP,
+y no se entendía («¿no son independientes?»). Lo que él imaginaba eran dos grillas: maneras de tocar los acordes y
+líneas de bajo, cada una propiedad del acorde. Así quedó.
+- **ARP P3 «líneas»:** la grilla de las 8 líneas de bajo (1–8), como la de maneras: K1 elige la línea, la franja de
+  color dice qué secciones la usan, y cada fila dibuja su compás (cada nota a su altura). Abajo dice quién la usa.
+  ARP otra vez recorre patrón → detalle → líneas. Arriba, la etiqueta BAJO. En esta página, con el teclado en acordes,
+  la blanca toca con la línea elegida, para escucharla.
+- **Grabar:** REC en ARP P3, o con el teclado en bajo desde cualquier página (menos LOOP), graba en la línea elegida
+  en P3 (si hace falta, pasa el teclado a bajo). Con la canción detenida, cuenta (la entrada de GLO, al menos un
+  compás) y graba un compás con el metrónomo. Con la canción sonando, espera al próximo compás. Cada nota queda en
+  su corchea (lo tocado un poco antes es de esa corchea) y dura hasta que se suelta o empieza otra. REC otra vez
+  termina antes; cambiar de modo de teclado también. Mientras dura, arriba dice REC BAJO en rojo, la fila se dibuja
+  en rojo a medida que se graba y el ARP no toca su bajo. Al terminar avisa «línea 1 grabada» (y «· sin usar» si
+  nadie la usa todavía) o «línea 1: nada grabado».
 - **Por grados:** cada nota se guarda como grado (y alteración) desde la fundamental del acorde que suena en ese
-  momento. Sin acorde, desde la tónica. Una figura do-mi-sol grabada sobre C, en Am toca la-do-mi.
-- **Dónde va:** a la manera que suena (con la canción, la del acorde de ese momento; detenida, la de lo que se toca).
-  Si esa manera ya tenía una figura, se regraba. Si no, va a la primera de las 8 que ninguna manera usa. Si las 8
-  están en uso, lo avisa. En una manera de rasgueo no hay bajo aparte, así que tampoco figura (lo avisa).
-- **ARP detalle, «Bajo»:** no · sí · −8va · fig. 1 … fig. 8. La perilla salta las figuras vacías. La vista previa
-  dibuja la figura en violeta, corchea a corchea.
-- **Cómo suena:** en lugar del bajo sostenido, en la pista del bajo, en el mismo registro que el bajo de los acordes
-  (La1–Sol#2). Va alineada al compás de la sección. Un acorde que empieza a mitad del compás toma la figura desde
-  ahí; si en ese punto una nota seguía sonando, la vuelve a tocar en el acorde nuevo. En 3/4 y 6/8 la figura tiene
-  6 corcheas.
-- **Guardado:** las figuras se guardan con la canción (registro versión 9). Las canciones de la versión 8 se leen
-  igual, sin figuras.
-- La toma no es un paso del deshacer.
-- Pruebas: la toma cuenta y graba con el metrónomo; la figura queda por grados (tónica 2 corcheas, quinta, octava);
-  va a la manera A con su aviso; con la canción, en cada acorde que empieza con el compás suena su fundamental y en
-  la corchea 4 su quinta, sin el bajo sostenido; al parar calla; el detalle dice «fig. 1» y la perilla salta las
-  vacías; se guarda y se lee, y un registro de la versión 8 se lee sin figuras. Capturas 29c y 29d.
+  momento. Sin acorde, desde la tónica. Una línea do-mi-sol grabada sobre C, en Am toca la-do-mi.
+- **Elegirla, como la manera:** en SEQ, la sección tiene «Bajo» en el grupo 2 (K4, al lado de Manera): no o 1–8.
+  Cada acorde tiene «Bajo» en el grupo 3 (K3): la de su sección (secc. 2), no, o 1–8. Un acorde con línea propia
+  la muestra en violeta arriba a la derecha (un guion si es «no»), al lado de la letra de su manera.
+- **Cómo suena:** en lugar del bajo sostenido de la manera (que sigue ahí, en el detalle: no · sí · −8va, para los
+  acordes sin línea), en la pista del bajo y en su mismo registro (La1–Sol#2). Va alineada al compás de la sección.
+  Un acorde que empieza a mitad del compás toma la línea desde ahí; si en ese punto una nota seguía sonando, la
+  vuelve a tocar en el acorde nuevo. En 3/4 y 6/8 la línea tiene 6 corcheas. En rasgueo, con línea, el rasgueo no
+  toca su propio bajo.
+- **Las maneras pasan de 12 a 8 (A–H),** como pidió Carlo. En las canciones guardadas, lo que usaba I–L vuelve a A.
+- **Guardado:** la línea de cada sección y de cada acorde va en el mismo byte que su manera (con 8 maneras sobran 4
+  bits): la canción no crece y no gasta RAM (el deshacer guarda copias de la canción). Las líneas grabadas van al
+  final del registro (versión 9). Las canciones de la versión 8 se leen igual, sin líneas.
+- **Arreglo (núcleo):** el generador dejaba sin valor el byte de la manera de sus acordes; al pasar una progresión
+  generada a la canción, algunos acordes tocaban con una manera al azar (desde la 0.49). Ahora sale en 0, y al leer
+  una canción de antes de la 0.60 se borran los bits de la línea (no existían). Prueba nueva en el núcleo (202).
+- La toma no es un paso del deshacer. Una línea no se puede borrar todavía (se regraba encima).
+- Pruebas: la toma cuenta y graba con el metrónomo en la línea 1; queda por grados (tónica 2 corcheas, quinta,
+  octava) y avisa que nadie la usa; ARP P3 muestra la grilla y K1 elige; en P3 la blanca toca con la línea; con la
+  canción, en cada acorde que empieza con el compás suena su fundamental y en la corchea 4 su quinta, sin el bajo
+  sostenido; al parar calla; se guarda y se lee, y un registro de la versión 8 se lee sin líneas; en SEQ la sección
+  elige la línea 1 y un acorde «no»: ese acorde suena con su bajo sostenido y los demás con la línea. Capturas 29c y
+  38e.
 - **Pendiente en el prototipo.**
 - Versión 0.60.

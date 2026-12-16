@@ -645,18 +645,18 @@ keyDown(0); render(60); keyUp(0); render(60);
 check("0.59: SEL + OCT+ en bajo: la octava del bajo (Fa2 = 41); la de la melodía no cambia", last()[0] === 41 && ex.web_pb_oct() === 1 && ex.web_pb_mel() === 2, `${last()[0]} oct ${ex.web_pb_oct()}`);
 ex.web_buttons(SELMASK | 1 << BB.OCTDN); render(60); ex.web_buttons(SELMASK); render(60); ex.web_buttons(0); render(60);
 png("29b-bajo");
-{ // (0.60) la figura de bajo: modo bajo + REC cuenta un compás y graba uno, en corcheas, por grados desde el acorde que
-  // suena (aquí nada: desde la tónica); queda en la manera que suena (su «Bajo»: fig. 1) y la canción la transpone
+{ // (0.60) las líneas de bajo: con el teclado en bajo, REC cuenta un compás y graba uno en la línea elegida (ARP P3; aquí
+  // la 1), en corcheas, por grados desde el acorde que suena (aquí nada: desde la tónica). Cada sección y cada acorde la
+  // elige, como la manera; la canción la transpone a cada acorde
   const K = ex.web_pb_key(), T = K & 15, ARPB0 = 8;
-  const bassKey = (T + 7) % 12, n0 = 29 + bassKey, d0 = n0 - (36 + T > 44 ? 24 + T : 36 + T) >= 0 ? 0 : -7;   // la tónica más grave del teclado
+  const bassKey = (T + 7) % 12, n0 = 29 + bassKey, d0 = n0 - (36 + T > 44 ? 24 + T : 36 + T) >= 0 ? 0 : -7;   // la tónica más grave
   const code = (d) => 2 + (d + 24) * 3 + 1;
   tap(RECB);
-  const wb0 = ex.web_pb_waybass(ex.web_pb_bt() >> 8 & 15);
-  check("0.60: bajo + REC: la toma cuenta, y lo dicen la etiqueta y el aviso", (ex.web_pb_bt() & 15) === 1 && cstr(ex.web_pb_tag()) === "REC BAJO" && cstr(ex.web_pb_toast()) === "REC bajo: cuenta y graba 1 compás", `${ex.web_pb_bt() & 15} ${cstr(ex.web_pb_tag())} · ${cstr(ex.web_pb_toast())}`);
+  check("0.60: bajo + REC: la toma de la línea 1 cuenta, y lo dicen la etiqueta y el aviso", (ex.web_pb_bt() & 15) === 1 && (ex.web_pb_bt() >> 4 & 15) === 0 && cstr(ex.web_pb_tag()) === "REC BAJO" && cstr(ex.web_pb_toast()) === "línea 1: cuenta y graba 1 compás", `${ex.web_pb_bt() & 15} ${cstr(ex.web_pb_tag())} · ${cstr(ex.web_pb_toast())}`);
   const s16 = 15000 / (ex.web_pb_bpm() & 255), e8 = 2 * s16, c0 = ex.web_pb_bt() >>> 16;
   let w = 0;
   while ((ex.web_pb_bt() & 15) === 1 && w < 20000) { render(5); w += 5; }
-  const len = ex.web_pb_bt() >> 12 & 15, way = ex.web_pb_bt() >> 8 & 15;
+  const len = ex.web_pb_bt() >> 12 & 15;
   check("0.60: … y graba, con el metrónomo", (ex.web_pb_bt() & 15) === 2 && (ex.web_pb_bt() >>> 16) - c0 >= 3 && (len === 8 || len === 6), `${w} ms, ${(ex.web_pb_bt() >>> 16) - c0} clics, ${len} corcheas`);
   let t = 0;
   const at = (ms) => { if (ms > t) render(ms - t); t = Math.max(t, ms); };
@@ -664,20 +664,34 @@ png("29b-bajo");
   at(e8 * 2 + 10); keyUp(bassKey);
   at(e8 * 4 - 15); keyDown(bassKey + 7);                      // corchea 4 (un poco antes): la quinta, una
   at(e8 * 5 + 10); keyUp(bassKey + 7);
-  png("29c-bajo-rec");
   at(e8 * (len - 1) + 10); keyDown(bassKey + 12);             // la última: la octava, sostenida hasta el final
   while ((ex.web_pb_bt() & 15) && t < 20000) at(t + 10);
   keyUp(bassKey + 12); render(60);
   const st = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => ex.web_pb_fig(0, k));
   const want = [code(d0), 1, 0, 0, code(d0 + 4), 0, 0, 0];
   want[len - 1] = code(d0 + 7);
-  check("0.60: la figura 1: tónica (2 corcheas), quinta, octava; por grados", ex.web_pb_fig(0, 8) === len && st.join() === want.join(), `${st.join()} / ${want.join()}`);
-  check("0.60: … queda en la manera que suena (Bajo: fig. 1), y lo dice", ex.web_pb_waybass(way) === 3 && cstr(ex.web_pb_toast()) === `figura 1 → manera ${"ABCDEFGHIJKL"[way]}`, `${ex.web_pb_waybass(way)} · ${cstr(ex.web_pb_toast())}`);
-  check("0.60: al terminar, la etiqueta vuelve a BAJO", cstr(ex.web_pb_tag()) === "BAJO", cstr(ex.web_pb_tag()));
-  // la canción: en cada acorde que empieza con el compás, la figura toca su fundamental (y la quinta en la corchea 4); el
-  // bajo sostenido no suena
-  const wbs = [...Array(12).keys()].map((i) => ex.web_pb_waybass(i));   // (la canción usa varias maneras: todas con la figura)
-  for (let i = 0; i < 12; i++) if (ex.web_pb_way(i, 0) !== 1) ex.web_pb_waybass_set(i, 3);
+  check("0.60: la línea 1: tónica (2 corcheas), quinta, octava; por grados", ex.web_pb_fig(0, 8) === len && st.join() === want.join(), `${st.join()} / ${want.join()}`);
+  check("0.60: … el aviso dice que nadie la usa todavía; la etiqueta vuelve a BAJO", cstr(ex.web_pb_toast()) === "línea 1 grabada · sin usar" && cstr(ex.web_pb_tag()) === "BAJO", `${cstr(ex.web_pb_toast())} · ${cstr(ex.web_pb_tag())}`);
+  // ARP P3: la grilla de líneas, la 1 dibujada
+  tap(ARPB0); tap(ARPB0); tap(ARPB0);
+  render(100);
+  check("0.60: ARP P3 «líneas»: la grilla de bajo, K1 «Línea», la 1 sin usar", ex.web_pb_arp(5) === 2 && cstr(ex.web_pb_tag()) === "BAJO" && seenTexts().includes("líneas") && seenTexts().includes("Línea") && seenTexts().includes("sin usar") && seenTexts().includes("vacía"),
+        seenTexts().slice(0, 14).join("|"));
+  png("29c-arp-lineas");
+  turn(EN.K1, 1);
+  check("0.60: K1 elige la línea 2", (ex.web_pb_bt() >> 8 & 15) === 1);
+  turn(EN.K1, -1);
+  tap(BB.SEL);                                                // el teclado en acordes: la blanca toca la línea elegida
+  keyDown(WHITE[0]); let heard = 0;
+  for (let i = 0; i < 60; i++) { render(10); if (ex.web_pb_fnote() & 255) heard++; }
+  keyUp(WHITE[0]); render(200);
+  check("0.60: en ARP P3 la blanca suena con la línea elegida (para escucharla)", heard > 0 && ex.web_pb_mel() === 0, `${heard}`);
+  tap(BB.SEL); tap(BB.SEL);
+  tap(HOMEB); render(100);
+  // la canción: todas las secciones con la línea 1. En cada acorde que empieza con el compás suena su fundamental, y en
+  // la corchea 4 su quinta; el bajo sostenido no suena
+  const np = ex.web_pb_nprog(), lines0 = [...Array(np).keys()].map((i) => ex.web_pb_prog_line(i));
+  for (let i = 0; i < np; i++) ex.web_pb_prog_line_set(i, 1);
   tap(10); render(100);
   const seen = [];
   let lastCur = -1, okRoot = 0, badRoot = 0, sus = 0, roots = new Set(), fifth = new Set();
@@ -693,30 +707,16 @@ png("29b-bajo");
     }
   }
   tap(10); render(300);
-  for (let i = 0; i < 12; i++) if (i !== way) ex.web_pb_waybass_set(i, wbs[i]);
-  check("0.60: con la canción, la figura sigue a cada acorde (su fundamental en el compás)", okRoot >= 2 && roots.size >= 2 && !badRoot && !sus, `${okRoot} bien, ${badRoot} mal, sostenido ${sus} · ${seen.slice(0, 8).join(" ")}`);
+  for (let i = 0; i < np; i++) ex.web_pb_prog_line_set(i, lines0[i]);
+  check("0.60: con la canción, la línea sigue a cada acorde (su fundamental en el compás)", okRoot >= 2 && roots.size >= 2 && !badRoot && !sus, `${okRoot} bien, ${badRoot} mal, sostenido ${sus} · ${seen.slice(0, 8).join(" ")}`);
   const fv = [...fifth].map((x) => +x.split(":")[1] - (d0 ? -12 : 0));
   check("0.60: … y en la corchea 4, la quinta de ese acorde (por grados: 7 o 6 semitonos)", fv.length >= 2 && fv.every((v) => v === 7 || v === 6), [...fifth].join(" "));
-  check("0.60: al parar, la figura calla", (ex.web_pb_fnote() & 255) === 0);
-  // el detalle del ARP: «Bajo» dice fig. 1; la perilla salta las figuras vacías
-  tap(ARPB0); tap(ARPB0);
-  render(100);
-  check("0.60: ARP detalle: Bajo «fig. 1»", ex.web_pb_arp(5) === 1 && seenTexts().includes("fig. 1"), seenTexts().filter((x) => /fig|Bajo/.test(x)).join("|"));
-  png("29d-arp-figura");
-  const r0 = ex.web_pb_arow();
-  if (r0 === way) {
-    turn(EN.K3, 1);
-    check("0.60: Bajo +1: no hay otra figura grabada, sigue en fig. 1", ex.web_pb_waybass(way) === 3);
-    turn(EN.K3, -1);
-    check("0.60: Bajo −1: −8va", ex.web_pb_waybass(way) === 2);
-    turn(EN.K3, 1);
-  } else check("0.60: el ARP edita la manera que sonó", false, `${r0} ${way}`);
-  // guardar y leer: las figuras se guardan; un registro de la versión 8 se lee sin ellas
+  check("0.60: al parar, la línea calla", (ex.web_pb_fnote() & 255) === 0);
+  // guardar y leer: las líneas se guardan; un registro de la versión 8 se lee sin ellas
   const g9 = ex.web_pb_fig_store(0), g8 = ex.web_pb_fig_store(1);
   check("0.60: se guardan con la canción (versión 9)", (g9 & 255) === len && (g9 >> 8 & 255) === want[0] && (g9 >>> 16) === 0, g9.toString(16));
-  check("0.60: una canción de la versión 8 se lee, sin figuras", g8 === 0, g8.toString(16));
-  ex.web_pb_waybass_set(way, wb0); tap(HOMEB); render(100);
-  check("0.60: (la manera vuelve a como estaba)", ex.web_pb_waybass(way) === wb0 && ex.web_pb_mel() === 2);
+  check("0.60: una canción de la versión 8 se lee, sin líneas", g8 === 0, g8.toString(16));
+  check("0.60: (el teclado sigue en bajo)", ex.web_pb_mel() === 2);
 }
 tap(BB.SEL);
 check("SEL otra vez (después del bajo): teclado de acordes, con su etiqueta", ex.web_pb_mel() === 0 && cstr(ex.web_pb_tag()) === "ACORDES", cstr(ex.web_pb_tag()));
@@ -1092,7 +1092,7 @@ for (let i = 0; i < 20; i++) { render(50); songArp.add(ex.web_pb_arpn()); }
 png("38-arp-cancion");
 tap(10); render(300);
 check("ARP arriba con la canción: el acorde de la canción se arpegia", songArp.size >= 3, [...songArp].join(" "));
-tap(ARPB);
+tap(ARPB); tap(ARPB);                                          // (0.60) detalle → líneas → patrón
 turn(EN.K2, -2);
 check("ARP K2 atrás: bloque otra vez", ex.web_pb_arp(0) === 0);
 { // (0.50) las 12 maneras: K1 elige cuál se edita (y con cuál suena el teclado aquí); cada una es aparte
@@ -1130,7 +1130,25 @@ check("ARP K2 atrás: bloque otra vez", ex.web_pb_arp(0) === 0);
   ex.web_buttons(1 << B.PLAY); render(60); ex.web_buttons(0); render(800);
   check("0.50: … y sus acordes suenan con C", ex.web_pb_aw() === 2, `${ex.web_pb_aw()}`);
   ex.web_buttons(1 << B.PLAY); render(60); ex.web_buttons(0); render(300);
-  turn(EN.K3, -2); turn(0, -1);
+  turn(EN.K3, -2);
+  { // (0.60) la línea de bajo de la sección (grupo 2 K4) y de un acorde (grupo 3 K3): la 1 de la sección suena; el
+    // acorde 1 con «no» calla la línea y vuelve el bajo sostenido de su manera
+    turn(EN.K4, 1);
+    check("0.60: SEQ, la sección, grupo 2 K4 «Bajo»: la línea 1", ex.web_pb_prog_line(sq) === 1 && seenTexts().includes("Bajo"), `${ex.web_pb_prog_line(sq)}`);
+    for (let i = 0; i < 30 && ex.web_pb_csel() !== 0; i++) turn(EN.K1, 1);
+    turn(0, 1); turn(EN.K3, 1);
+    check("0.60: SEQ, un acorde, grupo 3 K3 «Bajo»: no", ex.web_pb_pc_line(sq, 0) === 1 && seenTexts().includes("Bajo"), `${ex.web_pb_pc_line(sq, 0)}`);
+    png("38e-seq-linea");
+    ex.web_buttons(1 << B.PLAY); render(60); ex.web_buttons(0);
+    const ls = new Set(); for (let i = 0; i < 100; i++) { render(40); const k = ex.web_pb_pl_idx(), f = ex.web_pb_fnote(); if (k !== 255) ls.add(`${k}:${(f & 255) ? "L" : (f >>> 24) ? "S" : "-"}`); }
+    ex.web_buttons(1 << B.PLAY); render(60); ex.web_buttons(0); render(300);
+    check("0.60: PLAY: el acorde 1 con su bajo sostenido; los otros, con la línea de la sección", ls.has("0:S") && !ls.has("0:L") && [...ls].some((x) => !x.startsWith("0:") && x.endsWith(":L")), [...ls].join(" "));
+    turn(EN.K3, -1); turn(0, -2);
+    for (let i = 0; i < 30 && ex.web_pb_csel() !== -1; i++) turn(EN.K1, -1);
+    turn(0, 1); turn(EN.K4, -1);
+    check("0.60: (la sección y el acorde, como estaban)", ex.web_pb_prog_line(sq) === 0 && ex.web_pb_pc_line(sq, 0) === 0);
+  }
+  turn(0, -1);
   tap(ARPB); turn(EN.K2, -3); turn(EN.K1, -1); }
 { // (0.51) los ritmos de Repite: después de 1/32 vienen los ritmos; charleston golpea en 1 y en el «y» del 2
   turn(EN.K1, 2);

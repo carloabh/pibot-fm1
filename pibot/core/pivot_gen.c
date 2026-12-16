@@ -124,6 +124,7 @@ static int is_tonic(const gv *g) { return g->deg == 0 && g->alt == 0; }
 
 static void put(const gv *g, pv_chord *c, uint8_t mul) {
     c->deg = g->deg; c->alt = g->alt; c->qual = g->qual; c->ext = g->ext; c->inv = 0; c->mul = mul;
+    c->arp = 0;                                    /* (0.60) la manera y la línea de su sección (antes quedaba sin valor) */
 }
 
 /* Rellena las posiciones no fijas de ch[0..len): fixed es una máscara de bits. Devuelve len. */
@@ -368,7 +369,7 @@ int pv_generate_auto(int style, uint32_t seed, pv_chord *ch) {
         }
         if (S->mech == G_PEDAL)                                         /* bajo en la tónica salvo en la propia tónica */
             for (int i = 0; i < n; i++) if (c[i].deg || c[i].alt) c[i].ext |= PV_X_PED;
-        for (int i = 0; i < n; i++) c[i].mul = P->mul[i];
+        for (int i = 0; i < n; i++) { c[i].mul = P->mul[i]; c[i].arp = 0; }   /* (0.60) la arp: de su sección */
         int sc = score(S, style, c, rare, n);
         if (sc > best_sc) { best_sc = sc; best_n = n; for (int i = 0; i < n; i++) best[i] = c[i]; }
         if (sc >= 100) break;

@@ -12,7 +12,9 @@
                                                   * 5: el bajo; 6: el sonido del loop (Port 35); 7: el bajo en la mezcla
                                                   * (Port 41); 8: (0.49) la métrica y la manera de tocar de cada sección y
                                                   * acorde (pv_song más grande) y las 12 maneras del ARP con su ritmo;
-                                                  * 9: (0.60) las figuras de bajo, al final (la 8 se lee sin ellas) */
+                                                  * 9: (0.60) las líneas de bajo, al final (la 8 se lee sin ellas) */
+#define PB_ST_NARP 12u                           /* (0.60) las maneras en el registro (se usan PV_NARP) */
+_Static_assert(PV_NARP <= PB_ST_NARP, "las maneras caben en el registro");
 #define PB_ST_SAVED (OBJ_PROJECT0)
 #define PB_ST_AUTO (OBJ_PROJECT0 + 1u)
 #define PB_ST_LOOP(obj) ((obj) + 2u)            /* (Port 30) el bloque del loop de cada canción */
@@ -28,7 +30,8 @@ typedef struct {
                                                   * (3, 4 sin uso: era el arte), (Port 31) idioma (5) */
     int16_t tp[3][P_COUNT];                      /* los parámetros de Skiff de acordes, melodía y batería (FX, ENV, LFO) */
     int16_t gp[11];                              /* los efectos globales de Skiff (PB_ST_G) */
-    pb_arpset arp[PV_NARP];                      /* (8) las maneras del ARP, A..L (2..7: una sola, sin ritmo) */
+    pb_arpset arp[PB_ST_NARP];                   /* (8) las maneras del ARP, A..L (2..7: una sola, sin ritmo); (0.60) se
+                                                  * usan A..H, el lugar de las 12 queda (el registro 8 se lee igual) */
     pb_lfoset lfo[2];                            /* (3) las dos LFO */
     int16_t mst[4];                              /* (3) FX master: filtro, saturación, compresión, brillo */
     int16_t fxt[4];                              /* (4) los tipos de delay, reverb y modulación; el pre-delay */
@@ -36,7 +39,7 @@ typedef struct {
     int16_t tl[P_COUNT];                         /* (6) los parámetros de Skiff de la pista del loop: macros, envío, ENV */
     int8_t mxb;                                  /* (7) el bajo en la mezcla (EDIT P5; los demás van en su P_LEVEL o en el
                                                   * bloque del loop) */
-    pb_bfig fig[PB_NFIG];                        /* (9) las figuras de bajo */
+    pb_bfig fig[PB_NFIG];                        /* (9) las líneas de bajo */
 } pb_strec_t;
 #define PB_ST8_SIZE PB_ST_RSZ(offsetof(pb_strec_t, fig))   /* (0.60) el registro de la 8 terminaba ahí */
 
@@ -107,12 +110,13 @@ static int pb_song_ok(pv_song *s)
         P->name[9] = 0;
         if (P->meter >= PV_NMETER)               /* (0.49) la métrica y la manera de la sección; de cada acorde */
             P->meter = s->meter < PV_NMETER ? s->meter : PV_M44;
-        if (P->arp >= PV_NARP)
-            P->arp = 0;
+        /* (0.60) en el byte arp, la manera (A..H: las I..L de antes vuelven a A) y la línea de bajo */
+        P->arp = (uint8_t)((PB_PW(P) < PV_NARP ? PB_PW(P) : 0u) | (PB_PL(P) <= PB_NFIG ? PB_PL(P) : 0u) << 4);
         P->flags &= PV_PG_MASK;                  /* (0.52) tiempos exactos (REC TIEMPO) */
-        for (i = 0; i < P->n; i++)
-            if (P->ch[i].arp > PV_NARP)
-                P->ch[i].arp = 0;
+        for (i = 0; i < P->n; i++) {
+            pv_chord *C = &P->ch[i];
+            C->arp = (uint8_t)((PB_CW(C) <= PV_NARP ? PB_CW(C) : 0u) | (PB_CL(C) <= PB_NFIG + 1u ? PB_CL(C) : 0u) << 4);
+        }
     }
     for (i = 0; i < s->npart; i++) {
         pv_part *T = &s->part[i];
@@ -148,7 +152,7 @@ static uint32_t pb_song_sig(void)                /* FNV de la canción y de los 
               (uint32_t)pb_bas.var << 20 | (uint32_t)(uint8_t)pb_mxb << 24)) * 16777619u;
     for (i = 0; i < sizeof pb_arps; i++)          /* (0.49) las 12 maneras */
         h = (h ^ ((const uint8_t *)pb_arps)[i]) * 16777619u;
-    for (i = 0; i < sizeof pb_figs; i++)          /* (0.60) las figuras de bajo */
+    for (i = 0; i < sizeof pb_figs; i++)          /* (0.60) las líneas de bajo */
         h = (h ^ ((const uint8_t *)pb_figs)[i]) * 16777619u;
     for (i = 0; i < sizeof pb_lfo; i++)
         h = (h ^ ((const uint8_t *)pb_lfo)[i]) * 16777619u;
@@ -321,6 +325,15 @@ static int pb_store_get(uint32_t obj)
         return 0;
     else
         pb_st_lh = pl_song_hash(&pb_strec.song);
+    if (pb_strec.ver < 9u) {                     /* (0.60) antes no había líneas de bajo: esos bits, en 0 (los acordes del
+                                                  * generador podían traer basura en el byte de la manera) */
+        uint32_t p, c;
+        for (p = 0; p < PV_MAX_PROGS; p++) {
+            pb_strec.song.prog[p].arp &= 0x0Fu;
+            for (c = 0; c < PV_MAX_CHORDS; c++)
+                pb_strec.song.prog[p].ch[c].arp &= 0x0Fu;
+        }
+    }
     return pb_song_ok(&pb_strec.song);
 }
 static void pb_store_use(void)                   /* lo leído pasa a ser la canción, con sus sonidos */
@@ -359,7 +372,7 @@ static void pb_store_use(void)                   /* lo leído pasa a ser la canc
         memcpy(pb_arps, pb_strec.arp, sizeof pb_arps);
         for (i = 0; i < PV_NARP; i++)
             pb_arp_fix(&pb_arps[i]);
-        memcpy(pb_figs, pb_strec.fig, sizeof pb_figs);   /* (0.60) las figuras, dentro de los rangos */
+        memcpy(pb_figs, pb_strec.fig, sizeof pb_figs);   /* (0.60) las líneas de bajo, dentro de los rangos */
         for (i = 0; i < PB_NFIG; i++) {
             uint32_t k;
             pb_figs[i].len = (uint8_t)(pb_figs[i].len > 8u ? 0u : pb_figs[i].len);

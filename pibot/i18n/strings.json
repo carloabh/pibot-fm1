@@ -437,7 +437,6 @@
   "Acento: qué golpes suenan más fuerte": "Accent: which hits are louder",
   "Acento: qué notas suenan más fuerte": "Accent: which notes are louder",
   "Bajo: la nota grave, sostenida": "Bass: the low note, held",
-  "Bajo: sostenido o una figura grabada": "Bass: held, or a recorded figure",
   "Swing: retrasa los golpes pares": "Swing: delays the even hits",
   "Swing: retrasa las notas pares": "Swing: delays the even notes",
   "Humano: pequeñas variaciones de tiempo y fuerza": "Human: small timing and velocity changes",
@@ -553,11 +552,10 @@
   "teclado: acordes": "keyboard: chords",
   "teclado: bajo": "keyboard: bass",
   "REC BAJO": "REC BASS",
-  "REC bajo: cuenta y graba 1 compás": "REC bass: counts in, records 1 bar",
-  "REC bajo: desde el próximo compás": "REC bass: from the next bar",
-  "REC bajo: nada grabado": "REC bass: nothing recorded",
-  "las 8 figuras de bajo están en uso": "all 8 bass figures are in use",
-  "esta manera rasguea: sin bajo aparte": "this way strums: no separate bass",
+  "líneas": "lines",
+  "Línea": "Line",
+  "REC: termina la toma": "REC: ends the take",
+  "REC: graba aquí, sobre lo que suena": "REC: records here, over what plays",
   "soltar sin usar: teclado → bajo": "release unused: keyboard → bass",
   "octava bajo": "bass oct.",
   "teclado: melodía": "keyboard: melody",
@@ -926,12 +924,24 @@
    "bass octave {}"
   ],
   [
-   "figura {} → manera {}",
-   "figure {} → way {}"
+   "línea {}: cuenta y graba 1 compás",
+   "line {}: counts in, records 1 bar"
   ],
   [
-   "fig. {}",
-   "fig. {}"
+   "línea {}: desde el próximo compás",
+   "line {}: from the next bar"
+  ],
+  [
+   "línea {}: nada grabado",
+   "line {}: nothing recorded"
+  ],
+  [
+   "línea {} grabada · sin usar",
+   "line {} recorded · unused"
+  ],
+  [
+   "línea {} grabada",
+   "line {} recorded"
   ],
   [
    "{} (calla)",

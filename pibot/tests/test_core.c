@@ -296,6 +296,13 @@ int main(void) {
           CHECK(ok2 && mn >= 2, "auto: largo y duraciones del estilo (n=%d, mul %d..%d)", nn, mn, mx);
           int varied = 0; for (int sd = 0; sd < 20; sd++) { int a1 = pv_generate_auto(0, (uint32_t)sd, g); if (a1 != 4 || g[0].mul != 4) varied = 1; }
           CHECK(varied, "auto: el ritmo armónico cambia entre semillas"); }
+        { pv_chord ga[8]; int bad = 0;                /* (0.60) lo generado sigue a su sección: arp en 0 */
+          for (int st2 = 0; st2 < pv_gen_style_count(); st2++) {
+            memset(ga, 0xFF, sizeof ga); int nn = pv_generate_auto(st2, 9, ga);
+            for (int i = 0; i < nn; i++) bad += ga[i].arp != 0;
+            memset(ga, 0xFF, sizeof ga); pv_generate(st2, PV_R_CORO, 4, 40, 9, 0, ga);
+            for (int i = 0; i < 4; i++) bad += ga[i].arp != 0; }
+          CHECK(bad == 0, "generado: cada acorde con su arp en 0 (la manera y la línea de su sección) (%d)", bad); }
         { pv_chord f[3] = {{0,0,0,0,0,4}, {3,0,0,0,0,4}, {4,0,0,0,0,8}}; int tot;
           tot = pv_gen_fit(f, 3, 2); CHECK(tot == 8 && f[0].mul == 2 && f[2].mul == 4, "estirar: 4 compases → 2 (%d %d %d)", f[0].mul, f[1].mul, f[2].mul);
           tot = pv_gen_fit(f, 3, 6); CHECK(tot == 24 && f[0].mul == 6 && f[2].mul == 12, "estirar: → 6 (%d %d %d)", f[0].mul, f[1].mul, f[2].mul);
