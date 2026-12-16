@@ -788,7 +788,22 @@
   "a tiempo": "in time",
   "melodía (en el loop)": "melody (in the loop)",
   "blanca: graba ahí": "white key: records there",
-  "suelta REC: nada": "release REC: nothing"
+  "suelta REC: nada": "release REC: nothing",
+  "Acción": "Action",
+  "Abrir": "Open",
+  "Guardar": "Save",
+  "lugar libre": "empty",
+  "lugar libre: nada que abrir": "empty: nothing to open",
+  "lugar libre: nada que borrar": "empty: nothing to delete",
+  "OCT+ guarda aquí lo que suena": "OCT+ saves what plays here",
+  "OCT+ guarda los cambios": "OCT+ saves the changes",
+  "OCT+ otra vez la reemplaza": "OCT+ again to replace it",
+  "OCT+ la reemplaza por lo que suena": "OCT+ replaces it with what plays",
+  "OCT+ otra vez la borra": "OCT+ again to delete it",
+  "borrada": "deleted",
+  "no se pudo borrar": "couldn't delete",
+  "no se pudo abrir": "couldn't open",
+  "no hay lugar libre: SAVE": "no empty place: SAVE"
  },
  "templates": [
   [
@@ -1222,6 +1237,26 @@
   [
    "línea de bajo {}",
    "bass line {}"
+  ],
+  [
+   "guardada en {}: {}",
+   "saved in {}: {}"
+  ],
+  [
+   "{} parte · {} BPM",
+   "{} part · {} BPM"
+  ],
+  [
+   "{} partes · {} BPM",
+   "{} parts · {} BPM"
+  ],
+  [
+   "{} parte · {} BPM · suena",
+   "{} part · {} BPM · playing"
+  ],
+  [
+   "{} partes · {} BPM · suena",
+   "{} parts · {} BPM · playing"
   ]
  ]
 }

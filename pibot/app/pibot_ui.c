@@ -75,7 +75,10 @@ static struct {
     uint8_t brow;                            /* (0.60) ARP P3: la línea de bajo elegida (0..7), donde graba REC */
     uint8_t lkill;                           /* (0.61) ARP P3: "¿borrar la línea?" (OCT+ la borra) */
     uint8_t arow;                            /* (0.50) ARP: la manera que se edita (0..11 = A..L) */
-    uint8_t spage, scur, tsel;               /* SAVE: la página, la canción y la plantilla elegidas */
+    uint8_t spage, scur, tsel;               /* SAVE: la página, (0.73) el lugar y la plantilla elegidos */
+    uint8_t sact, sarm;                      /* (0.73) SAVE: la acción (PB_SA_*); 1 si OCT+ ya pidió confirmar */
+    uint8_t roll_i;                          /* (0.73) el lugar cuyo nombre gira (la tragamonedas) */
+    uint32_t roll_t;                         /* desde cuándo (fm1_ms; 0 nunca) */
     uint8_t sel_down;                        /* SEL apretado: desde sel_t; al soltar sin usarlo, cambia el teclado */
     uint32_t sel_t;
     uint8_t gpage;                           /* GLO: (0.69) 0 ajustes (la lista; antes tempo y tono, e interpretación), 1 primeros
@@ -2154,54 +2157,123 @@ static void pb_draw_glo(void)
 static const char *const PB_RABBR_ES[PV_NROLES] = {"In", "V", "P", "C", "Pt", "S", "O"},
                          *const PB_RABBR_EN[PV_NROLES] = {"In", "V", "Pr", "Ch", "Br", "S", "O"};   /* (Port 31, v4.61) */
 #define PB_RABBR (pb_lang ? PB_RABBR_EN : PB_RABBR_ES)   /* la abreviatura de cada sección, según el idioma */
-/* pibot_store.c (incluido después de storage.c): guardar y leer la canción en la flash */
-static int pb_save_song(void);
-static int pb_saved_name(char *b, uint32_t n);
-static int pb_load_saved(void);
+/* pibot_store.c (incluido después de storage.c): guardar y leer la canción en la flash.
+ * (0.73) Ocho lugares (antes, uno: la guardada, que es el lugar 1). Cada uno: su nombre al azar y lo que tiene */
+#define PB_NSLOT 8u
+#define PB_SLOT_NONE 0xFFu
+enum { PB_SH_CHORD = 1, PB_SH_DRUM = 2, PB_SH_BASS = 4, PB_SH_LOOP = 8 };
+typedef struct { uint8_t used, has, npart, bpm; char name[16]; } pb_slotinfo;
+static pb_slotinfo pb_slots[PB_NSLOT];           /* lo que tiene cada lugar (se mira al entrar a SAVE y al guardar) */
+static uint8_t pb_slot_cur = PB_SLOT_NONE;       /* de qué lugar viene la canción que suena (va en el autoguardado) */
+static void pb_slots_scan(void);
+static int pb_slot_save(uint32_t i, int *named);
+static int pb_slot_load(uint32_t i);
+static int pb_slot_del(uint32_t i);
+static int pb_save_song(int *slot, int *named);
+static const char *pb_name_word(uint32_t r, uint32_t k);
 static void pb_autosave_tick(void);
-static uint8_t pb_has_saved;                      /* hay una canción guardada (se mira al entrar a canciones) */
-static char pb_saved_nm[16];
-/* (Port 43) guardar · nueva (en blanco) · la guardada. Las canciones de fábrica ya no están en la lista (pedido por
- * Carlo); siguen en el núcleo, para sus pruebas y las del simulador (web_pb_factory) */
-enum { PB_ROW_SAVE, PB_ROW_NEW, PB_ROW_SAVED, PB_SONG_ROWS };
-
-/* las filas (drawSongs del prototipo): guardar la actual, (Port 43) una nueva en blanco, la guardada */
+/* (0.73) K2 en canciones: qué hace OCT+ en el lugar elegido */
+enum { PB_SA_OPEN, PB_SA_SAVE, PB_SA_DEL, PB_SA_NEW, PB_NSA };
+static const char *const PB_SA_NAME[PB_NSA] = {"Abrir", "Guardar", "Borrar", "Nueva"};
+#define PB_ROLL_MS 1200u                          /* la tragamonedas: cada rueda se para un tercio después */
+static int pb_rolling(void) { return pu.roll_t && fm1_ms - pu.roll_t < PB_ROLL_MS + 400u; }
+/* lo que hará OCT+ (la línea de ayuda) */
+static const char *pb_save_what(void)
+{
+    const pb_slotinfo *S = &pb_slots[pu.scur % PB_NSLOT];
+    switch (pu.sact) {
+    case PB_SA_OPEN:
+        return S->used ? "OCT+ la abre · OCT− vuelve" : "lugar libre: nada que abrir";
+    case PB_SA_SAVE:
+        return !S->used ? "OCT+ guarda aquí lo que suena" : pu.scur == pb_slot_cur ? "OCT+ guarda los cambios"
+               : pu.sarm ? "OCT+ otra vez la reemplaza" : "OCT+ la reemplaza por lo que suena";
+    case PB_SA_DEL:
+        return !S->used ? "lugar libre: nada que borrar" : pu.sarm ? "OCT+ otra vez la borra" : "OCT+ la borra";
+    default:
+        return "OCT+ empieza en blanco · OCT− vuelve";
+    }
+}
+static void pb_raw(int32_t x, int32_t y, const aafont_t *f, const char *s, uint16_t fg, uint16_t bg, char al)
+{
+    pb_seen_add(s);                               /* (las pruebas lo ven) */
+    pb_tr_raw = 1;                                /* un nombre no se traduce */
+    pb_text(x, y, f, s, fg, bg, al);
+    pb_tr_raw = 0;
+}
+/* (0.73) la grilla de los 8 lugares: el número, la que suena (▶) y lo que tiene (acordes, batería, bajo, loops: con su
+ * color si lo tiene); abajo, el nombre en sus tres ruedas (al guardar giran y se paran una a una), sus datos y lo que
+ * hace OCT+ */
 static void pb_draw_songs(void)
 {
-    uint32_t r, rows = PB_SONG_ROWS;
-    int32_t y = 38;
-    char b[40];
+    static const uint8_t HAS[4] = {PB_SH_CHORD, PB_SH_DRUM, PB_SH_BASS, PB_SH_LOOP}, ICO[4] = {PB_I_CHORD, PB_I_DRUM,
+                                                                                               PB_I_BASS, PB_I_LOOP};
+    static const char *const LET_ES[4] = {"A", "B", "J", "L"}, *const LET_EN[4] = {"C", "D", "B", "L"};
+    uint32_t i, j;
+    char b[48];
+    const pb_slotinfo *S = &pb_slots[pu.scur % PB_NSLOT];
     pb_head("SAVE", "canciones", 0, PB_GRAY);
-    for (r = 0; r < rows; r++) {
-        uint32_t on = r == pu.scur;
-        uint16_t c = PB_INK;
-        if (on)
-            cv_rect(0, y - 13, 240, 17, PB_SELBG);
-        if (r == PB_ROW_SAVE) {
-            strcpy(b, "guardar la canción actual");
-            c = PB_ACC;
-        } else if (r == PB_ROW_NEW)
-            strcpy(b, "nueva: en blanco");
-        else {
-            strcpy(b, "la guardada");
-            if (pb_has_saved) {
-                strcat(b, ": ");
-                strcat(b, pb_saved_nm);
-            } else
-                c = PB_GRAY;
+    for (i = 0; i < PB_NSLOT; i++) {
+        const pb_slotinfo *T = &pb_slots[i];
+        int32_t x = 6 + (int32_t)(i % 4u) * 58, y = 26 + (int32_t)(i / 4u) * 55;
+        cv_rect(x, y, 54, 50, T->used ? PB_BAR : PB_BG);
+        cv_frame(x, y, 54, 50, i == pu.scur ? PB_VIOL : PB_LINE);
+        if (i == pu.scur)
+            cv_frame(x + 1, y + 1, 52, 48, PB_VIOL);
+        b[0] = 0;
+        pb_num(i + 1u, b);
+        pb_raw(x + 6, y + 17, &AF_M, b, T->used ? PB_INK : PB_OFF, T->used ? PB_BAR : PB_BG, 'l');
+        if (i == pb_slot_cur) {                   /* ▶ la que suena */
+            int32_t k;
+            for (k = 0; k < 5; k++)
+                cv_rect(x + 40 + k, y + 6 + k, 1, 11 - 2 * k, PB_ACC);
         }
-        pb_clip(12, y, on ? &AF_M : &AF_S, b, on ? 0xFFFFu : c, on ? PB_SELBG : PB_BG, 220);
-        if (r == PB_ROW_SAVE) {
-            cv_rect(8, y + 6, 224, 1, PB_LINE);
-            y += 6;
+        if (!T->used) {
+            pb_text(x + 27, y + 38, &AF_S, "libre", PB_OFF, PB_BG, 'c');
+            continue;
         }
-        y += 18;
+        for (j = 0; j < 4u; j++) {
+            int32_t cx = x + 5 + (int32_t)j * 11;
+            int on = (T->has & HAS[j]) != 0;
+            cv_rect(cx, y + 28, 10, 15, on ? PB_ICOL[ICO[j]] : PB_LINE);
+            pb_raw(cx + 5, y + 39, &AF_S, (pb_lang ? LET_EN : LET_ES)[j], on ? PB_INK : PB_OFF, on ? PB_ICOL[ICO[j]] : PB_LINE, 'c');
+        }
     }
-    strcpy(b, "suena: ");
-    strcat(b, pb.song.name);
-    pb_text(8, 186, &AF_S, b, PB_GRAY, PB_BG, 'l');
-    pb_hint(pu.scur == PB_ROW_SAVE ? "OCT+ guarda · OCT− vuelve" : pu.scur == PB_ROW_NEW ? "OCT+ empieza en blanco · OCT− vuelve"
-            : "OCT+ la abre · OCT− vuelve", PB_GRAY);   /* (Port 44) lo que hace OCT+ en la fila elegida */
+    /* el nombre: tres ruedas */
+    cv_rect(6, 138, 228, 24, PB_BAR);
+    if (S->used) {
+        const char *w[3] = {0, 0, 0};
+        char nm[16], *p = nm;
+        uint32_t nw = 0, t = fm1_ms - pu.roll_t, roll = pu.roll_i == pu.scur && pb_rolling();
+        strcpy(nm, S->name);
+        while (nw < 3u && *p) {                   /* artículo, palabra, palabra (un nombre de antes: entero) */
+            w[nw++] = p;
+            while (*p && *p != ' ')
+                p++;
+            if (*p)
+                *p++ = 0;
+        }
+        if (nw == 3u && !*p) {
+            for (j = 0; j < 3u; j++) {
+                uint32_t stop = roll && t < (j + 1u) * (PB_ROLL_MS / 3u);
+                int32_t cx = 6 + 38 + (int32_t)j * 76;
+                if (j)
+                    cv_rect(6 + (int32_t)j * 76, 140, 1, 20, PB_LINE);
+                pb_raw(cx, 155, &AF_M, stop ? pb_name_word(j, t / 60u + j * 7u) : w[j], stop ? PB_GRAY :
+                       roll && t < PB_ROLL_MS + 400u ? PB_ACC : PB_INK, PB_BAR, 'c');
+            }
+        } else
+            pb_raw(120, 155, &AF_M, S->name, PB_INK, PB_BAR, 'c');
+        b[0] = 0;
+        pb_num(S->npart, b);
+        strcat(b, S->npart == 1u ? " parte · " : " partes · ");
+        pb_num(S->bpm, b + strlen(b));
+        strcat(b, " BPM");
+        if (pu.scur == pb_slot_cur)
+            strcat(b, " · suena");
+        pb_text(8, 180, &AF_S, b, PB_GRAY, PB_BG, 'l');
+    } else
+        pb_text(120, 155, &AF_M, "lugar libre", PB_OFF, PB_BAR, 'c');
+    pb_hint(pb_save_what(), pu.sarm ? PB_ORNG : PB_GRAY);
 }
 
 static void pb_draw_tpl(void)
@@ -4995,7 +5067,11 @@ static void pb_legend0(uint32_t g, pb_slot *L)
         return;
     }
     if (pu.scr == PB_SAVE) {                                 /* canciones, plantillas: K1 recorre */
-        L[0].l = "Elige";
+        L[0].l = pu.spage == PB_SONGS ? "Lugar" : "Elige";   /* (0.73) y K2 la acción */
+        if (pu.spage == PB_SONGS) {
+            L[1].l = "Acción";
+            L[1].v = PB_SA_NAME[pu.sact % PB_NSA];
+        }
         return;
     }
     if (pu.scr == PB_GLO) {                                  /* (Port 33, v4.65) de las mismas filas que la lista */
@@ -5514,9 +5590,14 @@ static uint32_t pb_signature(void)
     PB_MIX(pb.mix | pb_frz.on << 2 | (uint32_t)pb_unsaved() << 3 | (uint32_t)pb_rmenu_on() << 4);   /* (0.64) la lista de REC */
     PB_MIX(pb.mel | pb.lock << 2 | (uint32_t)(uint8_t)pb.oct << 3 | (uint32_t)pb_shift_view() << 11 |
            (uint32_t)(uint8_t)pb.boct << 12);
-    PB_MIX(pu.spage | pu.scur << 2 | pu.tsel << 8 | (uint32_t)pb_has_saved << 16);
-    for (i = 0; pb_saved_nm[i]; i++)
-        PB_MIX(pb_saved_nm[i]);
+    PB_MIX(pu.spage | pu.scur << 2 | pu.tsel << 8 | (uint32_t)pu.sact << 16 | (uint32_t)pu.sarm << 18 | (uint32_t)pb_slot_cur << 20);
+    {                                                     /* (0.73) los lugares; la tragamonedas gira */
+        const uint8_t *q = (const uint8_t *)pb_slots;
+        for (i = 0; i < sizeof pb_slots; i++)
+            PB_MIX(q[i]);
+        if (pu.scr == PB_SAVE && pb_rolling())
+            PB_MIX(fm1_ms / 60u);
+    }
     PB_MIX(pu.gpage | (uint32_t)(uint8_t)pu.transp << 2 | (uint32_t)pb.metro << 10 | (uint32_t)pb.countin << 11 | (uint32_t)pu.grow << 13);
     if (pu.scr == PB_GLO && pu.gpage == 2u)       /* (0.53) teclas: lo apretado se ilumina */
         PB_MIX(pb.prev);
@@ -5954,13 +6035,15 @@ static void pb_glo_turn(uint32_t k, int32_t d, uint32_t g)
     }
 }
 
-/* SAVE: K1 recorre las canciones o las plantillas */
+/* SAVE: K1 recorre los lugares (K2 su acción) o las plantillas */
 static void pb_save_turn(uint32_t k, int32_t d)
 {
-    if (pu.spage == PB_SONGS) {
-        int32_t n = (int32_t)PB_SONG_ROWS;
+    if (pu.spage == PB_SONGS) {                   /* (0.73) K1 el lugar, K2 la acción */
         if (k == 1u)
-            pu.scur = (uint8_t)((((int32_t)pu.scur + d) % n + n) % n);
+            pu.scur = (uint8_t)((((int32_t)pu.scur + d) % (int32_t)PB_NSLOT + (int32_t)PB_NSLOT) % (int32_t)PB_NSLOT);
+        else if (k == 2u)
+            pu.sact = (uint8_t)((((int32_t)pu.sact + d) % (int32_t)PB_NSA + (int32_t)PB_NSA) % (int32_t)PB_NSA);
+        pu.sarm = 0;
         return;
     }
     if (pu.spage == PB_TPL) {
@@ -5981,18 +6064,36 @@ static void pb_save_oct(int d)
             pu.spage = PB_SONGS;
         return;
     }
-    if (pu.spage == PB_SONGS && pu.scur == PB_ROW_SAVE) {   /* guardar */
-        if (pb_save_song())
-            pb_toast("no se pudo guardar");
-        else {
-            pb_has_saved = (uint8_t)pb_saved_name(pb_saved_nm, sizeof pb_saved_nm);
-            pb_toast("guardada");
+    if (pu.spage == PB_SONGS && pu.sact == PB_SA_SAVE) {   /* (0.73) guardar aquí; encima de otra, OCT+ otra vez */
+        int named;
+        if (pb_slots[pu.scur].used && pu.scur != pb_slot_cur && !pu.sarm) {
+            pu.sarm = 1;
+            return;
         }
-    } else if (pu.spage == PB_SONGS && pu.scur == PB_ROW_SAVED) {   /* la guardada */
+        pu.sarm = 0;
+        if (pb_slot_save(pu.scur, &named))
+            pb_toast("no se pudo guardar");
+        else if (named) {                         /* un nombre nuevo: la tragamonedas */
+            pu.roll_i = pu.scur;
+            pu.roll_t = fm1_ms | 1u;
+        } else
+            pb_toast("guardada");
+    } else if (pu.spage == PB_SONGS && pu.sact == PB_SA_DEL) {   /* (0.73) borrar: OCT+ dos veces */
+        if (!pb_slots[pu.scur].used)
+            return;
+        if (!pu.sarm) {
+            pu.sarm = 1;
+            return;
+        }
+        pu.sarm = 0;
+        pb_toast(pb_slot_del(pu.scur) ? "no se pudo borrar" : "borrada");
+    } else if (pu.spage == PB_SONGS && pu.sact == PB_SA_OPEN) {   /* abrir */
         char t[48] = "canción: ";
+        if (!pb_slots[pu.scur].used)
+            return;
         pb_stop_now();
-        if (!pb_load_saved()) {
-            pb_toast("no hay canción guardada");
+        if (!pb_slot_load(pu.scur)) {
+            pb_toast("no se pudo abrir");
             return;
         }
         pb_undo_clear();
@@ -6005,6 +6106,7 @@ static void pb_save_oct(int d)
         char t[48] = "canción: ";
         pb_stop_now();
         pv_song_clean(&pb.song);
+        pb_slot_cur = PB_SLOT_NONE;               /* (0.73) de ningún lugar: al guardarla, su nombre */
         pl_clear();                               /* (Port 30) otra canción: el loop, vacío */
         pb_undo_clear();                          /* otra canción: lo de antes no se deshace */
         song.g[G_BPM] = pb.song.bpm;
@@ -6394,8 +6496,12 @@ static void pb_page_btn(uint32_t b)
             pu.scr = PB_SAVE;
             pu.spage = PB_SONGS;
         }
-        if (pu.spage == PB_SONGS)
-            pb_has_saved = (uint8_t)pb_saved_name(pb_saved_nm, sizeof pb_saved_nm);
+        if (pu.spage == PB_SONGS) {               /* (0.73) los lugares, como están; en el que suena */
+            pb_slots_scan();
+            if (!same && pb_slot_cur < PB_NSLOT)
+                pu.scur = pb_slot_cur;
+            pu.sarm = 0;
+        }
     }
     else if (b == B_GLO) {                        /* GLO: (0.69) ajustes › primeros pasos › teclas (0.53) › acerca de */
         if (same)
@@ -6538,7 +6644,19 @@ static void pibot_input(void)
                 pb_snum(pb.oct, t + strlen(t));
                 pb_toast(t);
             } else if (b == B_SAVE) {
-                pb_toast(pb_save_song() ? "no se pudo guardar" : "guardada");
+                int slot = 0, named = 0, r = pb_save_song(&slot, &named);   /* (0.73) en su lugar o en uno libre */
+                if (r == -2)
+                    pb_toast("no hay lugar libre: SAVE");
+                else if (r)
+                    pb_toast("no se pudo guardar");
+                else if (named) {
+                    char t[48] = "guardada en ";
+                    pb_num((uint32_t)slot + 1u, t + strlen(t));
+                    strcat(t, ": ");
+                    strcat(t, pb.song.name);
+                    pb_toast(t);
+                } else
+                    pb_toast("guardada");
             } else if (b == B_REC) {
                 pb_undo_do();
             } else if (b == B_FX) {

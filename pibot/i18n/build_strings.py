@@ -197,6 +197,15 @@ add({  # (0.64) REC mantenido: qué grabar
 '¿qué grabas?':'record what?','agrega':'adds','fijo':'fixed','a tiempo':'in time','melodía (en el loop)':'melody (in the loop)',
 'blanca: graba ahí':'white key: records there','suelta REC: nada':'release REC: nothing'})
 T += [['línea de bajo {}','bass line {}']]
+add({  # (0.73) SAVE: ocho lugares, la acción de K2, el nombre al azar
+'Acción':'Action','Abrir':'Open','Guardar':'Save','lugar libre':'empty','lugar libre: nada que abrir':'empty: nothing to open',
+'lugar libre: nada que borrar':'empty: nothing to delete','OCT+ guarda aquí lo que suena':'OCT+ saves what plays here',
+'OCT+ guarda los cambios':'OCT+ saves the changes','OCT+ otra vez la reemplaza':'OCT+ again to replace it',
+'OCT+ la reemplaza por lo que suena':'OCT+ replaces it with what plays','OCT+ otra vez la borra':'OCT+ again to delete it',
+'OCT+ la borra':'OCT+ deletes it','borrada':'deleted','no se pudo borrar':"couldn't delete",'no se pudo abrir':"couldn't open",
+'no hay lugar libre: SAVE':'no empty place: SAVE'})
+T += [['guardada en {}: {}','saved in {}: {}'],['{} parte · {} BPM','{} part · {} BPM'],['{} partes · {} BPM','{} parts · {} BPM'],
+      ['{} parte · {} BPM · suena','{} part · {} BPM · playing'],['{} partes · {} BPM · suena','{} parts · {} BPM · playing']]
 json.dump({'_doc':'Textos de pantalla de πbot (prototipo y firmware). El código escribe en español; se traduce al dibujar. words: texto entero (o "pantalla|texto" cuando cambia según la pantalla). templates: [español, inglés], {} = parte variable, que a su vez se traduce.',
            'words':W,'templates':T}, open(os.path.join(os.path.dirname(__file__),'strings.json'),'w'), ensure_ascii=False, indent=1)
 print(len(W), len(T))

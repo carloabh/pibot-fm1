@@ -6,6 +6,7 @@
  *   OBJ_PROJECT0 + 1  el autoguardado: lo último, para volver a encender donde se dejó
  *   OBJ_PROJECT0 + 2  (Port 30) el LOOP de la guardada (pibot_loop.c pl_pack: atado a la canción por su firma)
  *   OBJ_PROJECT0 + 3  (Port 30) el LOOP del autoguardado
+ *   OBJ_PB_SLOT0..    (0.73) los lugares 2 a 8: la canción y su loop (storage.c: en USR2 y USR3); el 1 es OBJ_PROJECT0
  * El registro: "PIB1", la versión, el tamaño de pv_song, la canción, los sonidos y el teclado. */
 #define PB_ST_MAGIC 0x31424950u                  /* "PIB1" */
 #define PB_ST_VER 13u                            /* 2: con el ARP (la 1 se lee sin él); 3: con las LFO; 4: los tipos de FX;
@@ -21,7 +22,10 @@
 _Static_assert(PV_NARP <= PB_ST_NARP, "las maneras caben en el registro");
 #define PB_ST_SAVED (OBJ_PROJECT0)
 #define PB_ST_AUTO (OBJ_PROJECT0 + 1u)
-#define PB_ST_LOOP(obj) ((obj) + 2u)            /* (Port 30) el bloque del loop de cada canción */
+/* (Port 30) el bloque del loop de cada canción; (0.73) el de un lugar 2..8, el objeto que le sigue */
+#define PB_ST_LOOP(obj) ((obj) < OBJ_COUNT ? (obj) + 2u : (obj) + 1u)
+_Static_assert(ST_OBJ_END - OBJ_PB_SLOT0 == 2u * (PB_NSLOT - 1u), "(0.73) cada lugar 2..8, su canción y su loop");
+static uint32_t pb_slot_obj(uint32_t i) { return i ? OBJ_PB_SLOT0 + 2u * (i - 1u) : PB_ST_SAVED; }
 #define PB_AUTO_IDLE_MS 3000u                    /* el autoguardado espera 3 s sin cambios (y sin nada sonando) */
 
 typedef struct { uint8_t len, st[8]; } pb_bfig8;   /* (0.60–0.71) una línea de bajo de un compás en corcheas */
@@ -219,6 +223,7 @@ static uint32_t pb_song_sig(void)                /* FNV de la canción y de los 
     for (i = 0; i < sizeof PB_ST_G; i++)
         h = (h ^ (uint16_t)song.g[PB_ST_G[i]]) * 16777619u;
     h = (h ^ pl_data_hash()) * 16777619u;        /* (Port 30) el loop */
+    h = (h ^ pb_slot_cur) * 16777619u;           /* (0.73) */
     return (h ^ (uint32_t)(uint8_t)pb.oct ^ pb.lock << 8 ^ (uint32_t)pb_kit << 9 ^ (uint32_t)(pb.metro | pb.countin << 1 | pb_lang << 5) << 13) * 16777619u;
 }
 
@@ -239,7 +244,7 @@ static int pb_store_put(uint32_t obj)
     pb_strec.bass[1] = pb_bas.var;
     pb_strec.mxb = pb_mxb;
     pb_strec.oct = pb.oct;
-    pb_strec.lock = pb.lock;
+    pb_strec.lock = (uint8_t)(pb.lock | (pb_slot_cur < PB_NSLOT ? pb_slot_cur + 1u : 0u) << 4);   /* (0.73) de qué lugar */
     pb_strec.kit = pb_kit;
     pb_strec.gl = (uint8_t)(pb.metro | pb.countin << 1 | (pb_lang & 1u) << 5);
     {
@@ -417,6 +422,8 @@ static void pb_store_use(void)                   /* lo leído pasa a ser la canc
                       : clamp(pb_strec.mxb, PB_MX_MIN, PB_MX_MAX));
     pb.oct = (int8_t)(pb_strec.oct < -2 ? -2 : pb_strec.oct > 2 ? 2 : pb_strec.oct);
     pb.lock = pb_strec.lock & 1u;
+    if (pb_st_obj == PB_ST_AUTO)                 /* (0.73) de qué lugar venía (los bits 4..7: el lugar + 1; 0 ninguno) */
+        pb_slot_cur = (uint8_t)((pb_strec.lock >> 4) - 1u < PB_NSLOT ? (pb_strec.lock >> 4) - 1u : PB_SLOT_NONE);
     pb_kit = (uint8_t)(pb_strec.kit % (PV_NKIT + 1u));
     pb.metro = pb_strec.gl & 1u;
     pb.countin = (uint8_t)((pb_strec.gl >> 1) % 3u);
@@ -489,29 +496,206 @@ static void pb_store_use(void)                   /* lo leído pasa a ser la canc
 
 static void pb_store_sounds(void);
 
-/* las llamadas de pibot_ui.c */
-static int pb_save_song(void)                    /* 0 guardada */
+/* (0.73) el nombre al azar de una canción guardada: siempre con su artículo. En español artículo, sustantivo y adjetivo
+ * (que concuerdan); en inglés artículo, adjetivo y sustantivo. Las tres ruedas de la tragamonedas (pibot_ui.c) */
+static const char *const PB_NM_FN[] = {"nube", "lluvia", "luna", "calle", "noche", "ola", "sombra", "playa", "tarde", "flor",
+                                       "carta", "isla", "voz", "chispa", "siesta", "niebla", "brisa", "piedra", "pluma",
+                                       "radio", "selva", "fiesta", "ciudad", "barca"};
+static const char *const PB_NM_MN[] = {"tren", "faro", "gato", "mar", "viento", "puerto", "eco", "sol", "cielo", "bosque",
+                                       "verano", "domingo", "barco", "humo", "globo", "rayo", "lobo", "camino", "espejo",
+                                       "tigre", "invierno", "jazmín", "volcán", "pájaro"};
+static const char *const PB_NM_ADJ[][2] = {{"lento", "lenta"}, {"azul", "azul"}, {"dorado", "dorada"}, {"tibio", "tibia"},
+                                           {"nuevo", "nueva"}, {"raro", "rara"}, {"lejano", "lejana"}, {"quieto", "quieta"},
+                                           {"salvaje", "salvaje"}, {"eterno", "eterna"}, {"breve", "breve"}, {"roto", "rota"},
+                                           {"claro", "clara"}, {"oculto", "oculta"}, {"feliz", "feliz"}, {"gris", "gris"},
+                                           {"suave", "suave"}, {"dormido", "dormida"}, {"perdido", "perdida"}, {"rojo", "roja"},
+                                           {"verde", "verde"}, {"blanco", "blanca"}, {"libre", "libre"}, {"lunar", "lunar"}};
+static const char *const PB_NM_EADJ[] = {"slow", "blue", "golden", "warm", "new", "strange", "distant", "quiet", "wild",
+                                         "endless", "brief", "broken", "clear", "hidden", "happy", "grey", "soft", "sleepy",
+                                         "lost", "red", "green", "white", "free", "lunar", "late", "silver"};
+static const char *const PB_NM_EN[] = {"cloud", "rain", "moon", "street", "night", "wave", "shadow", "beach", "evening",
+                                       "flower", "letter", "island", "voice", "spark", "fog", "breeze", "stone", "feather",
+                                       "radio", "train", "cat", "sea", "wind", "harbor", "echo", "sun", "sky", "forest",
+                                       "summer", "boat", "smoke", "balloon", "wolf", "road", "garden", "mirror", "tiger"};
+#define PB_NN(a) ((uint32_t)(sizeof(a) / sizeof(a)[0]))
+static uint32_t pb_rng = 0x2545F491u;
+static uint32_t pb_rnd(uint32_t n)               /* 0..n−1 (xorshift, mezclado con el reloj) */
 {
-    int r = pb_store_put(PB_ST_SAVED);
+    uint32_t x = pb_rng ^ fm1_ms * 2654435761u;
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    pb_rng = x ? x : 0x2545F491u;
+    return x % n;
+}
+/* la palabra k (cualquiera: da la vuelta) de la rueda r (0 el artículo), en el idioma de la pantalla: la que pasa
+ * mientras gira */
+static const char *pb_name_word(uint32_t r, uint32_t k)
+{
+    static const char *const AE[4] = {"El", "La", "Un", "Una"}, *const AN[2] = {"The", "A"};
+    if (pb_lang)
+        return r == 0u ? AN[k % 2u] : r == 1u ? PB_NM_EADJ[k % PB_NN(PB_NM_EADJ)] : PB_NM_EN[k % PB_NN(PB_NM_EN)];
+    if (r == 0u)
+        return AE[k % 4u];
+    if (r == 1u)
+        return k & 1u ? PB_NM_FN[(k >> 1) % PB_NN(PB_NM_FN)] : PB_NM_MN[(k >> 1) % PB_NN(PB_NM_MN)];
+    return PB_NM_ADJ[(k >> 1) % PB_NN(PB_NM_ADJ)][k & 1u];
+}
+static void pb_name_one(char *o, uint32_t n)
+{
+    const char *w[3];
+    if (pb_lang) {
+        uint32_t a = pb_rnd(PB_NN(PB_NM_EADJ));
+        char c0 = PB_NM_EADJ[a][0];
+        int vow = c0 == 'a' || c0 == 'e' || c0 == 'i' || c0 == 'o' || c0 == 'u';   /* (sin strchr: pibot_libc.c) */
+        w[0] = pb_rnd(3u) ? "The" : vow ? "An" : "A";
+        w[1] = PB_NM_EADJ[a];
+        w[2] = PB_NM_EN[pb_rnd(PB_NN(PB_NM_EN))];
+    } else {
+        uint32_t f = pb_rnd(2u);
+        w[1] = f ? PB_NM_FN[pb_rnd(PB_NN(PB_NM_FN))] : PB_NM_MN[pb_rnd(PB_NN(PB_NM_MN))];
+        w[0] = pb_rnd(4u) ? (f ? "La" : "El") : (f ? "Una" : "Un");
+        w[2] = PB_NM_ADJ[pb_rnd(PB_NN(PB_NM_ADJ))][f];
+    }
+    o[0] = 0;
+    if (strlen(w[0]) + strlen(w[1]) + strlen(w[2]) + 2u >= n)
+        return;                                  /* no cabe: otra */
+    strcat(o, w[0]);
+    strcat(o, " ");
+    strcat(o, w[1]);
+    strcat(o, " ");
+    strcat(o, w[2]);
+}
+static void pb_name_new(char *o, uint32_t n)     /* uno que quepa y que no tenga otro lugar */
+{
+    uint32_t t, i;
+    for (t = 0; t < 40u; t++) {
+        pb_name_one(o, n);
+        if (!o[0])
+            continue;
+        for (i = 0; i < PB_NSLOT; i++)
+            if (pb_slots[i].used && !strcmp(pb_slots[i].name, o))
+                break;
+        if (i == PB_NSLOT)
+            return;
+    }
+    strcpy(o, pb_lang ? "The new song" : "La canción");   /* (no pasa: hay cientos) */
+}
+
+/* (0.73) lo que tiene la canción leída (en pb_strec) y su loop: para la grilla de SAVE */
+static int pb_rec_line_has(uint32_t L)           /* la línea de bajo L (0..7) tiene alguna nota */
+{
+    uint32_t k, n;
+    if (pb_strec.ver >= 13u) {
+        pb_bfig F;
+        pb_figpk_get(L, &F);
+        n = F.len > PB_FIG_MAX ? 0u : F.len;
+        for (k = 0; k < n; k++)
+            if (F.st[k] > PB_BF_HOLD)
+                return 1;
+        return 0;
+    }
+    n = pb_strec.fig[L].len > 8u ? 0u : pb_strec.fig[L].len;
+    for (k = 0; k < n; k++)
+        if (pb_strec.fig[L].st[k] > PB_BF_HOLD)
+            return 1;
+    return 0;
+}
+static void pb_slot_scan(uint32_t i)
+{
+    pb_slotinfo *S = &pb_slots[i];
+    const pv_song *g = &pb_strec.song;
+    uint32_t p, c;
+    memset(S, 0, sizeof *S);
+    if (!pb_store_get(pb_slot_obj(i)))
+        return;
+    S->used = 1;
+    S->npart = g->npart;
+    S->bpm = g->bpm;
+    strncpy(S->name, g->name, sizeof S->name - 1u);
+    if (pb_strec.ver >= 13u)
+        pb_figpk_io(0);
+    for (p = 0; p < g->nprog; p++) {
+        const pv_prog *P = &g->prog[p];
+        if (P->n)
+            S->has |= PB_SH_CHORD;
+        for (c = 0; c < P->n; c++) {
+            uint32_t l = PB_CL(&P->ch[c]), line = l == 0u ? PB_PL(P) : l == 1u ? 0u : l - 1u;
+            if (line && line <= PB_NFIG && pb_rec_line_has(line - 1u))
+                S->has |= PB_SH_BASS;
+        }
+    }
+    for (p = 0; p < g->npart; p++)
+        if (g->part[p].drum & PV_DRUM_STYLE)
+            S->has |= PB_SH_DRUM;
+    {                                            /* su loop: de esta canción y con algo */
+        int n = st_load(PB_ST_LOOP(pb_slot_obj(i)), pl_st_buf, sizeof pl_st_buf);
+        pl_sthdr H;
+        if (n >= (int)sizeof H) {
+            memcpy(&H, pl_st_buf, sizeof H);
+            if (H.magic == PL_ST_MAGIC && H.song == pb_st_lh && H.nslot)
+                S->has |= PB_SH_LOOP;
+        }
+    }
+}
+static void pb_slots_scan(void)
+{
+    uint32_t i;
+    for (i = 0; i < PB_NSLOT; i++)
+        pb_slot_scan(i);
+}
+
+/* las llamadas de pibot_ui.c */
+/* (0.73) guardar en el lugar i: si la canción no venía de ahí, con un nombre nuevo al azar (1 en *named). 0 guardada */
+static int pb_slot_save(uint32_t i, int *named)
+{
+    int r;
+    *named = i != pb_slot_cur;
+    if (*named)
+        pb_name_new(pb.song.name, sizeof pb.song.name);
+    {
+        uint8_t was = pb_slot_cur;
+        pb_slot_cur = (uint8_t)i;
+        r = pb_store_put(pb_slot_obj(i));
+        if (r)
+            pb_slot_cur = was;
+    }
     if (!r)
         pb_auto.sig = 0;                         /* y el autoguardado, al rato */
+    pb_slot_scan(i);
     return r;
 }
-static int pb_saved_name(char *b, uint32_t n)    /* 1 hay una guardada: su nombre en b */
+static int pb_slot_load(uint32_t i)              /* 1 cargada, con sus sonidos */
 {
-    if (!pb_store_get(PB_ST_SAVED))
-        return 0;
-    strncpy(b, pb_strec.song.name, n - 1u);
-    b[n - 1u] = 0;
-    return 1;
-}
-static int pb_load_saved(void)                   /* 1 cargada, con sus sonidos */
-{
-    if (!pb_store_get(PB_ST_SAVED))
+    if (!pb_store_get(pb_slot_obj(i)))
         return 0;
     pb_store_use();
     pb_store_sounds();
+    pb_slot_cur = (uint8_t)i;
     return 1;
+}
+static int pb_slot_del(uint32_t i)               /* 0 borrado: un registro vacío (sin "PIB1") */
+{
+    static const uint32_t Z = 0;
+    int r = flash_ok ? st_save(pb_slot_obj(i), &Z, sizeof Z) : -1;
+    if (!r && pb_slot_cur == i)
+        pb_slot_cur = PB_SLOT_NONE;
+    pb_slot_scan(i);
+    return r;
+}
+/* SEL + SAVE: en su lugar; si no tiene, en el primero libre (con nombre). 0 guardada, -2 no hay lugar libre */
+static int pb_save_song(int *slot, int *named)
+{
+    uint32_t i = pb_slot_cur;
+    if (i >= PB_NSLOT) {
+        pb_slots_scan();
+        for (i = 0; i < PB_NSLOT && pb_slots[i].used; i++)
+            ;
+        if (i == PB_NSLOT)
+            return -2;
+    }
+    *slot = (int)i;
+    return pb_slot_save(i, named);
 }
 /* al encender: lo último (el autoguardado), si hay; si no, la de fábrica que pibot_boot ya cargó */
 static int pb_store_boot(void)

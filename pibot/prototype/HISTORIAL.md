@@ -1724,6 +1724,27 @@ Paso 4 de las ideas de Carlo: una página con los canales en un eje y los efecto
   cambiaron por éstas; la de las barras de SELECT (0.57) usa FX filtro, que sigue con dos grupos. Captura 68.
 - Versión 0.68.
 
+## 0.73: ocho canciones guardadas, en una grilla; nombre al azar
+Pedido de Carlo: guardar más de una canción (unas 8), como una grilla de lugares que muestre qué tiene cada uno; sin
+escribir nombres: al guardar, uno al azar (como una tragamonedas), que siempre empieza con un artículo.
+- **SAVE › canciones es una grilla de 8 lugares** (antes: guardar · nueva · la guardada). Cada lugar dice su número,
+  ▶ si la que suena viene de ahí, y cuatro cuadritos con el color de su instrumento si los tiene: acordes, batería, bajo
+  (una línea con notas, en uso en algún acorde) y loops (A B J L; en inglés C D B L). Uno vacío dice «libre».
+- **K1 el lugar, K2 la acción** (Abrir, Guardar, Borrar, Nueva); OCT+ la hace. La línea de ayuda dice qué va a pasar.
+  Guardar encima de otra canción o borrar: OCT+ dos veces (el primero pregunta; girar una perilla lo suelta). Guardar en
+  el lugar de donde vino la que suena: sin preguntar (guarda los cambios).
+- **El nombre, en tres ruedas** bajo la grilla: al guardar en un lugar que no es el suyo, la canción recibe un nombre al
+  azar (artículo, sustantivo y adjetivo que concuerdan: «La lluvia verde»; en inglés artículo, adjetivo, sustantivo:
+  «A happy sea») y las ruedas giran y se paran una a una. Debajo, sus partes y su tempo.
+- **SEL + SAVE** guarda en su lugar; si la canción no tiene (una nueva), en el primero libre, con nombre («guardada en
+  1: …»). Sin lugares libres lo dice. Entrar a SAVE pone el marco en el lugar de la que suena.
+- **Dónde:** el lugar 1 es el de la guardada de antes (sigue ahí). Los lugares 2 a 8 van en la flash de los samples
+  propios de Skiff, USR2 y USR3 (0xB4000.., storage.c OBJ_PB_SLOT0): cada uno, la canción y su loop con su copia A/B,
+  como todo el almacén. Con πbot sólo queda USR1 para samples: el editor no escribe ni borra USR2 y USR3
+  (eng_sample.c, editor.c). Un sample viejo que hubiera ahí no se lee como canción; se pisa al guardar en ese lugar.
+- El autoguardado recuerda de qué lugar viene la que suena (en el byte del candado: el registro sigue en la versión 13).
+- Versión 0.73.
+
 ## 0.72: la línea de bajo como el rollo; «Oír»
 Pedido de Carlo: editar el bajo con el detalle de la melodía, y escuchar las líneas sin PLAY.
 - **Las líneas son de semicorcheas** (antes corcheas) y de **1 o 2 compases** (ARP P3, K4 «Comp.»; al pasar a 2, el

@@ -28,6 +28,17 @@
  * copy (st_save_to), so a power cut never loses both. */
 enum { OBJ_SETTINGS, OBJ_PROJECT0, OBJ_UPRESET0 = OBJ_PROJECT0 + 4, OBJ_FM6BANK = OBJ_UPRESET0 + 2, OBJ_UPFM6,
        OBJ_AUTOSAVE, OBJ_COUNT };
+#if PIBOT && !BOARD_SMK37
+/* (πbot) los lugares 2 a 8 de las canciones de πbot (pibot/app/pibot_store.c; el 1 es OBJ_PROJECT0): la canción y su
+ * loop, cada uno con su par A/B, 28 sectores desde 0xB4000, en las ranuras de samples USR2 y USR3 (eng_sample.c: con
+ * PIBOT sólo se usa USR1) */
+#define OBJ_PB_SLOT0 OBJ_COUNT
+#define ST_OBJ_END (OBJ_COUNT + 14u)
+#define ST_PB_BASE 0xB4000u
+_Static_assert(ST_PB_BASE + (ST_OBJ_END - OBJ_COUNT) * 2u * 4096u <= 0xDC000u, "(πbot) los lugares, antes de los presets");
+#else
+#define ST_OBJ_END OBJ_COUNT
+#endif
 
 typedef struct {
     uint32_t magic;
@@ -79,6 +90,10 @@ static uint32_t st_sector(uint32_t obj, uint32_t copy)  /* flash offset of copy 
 #else
 static uint32_t st_sector(uint32_t obj, uint32_t copy)  /* flash offset of copy A (0) / B (1) */
 {
+#if PIBOT
+    if (obj >= OBJ_COUNT)                                /* (πbot) */
+        return ST_PB_BASE + (obj - OBJ_COUNT) * 2u * ST_SECTOR + copy * ST_SECTOR;
+#endif
     if (obj == OBJ_SETTINGS)
         return 0xFC000u + copy * ST_SECTOR;
     if (obj == OBJ_FM6BANK || obj == OBJ_UPFM6)          /* (the same pair: see the flash map) */
@@ -95,7 +110,7 @@ static uint8_t st_buf[ST_PAYLOAD_MAX] __attribute__((aligned(4)));
 
 static int st_head(uint32_t obj, uint32_t copy, st_hdr_t *h)   /* commit record valid: 0 */
 {
-    if (obj >= OBJ_COUNT || copy > 1u)
+    if (obj >= ST_OBJ_END || copy > 1u)                  /* (πbot) ST_OBJ_END */
         return -1;
     if (st_read(st_sector(obj, copy), h, sizeof *h))
         return -1;
@@ -142,7 +157,7 @@ static int st_load(uint32_t obj, void *dst, uint32_t max)
 {
     uint32_t i;
     st_hdr_t h;
-    if (obj >= OBJ_COUNT || st_current(obj, &h) < 0 || h.len > max)
+    if (obj >= ST_OBJ_END || st_current(obj, &h) < 0 || h.len > max)
         return -1;
     for (i = 0; i < h.len; i++)
         ((uint8_t *)dst)[i] = st_buf[i];
@@ -155,7 +170,7 @@ static int st_save_to(uint32_t obj, const void *src, uint32_t len, int to)
     uint32_t seq, base, off;
     int cur, rc;
     st_hdr_t h;
-    if (obj >= OBJ_COUNT || len > ST_PAYLOAD_MAX || to > 1)
+    if (obj >= ST_OBJ_END || len > ST_PAYLOAD_MAX || to > 1)
         return -1;
     cur = st_current(obj, &h);
     seq = cur < 0 ? 0u : h.seq;

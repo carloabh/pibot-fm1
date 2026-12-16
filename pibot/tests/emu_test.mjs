@@ -602,13 +602,13 @@ const SAVEB = 7;
 tap(SAVEB);
 check("SAVE: abre canciones", ex.web_pb_scr() === 6 && ex.web_pb_spage() === 0);
 render(1600);
-// (Port 44) lo que hace OCT+ en cada fila
-{ const want = ["OCT+ guarda · OCT− vuelve", "OCT+ empieza en blanco · OCT− vuelve", "OCT+ la abre · OCT− vuelve"], got = [];
-  for (let r = 0; r < 3; r++) { while (ex.web_pb_scur() !== r) turn(EN.K1, 1); got.push(seenTexts().find((t) => t.startsWith("OCT+")) || ""); }
-  check("Port 44: SAVE dice qué hace OCT+ en cada fila", JSON.stringify(got) === JSON.stringify(want), got.join(" | ")); }
-// (Port 43) la lista: guardar · nueva · la guardada; sin canciones de fábrica
-check("SAVE: canciones tiene 3 filas (guardar, nueva, la guardada)", (() => { const s0 = ex.web_pb_scur(); turn(EN.K1, 3); return ex.web_pb_scur() === s0; })(), `${ex.web_pb_scur()}`);
-while (ex.web_pb_scur() !== 1) turn(EN.K1, 1);
+// (0.73) ocho lugares en una grilla: K1 el lugar (da la vuelta), K2 la acción; la ayuda dice qué hace OCT+
+check("0.73: canciones: 8 lugares (K1 da la vuelta)", (() => { const s0 = ex.web_pb_scur(); turn(EN.K1, 8); return ex.web_pb_scur() === s0; })(), `${ex.web_pb_scur()}`);
+while (ex.web_pb_scur() !== 0) turn(EN.K1, 1);
+{ const want = ["lugar libre: nada que abrir", "OCT+ guarda aquí lo que suena", "lugar libre: nada que borrar", "OCT+ empieza en blanco · OCT− vuelve"], got = [];
+  for (let a = 0; a < 4; a++) { while ((ex.web_pb_sact() & 255) !== a) turn(EN.K2, 1); render(100); got.push(seenTexts().find((t) => t.startsWith("OCT+") || t.startsWith("lugar libre:")) || ""); }
+  check("0.73: K2 la acción (Abrir, Guardar, Borrar, Nueva); la ayuda dice qué hace OCT+ en un lugar libre", JSON.stringify(got) === JSON.stringify(want), got.join(" | ")); }
+check("0.73: K2 dice la acción en el pie", cstr(ex.web_pb_foot(1)) === "Acción=Nueva", cstr(ex.web_pb_foot(1)));
 render(100);
 png("24-canciones");
 tap(BB.OCTUP);
@@ -958,25 +958,96 @@ check("SEL + FX otra vez: la suelta, como estaba", ((ex.web_pb_mix() >> 12) & 1)
 check("hay flash en el simulador", ex.web_pb_flash_ok() === 1);
 render(4000);                                                        // lo que cambió arriba, autoguardado
 check("autoguardado: la canción quieta 3 s se guarda sola", ex.web_pb_auto_ok() === 1 && cstr(ex.web_pb_rec_name()) === cstr(ex.web_pb_song_name()), cstr(ex.web_pb_rec_name()));
-const myName = cstr(ex.web_pb_song_name()), myParts = ex.web_pb_npart();
-tap(7);
-while (ex.web_pb_spage() !== 0) tap(7);
-while (ex.web_pb_scur() !== 0) turn(EN.K1, 1);                       // la fila 0: guardar
+// (0.73) ocho lugares: guardar en uno libre le pone un nombre al azar (con su artículo: la tragamonedas); encima de otra
+// canción o borrar, OCT+ dos veces; abrir; SEL + SAVE en su lugar o en el primero libre
+const myParts = ex.web_pb_npart();
+const toSave = () => { tap(7); while (ex.web_pb_spage() !== 0) tap(7); render(60); };
+const slotAct = (i, a) => { while (ex.web_pb_scur() !== i) turn(EN.K1, 1); while ((ex.web_pb_sact() & 255) !== a) turn(EN.K2, 1); render(60); };
+const ART_ES = /^(El|La|Un|Una) \S+ \S+$/;
+toSave();
+slotAct(2, 1);                                                       // el lugar 3, Guardar
 const fw0 = ex.web_flash_writes_count();
 tap(BB.OCTUP);
-check("guardar la canción actual", cstr(ex.web_pb_toast()) === "guardada" && ex.web_flash_writes_count() > fw0, cstr(ex.web_pb_toast()));
-png("31-guardada");
-turn(EN.K1, 1);
-tap(BB.OCTUP);                                                       // carga la de fábrica 1
-check("otra canción cargada", ex.web_pb_npart() !== myParts || cstr(ex.web_pb_song_name()) !== myName);
-tap(7);
-while (ex.web_pb_spage() !== 0) tap(7);
-while (ex.web_pb_scur() !== 0) turn(EN.K1, 1);
-turn(EN.K1, -1);                                                     // de «guardar», atrás: la última fila, la guardada
-tap(BB.OCTUP);
-check("cargar la guardada", cstr(ex.web_pb_song_name()) === myName && ex.web_pb_npart() === myParts, cstr(ex.web_pb_toast()));
+const nm1 = cstr(ex.web_pb_song_name());
+check("0.73: guardar en un lugar libre: un nombre al azar que empieza con artículo", (ex.web_pb_slot(2) & 1) === 1 && ex.web_flash_writes_count() > fw0 &&
+  ART_ES.test(nm1) && cstr(ex.web_pb_slot_name(2)) === nm1 && ex.web_pb_slot_cur() === 2, `${nm1} · ${ex.web_pb_slot(2)}`);
+check("0.73: … la tragamonedas gira", ex.web_pb_rolling() === 1);
+render(250);
+png("73-guardar-girando");
+render(1600);
+check("0.73: … y se para, con el nombre", ex.web_pb_rolling() === 0 && nm1.split(" ").every((w) => seenTexts().includes(w)), seenTexts().join("|"));
+check("0.73: el lugar dice sus partes y su tempo", (ex.web_pb_slot(2) >> 8 & 255) === myParts && seenTexts().some((t) => t.startsWith(`${myParts} partes · `) && t.endsWith(" · suena")),
+  seenTexts().filter((t) => t.includes("partes")).join("|"));
+png("73-canciones");
+slotAct(2, 3); tap(BB.OCTUP);                                        // Nueva: en blanco, de ningún lugar
+check("0.73: «Nueva»: la canción en blanco no viene de ningún lugar", cstr(ex.web_pb_song_name()) === "Nueva" && ex.web_pb_slot_cur() === 255, `${ex.web_pb_slot_cur()}`);
+toSave(); slotAct(5, 1); tap(BB.OCTUP); render(1800);
+const nm2 = cstr(ex.web_pb_song_name());
+check("0.73: otra en el lugar 6, con otro nombre; la que suena es esa", ART_ES.test(nm2) && nm2 !== nm1 && ex.web_pb_slot_cur() === 5 && (ex.web_pb_slot(5) >> 8 & 255) === 1, nm2);
+slotAct(2, 0); tap(BB.OCTUP);                                        // Abrir el lugar 3
+check("0.73: abrir el lugar 3: su canción, su nombre", cstr(ex.web_pb_song_name()) === nm1 && ex.web_pb_npart() === myParts && ex.web_pb_slot_cur() === 2 &&
+  cstr(ex.web_pb_toast()) === `canción: ${nm1}`, cstr(ex.web_pb_toast()));
+toSave();
+check("0.73: al entrar a SAVE, el marco en el lugar de la que suena", ex.web_pb_scur() === 2, `${ex.web_pb_scur()}`);
+slotAct(2, 1); tap(BB.OCTUP);
+check("0.73: guardar en su mismo lugar: sin preguntar, el mismo nombre", cstr(ex.web_pb_toast()) === "guardada" && cstr(ex.web_pb_slot_name(2)) === nm1 && ex.web_pb_rolling() === 0,
+  `${cstr(ex.web_pb_toast())} · ${cstr(ex.web_pb_slot_name(2))}`);
+slotAct(5, 1);
+const fw1 = ex.web_flash_writes_count();
+tap(BB.OCTUP); render(100);
+check("0.73: guardar encima de otra: el primer OCT+ pregunta (nada se escribe)", (ex.web_pb_sact() >> 8) === 1 && ex.web_flash_writes_count() === fw1 &&
+  cstr(ex.web_pb_slot_name(5)) === nm2 && seenTexts().includes("OCT+ otra vez la reemplaza"), seenTexts().filter((t) => t.startsWith("OCT+")).join("|"));
+png("73b-reemplazar");
+turn(EN.K1, 1); turn(EN.K1, -1);
+check("0.73: … girar una perilla lo suelta", (ex.web_pb_sact() >> 8) === 0);
+tap(BB.OCTUP); tap(BB.OCTUP); render(1800);
+const nm3 = cstr(ex.web_pb_slot_name(5));
+check("0.73: … el segundo la reemplaza, con otro nombre (es otra canción)", ART_ES.test(nm3) && nm3 !== nm2 && nm3 !== nm1 && ex.web_pb_slot_cur() === 5 &&
+  (ex.web_pb_slot(5) >> 8 & 255) === myParts && cstr(ex.web_pb_slot_name(2)) === nm1, `${nm3}`);
+slotAct(5, 2); tap(BB.OCTUP); render(100);
+check("0.73: borrar: el primer OCT+ pregunta", (ex.web_pb_slot(5) & 1) === 1 && seenTexts().includes("OCT+ otra vez la borra"));
+tap(BB.OCTUP); render(100);
+check("0.73: … el segundo lo deja libre; la que suena ya no tiene lugar", (ex.web_pb_slot(5) & 1) === 0 && ex.web_pb_slot_cur() === 255 && cstr(ex.web_pb_toast()) === "borrada",
+  `${ex.web_pb_slot(5)} · ${ex.web_pb_slot_cur()}`);
+png("73c-borrada");
+tap(HOMEB);
 ex.web_buttons(SELMASK | 1 << 7); render(60); ex.web_buttons(0); render(60);
-check("SEL + SAVE: guarda", cstr(ex.web_pb_toast()) === "guardada");
+const nm4 = cstr(ex.web_pb_song_name());
+check("0.73: SEL + SAVE sin lugar: en el primero libre (el 1), con nombre", ex.web_pb_slot_cur() === 0 && ART_ES.test(nm4) && cstr(ex.web_pb_toast()) === `guardada en 1: ${nm4}`,
+  cstr(ex.web_pb_toast()));
+ex.web_buttons(SELMASK | 1 << 7); render(60); ex.web_buttons(0); render(60);
+check("0.73: SEL + SAVE otra vez: en su lugar, el mismo nombre", cstr(ex.web_pb_toast()) === "guardada" && cstr(ex.web_pb_song_name()) === nm4);
+{                                                                    // lo que tiene cada lugar: acordes, batería, bajo, loop
+  ex.web_pb_factory(0); render(100);                                 // la Demo pivote: acordes y batería, sin líneas de bajo
+  for (let f = 0; f < 8; f++) ex.web_pb_fig_put(f, 0);
+  toSave(); slotAct(3, 1); tap(BB.OCTUP); render(1800);
+  const h0 = ex.web_pb_slot(3) >> 1 & 15;
+  ex.web_pb_fig_put(2, 2 + 47 * 3); ex.web_pb_prog_line_set(0, 3);   // la línea 3, con una nota, en la primera sección
+  tap(BB.OCTUP); render(100);
+  const h1 = ex.web_pb_slot(3) >> 1 & 15;
+  check("0.73: el lugar dice lo que tiene: acordes y batería; con una línea de bajo en uso, también el bajo", h0 === 3 && h1 === 7, `${h0} → ${h1}`);
+  check("0.73: en la grilla, A B J L (en español)", ["A", "B", "J", "L"].every((l) => seenTexts().includes(l)));
+  ex.web_pb_lang_set(1); slotAct(4, 3); tap(BB.OCTUP); toSave(); slotAct(4, 1); tap(BB.OCTUP); render(400);
+  const en = cstr(ex.web_pb_slot_name(4));
+  check("0.73: en inglés, el nombre en inglés: The / A / An, adjetivo, sustantivo", /^(The|A|An) \S+ \S+$/.test(en), en);
+  png("73d-canciones-en"); render(1600);
+  check("0.73: en inglés, C D B L", ["C", "D", "B", "L"].every((l) => seenTexts().includes(l)));
+  ex.web_pb_lang_set(0); tap(HOMEB);
+}
+{                                                                    // al encender: los lugares siguen, y de cuál viene la que suena
+  tap(7); while (ex.web_pb_spage() !== 0) tap(7); slotAct(2, 0); tap(BB.OCTUP); render(4000);
+  const nor = new Uint8Array(mem.buffer, ex.web_nor(), ex.web_nor_size()).slice();
+  const { instance: i2 } = await WebAssembly.instantiate(bytes, { wasi_snapshot_preview1: wasi, env: wasi });
+  const e2 = i2.exports;
+  if (e2._initialize) e2._initialize();
+  e2.web_nor_erase();
+  new Uint8Array(e2.memory.buffer, e2.web_nor(), e2.web_nor_size()).set(nor);
+  e2.web_boot(); e2.web_pb_slots_scan();
+  const nm = (p) => { const m = new Uint8Array(e2.memory.buffer); let q = p; while (m[q]) q++; return Buffer.from(m.subarray(p, q)).toString("utf8"); };
+  check("0.73: al encender, los lugares siguen y la que suena viene del lugar 3", e2.web_pb_slot_cur() === 2 && nm(e2.web_pb_slot_name(2)) === nm1 &&
+    [0, 2, 3, 4].every((i) => (e2.web_pb_slot(i) & 1) === 1) && [1, 5, 6, 7].every((i) => (e2.web_pb_slot(i) & 1) === 0), `${e2.web_pb_slot_cur()} ${nm(e2.web_pb_slot_name(2))}`);
+}
+tap(HOMEB);
 
 // ---- FX · ENV · LFO: parámetros de Skiff
 const FXB = 0, ENVB = 2, LFOB = 3, PATK = ex.web_pid(0), PLRATE = ex.web_pid(1), PDLY = ex.web_pid(2), GDMIX = ex.web_pid(3);
@@ -1737,11 +1808,13 @@ render(4000);
   const before = JSON.stringify([notes(TOMA, 0, 0), notes(GAJO, 1, 0), notes(TOMA, 3, 0), notes(TOMA, 2, 1)]);
   check("LOOP: guardar la canción con su loop", ex.web_pl_save() === 0 && ex.web_pl(22) > 16, `${ex.web_pl(22)} bytes`);
   tap(PB.SAVE); for (let i = 0; i < 3 && ex.web_pb_spage() !== 0; i++) tap(PB.SAVE);
-  for (let i = 0; i < 12 && ex.web_pb_scur() !== 1; i++) slow(EN.K1, 1);    // (Port 43) fila 1: nueva (0 es guardar)
+  for (let i = 0; i < 12 && (ex.web_pb_sact() & 255) !== 3; i++) slow(EN.K2, 1);   // (0.73) K2: Nueva
   tap(PB.OCTU); render(200);
   check("LOOP: una canción nueva deja el loop vacío", ex.web_pl_slot(TOMA, 0, 0) < 0 && ex.web_pl_slot(GAJO, 1, 0) < 0, cstr(ex.web_pb_song_name()));
   check("LOOP: cargar la guardada trae su loop, igual", ex.web_pl_load() === 1 && JSON.stringify([notes(TOMA, 0, 0), notes(GAJO, 1, 0), notes(TOMA, 3, 0), notes(TOMA, 2, 1)]) === before);
   check("LOOP: … con su tónica y modo (el gajo, G mayor)", ex.web_pl_note(GAJO, 1, 0, 0, 4) === 7);
+  ex.web_pb_slots_scan();
+  check("0.73: el lugar 1 dice que tiene loop", (ex.web_pb_slot(0) >> 1 & 8) === 8, `${ex.web_pb_slot(0)}`);
   tap(PB.HOME); goScr(3);
 
   // las tomas siguen a su parte; los gajos, a su sección
@@ -1806,8 +1879,8 @@ render(4000);
   tap(PB.HOME); k1.push(foot(0)); tap(PB.HOME); k1.push(foot(0)); tap(PB.HOME); tap(PB.HOME);
   tap(PB.SEQ); render(100); k1.push(foot(0)); turn(EN.K1, 1); k1.push(foot(0)); tap(PB.HOME);
   tap(PB.SAVE); render(100); k1.push(foot(0)); tap(PB.HOME);
-  check("v4.60: K1 con nombre: Parte (HOME P1–P3), Sección y Acorde (SEQ), Elige (canciones)",
-    JSON.stringify([...k1.slice(0, 3), ...k1.slice(3, 5).sort(), k1[5]]) === JSON.stringify(["Parte=", "Parte=", "Parte=", "Acorde=", "Sección=", "Elige="]), JSON.stringify(k1));
+  check("v4.60: K1 con nombre: Parte (HOME P1–P3), Sección y Acorde (SEQ), (0.73) Lugar (canciones)",
+    JSON.stringify([...k1.slice(0, 3), ...k1.slice(3, 5).sort(), k1[5]]) === JSON.stringify(["Parte=", "Parte=", "Parte=", "Acorde=", "Sección=", "Lugar="]), JSON.stringify(k1));
   png("v460-pie-parte");
   tap(PB.ENV); render(100);
   const env = [0, 1, 2, 3].map((k) => foot(k).split("=")[0]);

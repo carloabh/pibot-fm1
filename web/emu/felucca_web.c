@@ -776,6 +776,13 @@ EXPORT uint32_t web_pb_auto_ok(void) { return (uint32_t)pb_store_get(PB_ST_AUTO)
 EXPORT const char *web_pb_rec_name(void) { return pb_strec.song.name; }
 EXPORT uint32_t web_pb_flash_ok(void) { return flash_ok; }
 EXPORT uint32_t web_pb_scur(void) { return pu.scur; }
+/* (πbot 0.73) los lugares: usado | lo que tiene << 1 | partes << 8 | BPM << 16; su nombre; el que suena; la acción */
+EXPORT uint32_t web_pb_slot(uint32_t i) { const pb_slotinfo *S = &pb_slots[i % PB_NSLOT]; return S->used | (uint32_t)S->has << 1 | (uint32_t)S->npart << 8 | (uint32_t)S->bpm << 16; }
+EXPORT const char *web_pb_slot_name(uint32_t i) { return pb_slots[i % PB_NSLOT].name; }
+EXPORT uint32_t web_pb_slot_cur(void) { return pb_slot_cur; }
+EXPORT uint32_t web_pb_sact(void) { return pu.sact | (uint32_t)pu.sarm << 8; }
+EXPORT void web_pb_slots_scan(void) { pb_slots_scan(); }
+EXPORT uint32_t web_pb_rolling(void) { return (uint32_t)pb_rolling(); }
 EXPORT uint32_t web_pb_pp_nulls(void)   /* (πbot, hito 5) casillas de FX/ENV/LFO sin rótulo (puntero nulo): en el FM-1, error de bus */
 {
     uint32_t f, pg, g, k, n = 0;
@@ -856,6 +863,7 @@ EXPORT uint32_t web_pb_factory(uint32_t i)   /* (πbot) las pruebas: carga la ca
         return 0;
     pb_stop_now();
     pv_factory_load((int)i, &pb.song);
+    pb_slot_cur = PB_SLOT_NONE;                  /* (0.73) de ningún lugar */
     pl_clear();                                  /* (Port 30) como SAVE: sin loop */
     song.g[G_BPM] = pb.song.bpm;
     pb.part = 0;
@@ -1052,7 +1060,7 @@ EXPORT uint32_t web_pl_gated(uint32_t t)   /* las voces apretadas de la pista t 
 EXPORT void web_pl_bpm(uint32_t b) { pb.song.bpm = (uint8_t)b; song.g[G_BPM] = (int16_t)b; pb_undo_prev = pb.song; }
 EXPORT void web_pl_clear(void) { pl_clear(); pl_keys_sync(); }
 EXPORT void web_pl_set(uint32_t f, int32_t v) { if (f == 0u) pl.follow = (uint8_t)v; if (f == 1u) pl.mx = (int8_t)v; if (f == 2u) lu.cur = v; }
-EXPORT uint32_t web_pl_save(void) { return (uint32_t)pb_save_song(); }
+EXPORT uint32_t web_pl_save(void) { int nm; return (uint32_t)pb_slot_save(0, &nm); }   /* (0.73) en el lugar 1 */
 EXPORT void web_pb_undo_clear(void) { pb_undo_clear(); }   /* (πbot 0.51) para las pruebas que cuentan pasos */
 EXPORT uint32_t web_pb_undo_n(void) { return pu_u.n; }   /* (πbot 0.52) */
 EXPORT uint32_t web_pb_unsaved(void) { return (uint32_t)pb_unsaved(); }   /* (πbot 0.54) */
@@ -1060,7 +1068,7 @@ EXPORT const char *web_pb_clipped(uint32_t i) { return i < pb_cut_n ? pb_cut[i] 
 EXPORT uint32_t web_pb_tk(void) { return pb_tk.on | (uint32_t)pb_tk.clk << 8; }   /* (πbot 0.52) REC TIEMPO */
 EXPORT uint32_t web_pb_prog_base(uint32_t p) { return pb.song.prog[p % PV_MAX_PROGS].base; }
 EXPORT uint32_t web_pb_prog_flags(uint32_t p) { return pb.song.prog[p % PV_MAX_PROGS].flags; }
-EXPORT uint32_t web_pl_load(void) { uint32_t r = (uint32_t)pb_load_saved(); pb_undo_clear(); return r; }
+EXPORT uint32_t web_pl_load(void) { uint32_t r = (uint32_t)pb_slot_load(0); pb_undo_clear(); return r; }
 EXPORT const char *web_pl_prog_name(uint32_t p) { return pb.song.prog[p % PV_MAX_PROGS].name; }
 EXPORT uint32_t web_pl_part_role(uint32_t i) { return pb.song.prog[pb.song.part[i].prog].role; }
 EXPORT uint32_t web_pb_arpn(void) { return pa.lastnote; }   /* (πbot) ARP: la última nota que encendió */
@@ -1074,6 +1082,16 @@ EXPORT uint32_t web_pb_fig(uint32_t f, uint32_t k)
 {
     const pb_bfig *F = &pb_figs[f % PB_NFIG];
     return k < PB_FIG_MAX ? F->st[k] : k == 32u ? F->len : k == 33u ? (F->bars == 2u ? 2u : 1u) : k >= 64u && k < 96u ? F->vel[k - 64u] : 0u;
+}
+EXPORT void web_pb_fig_put(uint32_t f, uint32_t c)   /* (0.73) las pruebas: la línea f, una negra con el código c */
+{
+    pb_bfig *F = &pb_figs[f % PB_NFIG];
+    memset(F, 0, sizeof *F);
+    F->bars = 1;
+    F->len = 16;
+    F->st[0] = (uint8_t)c;
+    F->st[1] = F->st[2] = F->st[3] = c > PB_BF_HOLD ? PB_BF_HOLD : PB_BF_REST;
+    memset(F->vel, PB_BF_VEL, sizeof F->vel);
 }
 EXPORT uint32_t web_pb_hear(void) { return pb_hearing | (uint32_t)pb_hear_want << 4 | (uint32_t)pu.lhear << 8 | (uint32_t)pb_hwhite << 12; }   /* (0.72) */
 EXPORT uint32_t web_pb_fnote(void) { return pa.fnote | (uint32_t)pa.cur[0] << 8 | (uint32_t)(pb.pl.lpos % (uint32_t)pv_meter_bar(pb_meter())) << 16 | (uint32_t)pa.bass << 24; }

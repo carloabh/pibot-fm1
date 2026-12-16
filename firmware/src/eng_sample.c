@@ -55,6 +55,13 @@ static uint32_t pow2_q16(int32_t d16)
 #define SMP_SHOWN SMP_USER_FLASH_SLOTS               /* (SMK37_UX.md question 11: USR2, USR3 not offered) */
 #define SMP_PICK_MAX (SMP_NSETS + SMP_USER_FLASH_SLOTS - 1)   /* SAMPLE's SET, GRAIN's SOURCE: up to USR1 */
 _Static_assert(SMP_USER_BASE + SMP_USER_FLASH_SLOTS * SMP_USER_SIZE <= FL_SLOT_HI, "SMK: the user slot past FL_SLOT");
+#elif PIBOT
+/* (πbot) sólo USR1: USR2 y USR3 guardan las canciones de πbot (storage.c OBJ_PB_SLOT0): nunca se leen como sample, y
+ * el editor no puede borrarlas ni escribir en ellas (editor.c, SMP_USER_HAS) */
+#define SMP_USER_BASE 0xA0000u
+#define SMP_USER_HAS(k) ((uint32_t)(k) < 1u)
+#define SMP_SHOWN 1u
+#define SMP_PICK_MAX SMP_NALL - 1
 #else
 #define SMP_USER_BASE 0xA0000u
 #define SMP_USER_HAS(k) 1
