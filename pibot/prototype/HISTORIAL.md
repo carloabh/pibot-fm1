@@ -1477,3 +1477,13 @@ propusieron nombres nuevos y dejarlos siempre a la vista; prefirió sacarlos.
 - Pruebas: al girar SELECT no aparecen nombres; las barras llegan de x 4 a x 234. Captura 57.
 - **Pendiente en el prototipo.**
 - Versión 0.57.
+
+## 0.58: sin el marco de la melodía
+El informe «SELECT en FX, ENV y EDIT, y el modo melodía» mostró que el marco verde de la 0.54 confundía: su verde se
+parecía al de lo activo, y EDIT P3 mostraba a la vez el marco de la melodía y la etiqueta BATERÍA. Carlo decidió
+sacarlo: «es confuso y es necesario explicarlo, eso no es lo que queremos».
+- **Sin marco.** Con el teclado en melodía la pantalla ya no lleva el borde de 3 píxeles. El modo del teclado lo
+  siguen diciendo la etiqueta «MELODÍA» del encabezado en HOME y SEQ, y el aviso de SEL al cambiarlo.
+- Prueba: con el teclado en melodía no hay borde. Captura 58.
+- **Pendiente en el prototipo.**
+- Versión 0.58.

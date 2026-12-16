@@ -885,7 +885,7 @@ static void pb_head(const char *name, const char *ctx, const char *right, uint16
 {
     int32_t x = 8 + pb_text(8, 14, &AF_M, name, PB_INK, PB_BG, 'l') + 6, rw = right ? pb_w(&AF_S, right) + 8 : 0;
     if (pb_unsaved())                                    /* (0.54) cambios que todavía no quedaron guardados: un punto en
-                                                          * el margen, a la altura del nombre (dentro del borde de melodía) */
+                                                          * el margen, a la altura del nombre */
         cv_rect(3, 7, 4, 4, PB_ORNG);
     char chn[24];
     int32_t chw = pb_now_chord(chn) ? pb_w(&AF_M, chn) + 8 : 0;   /* (0.48) el acorde que suena, antes de lo de la derecha */
@@ -4716,12 +4716,7 @@ static void pb_page(void)
     pb_footer();
     pb_toast_draw();
     pb_pet_draw();
-    if (pb.mel) {                                 /* (0.54) el teclado en melodía: un borde de su color, en todas (encima de
-                                                   * todo, también de la mascota) */
-        uint32_t i;
-        for (i = 0; i < 3u; i++)
-            cv_frame((int32_t)i, (int32_t)i, 240 - 2 * (int32_t)i, 240 - 2 * (int32_t)i, PB_ICOL[1]);
-    }
+    /* (0.58) sin el borde de la melodía de la 0.54: Carlo lo encontró confuso (había que explicarlo) */
 }
 
 /* lo que se ve: si nada cambió, la pantalla queda como está */
