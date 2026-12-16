@@ -1819,6 +1819,19 @@ render(4000);
   tap(HOMEB);
 }
 
+// ---- (0.57) SELECT: sin nombres de grupo; una barra por grupo a todo el ancho, encima del pie
+{
+  const scr = () => new Uint16Array(mem.buffer, ex.web_screen(), 240 * 240);
+  const sw = (v) => ((v & 0xFF) << 8) | (v >> 8), px = (x, y) => sw(scr()[y * 240 + x]);
+  const EDITB = 4, BG = ((0x10 >> 3) << 11) | ((0x10 >> 2) << 5) | (0x12 >> 3);
+  tap(HOMEB); tap(EDITB); render(100);
+  turn(0, -3); turn(0, 1); render(60);                            // SELECT girado: el grupo 2 (filtro)
+  check("0.57: al girar SELECT no aparecen nombres de grupo", !seenTexts().includes("SELECT") && !seenTexts().includes("filtro"), seenTexts().slice(-12).join("|"));
+  check("0.57: las barras de SELECT van de borde a borde (x 4 y 234)", px(4, 205) !== BG && px(234, 205) !== BG && px(60, 205) !== BG, `${px(4, 205).toString(16)} ${px(234, 205).toString(16)}`);
+  png("57-select-barras");
+  turn(0, -1); render(3000); tap(HOMEB);
+}
+
 if (process.env.PB_CUTS) { const c = []; for (let i = 0; ex.web_pb_clipped(i); i++) c.push(cstr(ex.web_pb_clipped(i))); console.log("CORTES\n" + c.join("\n")); }
 console.log(fails ? `pibot: ${fails} FALLAN` : "pibot: todo ok");
 process.exit(fails ? 1 : 0);

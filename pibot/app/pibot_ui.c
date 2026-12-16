@@ -84,7 +84,6 @@ typedef struct { const char *l, *v; uint8_t lock; } pb_slot;
 static void pb_draw_loop(void);
 static uint32_t pl_sig(void);
 static void pl_legend(uint32_t g, pb_slot *L);
-static const char *pl_grp_label(uint32_t g);
 static void pl_turn(uint32_t k, int32_t d, uint32_t g);
 static void pl_oct(int d);
 static void pl_rec_toggle(void);
@@ -2650,8 +2649,8 @@ static void pb_snd_turn(uint32_t fam, int32_t d)   /* PRESETS (fam) y ALGORITHM:
 }
 
 /* el pie: lo que hace cada perilla (K1–K4) y su valor; la girada se ilumina, la bloqueada lleva candado (legendFor y
- * footer2 del prototipo). Sobre K2–K4, si hay grupos, una barra corta por grupo (SELECT) con el activo en verde; al girar
- * SELECT, el nombre de cada grupo encima */
+ * footer2 del prototipo). Encima, si hay grupos, una barra por grupo (SELECT) con el activo en verde (0.57: a todo el
+ * ancho y sin nombres) */
 static struct { uint8_t on; int16_t size, send[3]; } pb_frz;
 static const uint8_t PB_SEND_TRK[3] = {PB_CHORD_TRK, PB_MEL_TRK, PB_DRUM_TRK};   /* (Port 38) el loop: los de la melodía */
 static const char *const PB_SEND_NAME[3] = {"acordes", "melodía", "batería"};
@@ -4450,7 +4449,6 @@ static void pb_legend0(uint32_t g, pb_slot *L)
         }
     }
 }
-/* el nombre de un grupo: lo que dice su primera perilla con rótulo, en minúsculas */
 /* (0.55) con REC prendido en SEQ, K4 es su modo en todos los grupos (también en «+», que no tiene perillas) */
 static void pb_legend(uint32_t g, pb_slot *L)
 {
@@ -4458,29 +4456,6 @@ static void pb_legend(uint32_t g, pb_slot *L)
     pb_legend0(g, L);
     if (pu.scr == PB_SEQ && pb.rec && !pb.seqnew)
         L[3] = (pb_slot){"REC", M[(pb.rec - 1u) % 3u], 0};
-}
-static void pb_grp_name(uint32_t g, char *b, uint32_t n)
-{
-    pb_slot L[4];
-    const char *s = "";
-    uint32_t i, k = 0;
-    if ((pu.scr == PB_EDIT && (pb_ed() < 3u || pb_ed() == 5u)) || pu.scr == PB_LOOP) {   /* (Port 29) EDIT: lo que es cada grupo, no su K2 */
-        s = pu.scr == PB_LOOP ? pl_grp_label(g) : g == 2u ? "drive" : g ? "filtro" : "sonido";
-        if (pu.scr == PB_EDIT && pb_ed() == 5u)           /* (Port 41) */
-            s = g ? "melodía" : "la base";
-        for (; *s && k + 1u < n; s++)
-            b[k++] = *s;
-        b[k] = 0;
-        return;
-    }
-    pb_legend(g, L);
-    for (i = 1; i < 4u && !L[i].l[0]; i++)
-        ;
-    if (i < 4u)
-        s = L[i].l;
-    for (; *s && k + 1u < n; s++)
-        b[k++] = (char)(*s >= 'A' && *s <= 'Z' ? *s + 32 : *s);
-    b[k] = 0;
 }
 static int pb_shift_view(void) { return pu.sel_down && fm1_ms - pu.sel_t > 260u; }
 /* SEL mantenido (shiftPanel del prototipo): qué hace SEL con cada botón; K1 "mover" donde mueve */
@@ -4506,18 +4481,12 @@ static void pb_shift_panel(pb_slot *L)
     if (mover)
         L[0] = (pb_slot){"mover", "", 0};
 }
-/* (Port 29) la leyenda del pie y, con SELECT, el nombre de cada grupo. Primero los nombres y después la leyenda: las
- * leyendas escriben sus valores en búferes propios (static), y el nombre de cada grupo arma la leyenda de ese grupo;
- * al revés, los rótulos del grupo actual quedaban con los valores del último (el filtro en EDIT) */
-#define PB_NGRP 8u
-static uint32_t pb_footer_legend(pb_slot *L, char (*nm)[16])
+/* la leyenda del pie y cuántos grupos hay (SELECT). (0.57) Sin nombres de grupo: decían la primera perilla del grupo,
+ * no qué era el grupo, y se leían como rótulos de K2–K4 */
+static uint32_t pb_footer_legend(pb_slot *L)
 {
-    uint32_t i, gn = pb_grp_count();
-    if (pb_hot(PB_HOT_SELECT))
-        for (i = 0; i < gn && i < PB_NGRP; i++)
-            pb_grp_name(i, nm[i], 16);
     pb_legend(pb_grp(), L);
-    return gn;
+    return pb_grp_count();
 }
 static int pb_no_knobs(const pb_slot *L, uint32_t gn)   /* (Port 33, v4.65) la página no tiene perillas: sin pie */
 {
@@ -4549,26 +4518,17 @@ static void pb_klabel(uint32_t i, int32_t cx, int32_t y, const char *l, const aa
 static void pb_footer(void)
 {
     pb_slot L[4];
-    char nm[PB_NGRP][16];
-    uint32_t i, gn = pb_footer_legend(L, nm), gi = pb_grp(), fl = pb_hot(PB_HOT_SELECT);
+    uint32_t i, gn = pb_footer_legend(L), gi = pb_grp(), fl = pb_hot(PB_HOT_SELECT);
     if (pb_shift_view()) {
         pb_shift_panel(L);
         gn = 1;
     } else if (pb_no_knobs(L, gn))
         return;
-    if (gn > 1u) {
-        int32_t x0 = 64, w = 172, gap = 4, sw = (w - gap * ((int32_t)gn - 1)) / (int32_t)gn;
+    if (gn > 1u) {                                    /* (0.57) una barra por grupo, a todo el ancho del pie; al girar SELECT, */
+        int32_t x0 = 4, w = 231, gap = 4, sw = (w - gap * ((int32_t)gn - 1)) / (int32_t)gn;   /* las otras se aclaran */
         for (i = 0; i < gn; i++)
-            cv_rect(x0 + (int32_t)i * (sw + gap), 204, sw, 3,
+            cv_rect(x0 + (int32_t)i * (sw + gap), 204, i + 1u < gn ? sw : x0 + w - (x0 + (int32_t)i * (sw + gap)), 3,
                     i == gi ? PB_ACC : fl ? PB_RGB(0x5f, 0x5e, 0x5a) : PB_RGB(0x3a, 0x3a, 0x37));
-        if (fl) {
-            cv_rect(0, 184, 240, 19, PB_BAR);
-            pb_text(8, 200, &AF_S, "SELECT", PB_GRAY, PB_BAR, 'l');
-            for (i = 0; i < gn && i < PB_NGRP; i++) {
-                pb_text(x0 + (int32_t)i * (sw + gap) + sw / 2, 200, i == gi ? &AF_M : &AF_S, nm[i],
-                        i == gi ? PB_ACC : PB_GRAY, PB_BAR, 'c');
-            }
-        }
     }
     cv_rect(0, 207, 240, 33, PB_BAR);
     for (i = 0; i < 4u; i++) {

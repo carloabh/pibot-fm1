@@ -919,8 +919,7 @@ EXPORT const char *web_pb_foot(uint32_t k)
 {
     static char b[48];
     pb_slot L[4];
-    char nm[PB_NGRP][16];
-    (void)pb_footer_legend(L, nm);
+    (void)pb_footer_legend(L);
     strcpy(b, L[k & 3u].l);
     strcat(b, "=");
     strcat(b, L[k & 3u].v);
@@ -932,8 +931,7 @@ EXPORT const char *web_pb_foot_tr(uint32_t k)
 {
     static char b[2 * PB_TRN + 2];
     pb_slot L[4];
-    char nm[PB_NGRP][16];
-    (void)pb_footer_legend(L, nm);
+    (void)pb_footer_legend(L);
     strcpy(b, pb_tr(L[k & 3u].l));
     strcat(b, "=");
     strcat(b, pb_tr(L[k & 3u].v));

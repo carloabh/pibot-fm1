@@ -701,11 +701,6 @@ static void pl_legend(uint32_t g, pb_slot *L)    /* loopLegend */
     L[2] = (pb_slot){"Posic.", v2, 0};
     L[3] = (pb_slot){"Durac.", v3, 0};
 }
-static const char *pl_grp_label(uint32_t g)
-{
-    static const char *const R[3] = {"vuelta", "nota", "más"}, *const G[3] = {"nota", "más", "cuantiza"};
-    return (lu.view ? G : R)[g % 3u];
-}
 
 /* -------------------------------------------------------------- dibujo --- */
 static uint16_t pl_mix(uint16_t a, uint16_t b, uint32_t p)   /* a sobre b, p de 256 (en RGB565) */

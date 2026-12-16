@@ -1460,3 +1460,20 @@ se había cambiado. Ahora cada fila dice eso sin moverse.
 - **Por probar en el FM-1:** si la franja de 4 píxeles y el gris se distinguen a distancia de tocar.
 - **Pendiente en el prototipo.**
 - Versión 0.56.
+
+## 0.57: SELECT sin nombres, barras a todo el ancho
+Carlo vio que, al girar SELECT, los nombres de los grupos aparecían centrados sobre K2, K3 y K4, y se leían como
+rótulos de esas perillas («sección» sobre K2, «modo» sobre K3, «borrar» sobre K4 en HOME). Además no decían qué era
+cada grupo: eran el rótulo de la primera perilla del grupo, en minúsculas («transp», «instr.», «tiempo»). Se le
+propusieron nombres nuevos y dejarlos siempre a la vista; prefirió sacarlos.
+- **Sin nombres de grupo.** Al girar SELECT ya no aparece la franja «SELECT nombre · nombre». Lo que cambia se ve en
+  el pie, que muestra las perillas del grupo nuevo. Se van `pb_grp_name` y `pl_grp_label`; `pb_footer_legend` sólo
+  arma la leyenda.
+- **Barras a todo el ancho.** Las barras de los grupos van de borde a borde del pie (antes sólo sobre K2–K4), la
+  activa en verde; al girar SELECT, las otras se aclaran, como antes.
+- La línea de abajo de cada pantalla (la ayuda, «total … compases», «sin usar» del ARP) ya no queda tapada al girar
+  SELECT.
+- Quedan las ayudas que dicen qué hace SELECT en esa pantalla («SELECT filtro», «SELECT envíos»).
+- Pruebas: al girar SELECT no aparecen nombres; las barras llegan de x 4 a x 234. Captura 57.
+- **Pendiente en el prototipo.**
+- Versión 0.57.
