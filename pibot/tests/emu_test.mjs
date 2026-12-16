@@ -1193,11 +1193,14 @@ check("ARP otra vez: detalle", ex.web_pb_arp(5) === 1);
 turn(EN.K2, 1);
 png("37-arp-detalle");
 turn(EN.K2, -1);
+const allWays = (w) => { for (let p = 0; p < ex.web_pb_nprog(); p++) for (let i = 0; i < ex.web_pb_prog_n(p); i++) ex.web_pb_pc_arp_set(p, i, w); };
+allWays(1);                                                     // (0.66) los acordes, con la manera A (si no, «—»)
 tap(10); render(200);
 const songArp = new Set();
 for (let i = 0; i < 20; i++) { render(50); songArp.add(ex.web_pb_arpn()); }
 png("38-arp-cancion");
 tap(10); render(300);
+allWays(0);
 check("ARP arriba con la canción: el acorde de la canción se arpegia", songArp.size >= 3, [...songArp].join(" "));
 tap(ARPB); tap(ARPB);                                          // (0.60) detalle → líneas → patrón
 turn(EN.K2, -2);
@@ -1229,15 +1232,23 @@ check("ARP K2 atrás: bloque otra vez", ex.web_pb_arp(0) === 0);
   ex.web_buttons(1 << B.PLAY); render(60); ex.web_buttons(0);
   const seen = new Set(); for (let i = 0; i < 80; i++) { render(50); const k = ex.web_pb_pl_idx(); if (k !== 255) seen.add(`${k}:${ex.web_pb_aw()}`); }
   ex.web_buttons(1 << B.PLAY); render(60); ex.web_buttons(0); render(300);
-  check("0.50: PLAY: el acorde 1 suena con B, los otros con A (la de la sección)", seen.has("0:1") && [...seen].some((t) => !t.startsWith("0:") && t.endsWith(":0")) && ![...seen].some((t) => !t.startsWith("0:") && t.endsWith(":1")), [...seen].join(" "));
+  check("0.50: PLAY: el acorde 1 suena con B, los otros con (0.66) «—», la fija", seen.has("0:1") && [...seen].some((t) => !t.startsWith("0:") && t.endsWith(":8")) && ![...seen].some((t) => !t.startsWith("0:") && t.endsWith(":1")), [...seen].join(" "));
   turn(EN.K4, -2);
   for (let i = 0; i < 30 && ex.web_pb_csel() !== -1; i++) turn(EN.K1, -1);
-  turn(EN.K3, 2);
-  check("0.50: SEQ, la sección, grupo 2 K3 «Manera»: la manera C", ex.web_pb_prog_arp(sq) === 2);
+  check("0.66: SEQ, la sección, K3 «Manera»: «—» si todos sus acordes son «—»", seenTexts().includes("—"), seenTexts().slice(-8).join("|"));
+  turn(EN.K3, 3);
+  { const nq = ex.web_pb_prog_n(sq); let allC = nq > 0; for (let i = 0; i < nq; i++) allC = allC && ex.web_pb_pc_arp(sq, i) === 3;
+    check("0.66: SEQ, la sección, K3 «Manera» +3: todos sus acordes con C", allC && ex.web_pb_prog_arp(sq) === 0, `${[...Array(nq).keys()].map((i) => ex.web_pb_pc_arp(sq, i)).join(",")}`); }
   ex.web_buttons(1 << B.PLAY); render(60); ex.web_buttons(0); render(800);
   check("0.50: … y sus acordes suenan con C", ex.web_pb_aw() === 2, `${ex.web_pb_aw()}`);
   ex.web_buttons(1 << B.PLAY); render(60); ex.web_buttons(0); render(300);
-  turn(EN.K3, -2);
+  for (let i = 0; i < 30 && ex.web_pb_csel() !== 0; i++) turn(EN.K1, 1);
+  turn(EN.K4, 1); for (let i = 0; i < 30 && ex.web_pb_csel() !== -1; i++) turn(EN.K1, -1);
+  render(100);
+  check("0.66: un acorde con D y los otros con C: la sección dice «varias»", seenTexts().includes("varias"), seenTexts().slice(-8).join("|"));
+  turn(EN.K3, -3);
+  { const nq = ex.web_pb_prog_n(sq); let all0 = true; for (let i = 0; i < nq; i++) all0 = all0 && ex.web_pb_pc_arp(sq, i) === 0;
+    check("0.66: K3 desde «varias» (la más usada, C) −3: todos «—» otra vez", all0, `${[...Array(nq).keys()].map((i) => ex.web_pb_pc_arp(sq, i)).join(",")}`); }
   { // (0.60) la línea de bajo de la sección (grupo 2 K4) y de un acorde (grupo 3 K3): la 1 de la sección suena; el
     // acorde 1 con «no» calla la línea y vuelve el bajo sostenido de su manera
     turn(EN.K4, 1);
@@ -1984,8 +1995,9 @@ render(4000);
   const GRAY = rgb(0x88, 0x87, 0x80), WHITE = 0xFFFF, SELBG = rgb(0x3C, 0x34, 0x89);
   const inks = (x0, x1, y) => { const s = new Set(); for (let yy = y - 11; yy <= y + 2; yy++) for (let x = x0; x < x1; x++) s.add(px(x, yy)); return s; };
   const rowY = (i) => 38 + (i - (i >= 3 ? i - 3 : 0)) * 16;
+  ex.web_pb_pc_arp_set(0, 0, 1);                                   // (0.66) un acorde de la primera sección usa A
   tap(ARPB); turn(EN.K1, -12); render(100);
-  check("0.56: ARP: la manera A, que usan las secciones, lleva la franja del color de su sección", ROLE.includes(px(6, rowY(0) - 5)), px(6, rowY(0) - 5).toString(16));
+  check("0.56: ARP: la manera A, que usa un acorde, lleva la franja del color de su sección", ROLE.includes(px(6, rowY(0) - 5)), px(6, rowY(0) - 5).toString(16));
   let free = -1;
   for (let i = 0; i < 7 && free < 0; i++) { if (seenTexts().includes("sin usar")) free = i; else turn(EN.K1, 1); }
   check("0.56: … y hay una manera sin usar entre A y G", free >= 0, `${free}`);
@@ -2034,6 +2046,16 @@ render(4000);
   check("0.65: ARP detalle (bloque): Acento y Swing, sin «Bajo»", ex.web_pb_arp(5) === 1 && tx.includes("Acento") && tx.includes("Swing") && !tx.includes("Bajo"), tx.slice(-10).join("|"));
   png("65-arp-detalle-sin-bajo");
   tap(HOMEB);
+}
+
+// ---- (0.66) una canción de la versión 10: la manera de la sección pasa a sus acordes (si no es la de fábrica)
+{
+  const n0 = ex.web_pb_prog_n(0), n1 = ex.web_pb_prog_n(1), r = ex.web_pb_v10_way();
+  let ok0 = n0 > 0; for (let i = 0; i < Math.min(n0, 8); i++) ok0 = ok0 && ((r >>> (4 * i)) & 15) === 2;
+  let ok1 = true; for (let i = 0; i < n1; i++) ok1 = ok1 && ex.web_pb_pc_arp(1, i) === 0;
+  check("0.66: versión 10: la sección en B (cambiada) pasa B a sus acordes", ok0 && ex.web_pb_prog_arp(0) === 0, r.toString(16));
+  check("0.66: … y la sección en A (de fábrica) deja sus acordes en «—» (suena igual)", ok1, `${n1}`);
+  for (let p = 0; p < 2; p++) for (let i = 0; i < ex.web_pb_prog_n(p); i++) ex.web_pb_pc_arp_set(p, i, 0);
 }
 
 if (process.env.PB_CUTS) { const c = []; for (let i = 0; ex.web_pb_clipped(i); i++) c.push(cstr(ex.web_pb_clipped(i))); console.log("CORTES\n" + c.join("\n")); }

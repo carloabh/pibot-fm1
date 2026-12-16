@@ -1063,7 +1063,7 @@ EXPORT const char *web_pl_prog_name(uint32_t p) { return pb.song.prog[p % PV_MAX
 EXPORT uint32_t web_pl_part_role(uint32_t i) { return pb.song.prog[pb.song.part[i].prog].role; }
 EXPORT uint32_t web_pb_arpn(void) { return pa.lastnote; }   /* (πbot) ARP: la última nota que encendió */
 EXPORT uint32_t web_pb_arp(uint32_t f) { const uint8_t *a = &PB_AE.mode; return f < 5u ? a[f] : pu.apage; }   /* (πbot) la manera que se edita */
-EXPORT uint32_t web_pb_way(uint32_t w, uint32_t f) { const uint8_t *a = &pb_arps[w % PV_NARP].mode; return a[f % 5u]; }   /* (πbot 0.50) */
+EXPORT uint32_t web_pb_way(uint32_t w, uint32_t f) { const uint8_t *a = &pb_arps[w % (PV_NARP + 1u)].mode; return a[f % 5u]; }   /* (πbot 0.50) */
 /* (πbot 0.60) las líneas de bajo: la toma (on, línea, la elegida en ARP P3, corcheas, clics), cada línea, la nota que
  * toca con la fundamental del acorde, la semicorchea del compás y el bajo sostenido; guardar y leer */
 EXPORT uint32_t web_pb_bt(void) { return pb_bt.on | (uint32_t)pb_bt.fig << 4 | (uint32_t)pu.brow << 8 | (uint32_t)pb_bt.len << 12 | (uint32_t)pb_bt.clk << 16; }
@@ -1085,6 +1085,34 @@ EXPORT uint32_t web_pb_fig_store(uint32_t v8)   /* v8: escribe un registro de la
     pb_auto.sig = 0;                             /* (el autoguardado lo vuelve a escribir) */
     return pb_strec.fig[0].len | (uint32_t)pb_strec.fig[0].st[0] << 8 | (uint32_t)pb_strec.fig[1].len << 16;
 }
+/* (πbot 0.66) las pruebas: guarda la canción como registro de la versión 10 con la sección 0 en la manera B (cambiada:
+ * arriba) y sus acordes siguiéndola, la 1 en A (de fábrica), y la lee. Devuelve las maneras de los acordes de la
+ * sección 0, 4 bits cada uno (hasta 8) */
+EXPORT uint32_t web_pb_v10_way(void)
+{
+    pb_arpset b = pb_arps[1];
+    uint32_t i, r = 0;
+    pb_arps[1].mode = 2;
+    if (pb_store_put(PB_ST_AUTO))
+        return 0xFFFFFFFFu;
+    pb_strec.ver = 10;
+    pb_strec.song.prog[0].arp = (uint8_t)((pb_strec.song.prog[0].arp & 0xF0u) | 1u);
+    pb_strec.song.prog[1].arp &= 0xF0u;
+    for (i = 0; i < pb_strec.song.prog[0].n; i++)
+        pb_strec.song.prog[0].ch[i].arp &= 0xF0u;
+    for (i = 0; i < pb_strec.song.prog[1].n; i++)
+        pb_strec.song.prog[1].ch[i].arp &= 0xF0u;
+    if (st_save(PB_ST_AUTO, &pb_strec, sizeof pb_strec))
+        return 0xFFFFFFFEu;
+    if (!pb_store_get(PB_ST_AUTO))
+        return 0xFFFFFFFDu;
+    pb_store_use();
+    pb_arps[1] = b;
+    pb_auto.sig = 0;
+    for (i = 0; i < pb.song.prog[0].n && i < 8u; i++)
+        r |= PB_CW(&pb.song.prog[0].ch[i]) << (4u * i);
+    return r;
+}
 EXPORT int32_t web_pb_tb(uint32_t id) { return pb_strec.tb[id % P_COUNT]; }   /* (πbot 0.63) lo leído de la pista del bajo */
 EXPORT uint32_t web_pb_envi(void) { return pu.envi; }   /* (πbot 0.63) el instrumento de ENV */
 EXPORT uint32_t web_pb_arow(void) { return pb_arow(); }   /* (πbot 0.50) la manera que se edita */
@@ -1093,6 +1121,11 @@ EXPORT uint32_t web_pb_aw(void) { return pb_aw; }         /* (πbot 0.50) la que
 EXPORT uint32_t web_pb_al(void) { return pb_al; }         /* (πbot 0.60) la línea de bajo que suena */
 EXPORT uint32_t web_pb_pl_idx(void) { return pb.playing ? pb.pl.idx : 255u; }   /* (πbot 0.50) el acorde que suena */
 EXPORT uint32_t web_pb_pc_arp(uint32_t p, uint32_t i) { return PB_CW(&pb.song.prog[p % PV_MAX_PROGS].ch[i % PV_MAX_CHORDS]); }
+EXPORT void web_pb_pc_arp_set(uint32_t p, uint32_t i, uint32_t w)   /* (πbot 0.66) las pruebas: la manera de un acorde */
+{
+    pv_chord *c = &pb.song.prog[p % PV_MAX_PROGS].ch[i % PV_MAX_CHORDS];
+    c->arp = (uint8_t)((c->arp & 0xF0u) | (w % (PV_NARP + 1u)));
+}
 EXPORT uint32_t web_pb_prog_arp(uint32_t p) { return PB_PW(&pb.song.prog[p % PV_MAX_PROGS]); }
 /* (πbot 0.60) la línea de bajo de un acorde (0 la de su sección, 1 ninguna, 2..9) y de una sección (0 ninguna, 1..8) */
 EXPORT uint32_t web_pb_pc_line(uint32_t p, uint32_t i) { return PB_CL(&pb.song.prog[p % PV_MAX_PROGS].ch[i % PV_MAX_CHORDS]); }

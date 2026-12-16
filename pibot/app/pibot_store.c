@@ -8,12 +8,14 @@
  *   OBJ_PROJECT0 + 3  (Port 30) el LOOP del autoguardado
  * El registro: "PIB1", la versión, el tamaño de pv_song, la canción, los sonidos y el teclado. */
 #define PB_ST_MAGIC 0x31424950u                  /* "PIB1" */
-#define PB_ST_VER 10u                            /* 2: con el ARP (la 1 se lee sin él); 3: con las LFO; 4: los tipos de FX;
+#define PB_ST_VER 11u                            /* 2: con el ARP (la 1 se lee sin él); 3: con las LFO; 4: los tipos de FX;
                                                   * 5: el bajo; 6: el sonido del loop (Port 35); 7: el bajo en la mezcla
                                                   * (Port 41); 8: (0.49) la métrica y la manera de tocar de cada sección y
                                                   * acorde (pv_song más grande) y las 12 maneras del ARP con su ritmo;
                                                   * 9: (0.60) las líneas de bajo, al final (la 8 se lee sin ellas);
-                                                  * 10: (0.63) la pista del bajo: su ENV y sus macros (la 9 se lee sin ella) */
+                                                  * 10: (0.63) la pista del bajo: su ENV y sus macros (la 9 se lee sin ella);
+                                                  * 11: (0.66) igual; la manera es sólo de cada acorde (la 10 pasa la de
+                                                  * su sección a sus acordes al leerse) */
 #define PB_ST_NARP 12u                           /* (0.60) las maneras en el registro (se usan PV_NARP) */
 _Static_assert(PV_NARP <= PB_ST_NARP, "las maneras caben en el registro");
 #define PB_ST_SAVED (OBJ_PROJECT0)
@@ -325,10 +327,11 @@ static int pb_store_get(uint32_t obj)
             memset(pb_strec.fig, 0, sizeof pb_strec.fig);
         memset(pb_strec.tb, 0, sizeof pb_strec.tb);
         pb_st_lh = pl_song_hash(&pb_strec.song);
-    } else if (pb_strec.ver < PB_ST_VER) {
+    } else if (pb_strec.ver < 10u) {               /* (0.66) la 10 es como la 11: abajo */
         if (!pb_store_old(n))
             return 0;
-    } else if (n != (int)sizeof pb_strec || pb_strec.ver != PB_ST_VER || pb_strec.size != sizeof(pv_song))
+    } else if (n != (int)sizeof pb_strec || (pb_strec.ver != PB_ST_VER && pb_strec.ver != 10u) ||
+               pb_strec.size != sizeof(pv_song))
         return 0;
     else
         pb_st_lh = pl_song_hash(&pb_strec.song);
@@ -379,6 +382,18 @@ static void pb_store_use(void)                   /* lo leído pasa a ser la canc
         memcpy(pb_arps, pb_strec.arp, sizeof pb_arps);
         for (i = 0; i < PV_NARP; i++)
             pb_arp_fix(&pb_arps[i]);
+        pb_arps[PB_AW_DEF] = PB_ARP0;            /* (0.66) «—», la fija */
+        pb_aw = PB_AW_DEF;
+        for (i = 0; i < pb.song.nprog; i++) {    /* (0.66) la manera de la sección pasa a sus acordes que la seguían
+                                                  * (salvo si es igual a la fija: entonces «—» suena igual) */
+            pv_prog *P = &pb.song.prog[i];
+            uint32_t w = PB_PW(P) % PV_NARP, c;
+            if (pb_strec.ver < 11u && memcmp(&pb_arps[w], &PB_ARP0, sizeof PB_ARP0))
+                for (c = 0; c < P->n; c++)
+                    if (!PB_CW(&P->ch[c]))
+                        P->ch[c].arp = (uint8_t)(P->ch[c].arp | (w + 1u));
+            P->arp &= 0xF0u;
+        }
         memcpy(pb_figs, pb_strec.fig, sizeof pb_figs);   /* (0.60) las líneas de bajo, dentro de los rangos */
         for (i = 0; i < PB_NFIG; i++) {
             uint32_t k;

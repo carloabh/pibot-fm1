@@ -3021,7 +3021,7 @@ static void pb_arp_preview(const pb_arpset *A, int32_t y0, int32_t h, uint32_t l
  * compás de la manera elegida y quién la usa. P2 detalle: lo de su modo, sobre el compás grande. (0.60) P3 líneas: la
  * otra grilla, las 8 líneas de bajo */
 /* la sección P usa la manera w (ln 0) o la línea de bajo ln (1..8); el acorde c, por su cuenta */
-static int pb_p_uses(const pv_prog *P, uint32_t w, uint32_t ln) { return ln ? PB_PL(P) == ln : PB_PW(P) == w; }
+static int pb_p_uses(const pv_prog *P, uint32_t w, uint32_t ln) { (void)w; return ln && PB_PL(P) == ln; }   /* (0.66) las maneras: sólo los acordes */
 static int pb_c_uses(const pv_chord *c, uint32_t w, uint32_t ln) { return ln ? PB_CL(c) == ln + 1u : PB_CW(c) == w + 1u; }
 static void pb_way_uses(uint32_t w, uint32_t ln, char *b)   /* "Verso, Coro · 2 acordes", o "sin usar" */
 {
@@ -3335,13 +3335,17 @@ static uint32_t pb_live_line(void)
 }
 static uint32_t pb_live_way(void)
 {
+    uint32_t w;
     if (pu.scr == PB_ARP)
         return pb_arow();
     if (pb.seq && !pb.seqnew) {
         const pv_prog *P = &pb.song.prog[pb.sprog];
-        return pb_way_of(pb.sprog, pb.csel >= 0 && pb.csel < (int8_t)P->n ? &P->ch[pb.csel] : 0);
-    }
-    return pb_way_of(pb.song.part[pb.part].prog, 0);
+        if (pb.csel >= 0 && pb.csel < (int8_t)P->n)
+            return pb_way_of(pb.sprog, &P->ch[pb.csel]);
+        w = pb_sec_way(pb.sprog, 0);
+    } else
+        w = pb_sec_way(pb.song.part[pb.part].prog, 0);   /* (0.66) sin acorde elegido: la más usada en la sección */
+    return w ? w - 1u : PB_AW_DEF;
 }
 
 static int pb_sel_held(void);
@@ -4359,12 +4363,13 @@ static void pb_legend0(uint32_t g, pb_slot *L)
             uint32_t u = pb_uses(pb.sprog);
             if (g == 1u) {
                 static char tq[2], tl[2];
-                tq[0] = (char)('A' + PB_PW(P) % PV_NARP);
+                uint32_t all, w = pb_sec_way(pb.sprog, &all);   /* (0.66) la de todos sus acordes, o «varias» */
+                tq[0] = w ? (char)('A' + w - 1u) : 0;
                 tq[1] = 0;
                 tl[0] = (char)('0' + PB_PL(P));
                 tl[1] = 0;
                 L[1] = (pb_slot){"Copiar", pu.bdup ? "sí" : "no", 0};
-                L[2] = (pb_slot){"Manera", tq, 0};   /* (0.50; 0.54: el mismo nombre que en ARP) */
+                L[2] = (pb_slot){"Manera", !all ? "varias" : w ? tq : "—", 0};   /* (0.50; 0.54: el nombre de ARP) */
                 L[3] = (pb_slot){"Bajo", PB_PL(P) ? tl : "nota", 0};   /* (0.60) su línea de bajo (ARP P3); (0.65) «nota» */
             }
             else if (g == 2u)
@@ -4384,18 +4389,12 @@ static void pb_legend0(uint32_t g, pb_slot *L)
             pb_cdeg(pb_seq_key(), &P->ch[c], v1);     /* (Port 40) el grado solo; y si suena */
             L[1] = (pb_slot){"Grado", v1, 0};
             L[2] = (pb_slot){"Suena", NC[pv_chord_nc(&P->ch[c])], 0};
-            {                                     /* (0.50) cómo se toca: "secc. B" o la suya */
-                static char tq[16];
+            {                                     /* (0.50) cómo se toca: A..H o (0.66) «—», la fija */
+                static char tq[2];
                 uint32_t a = PB_CW(&P->ch[c]);
-                if (a) {
-                    tq[0] = (char)('A' + (a - 1u) % PV_NARP);
-                    tq[1] = 0;
-                } else {
-                    strcpy(tq, "secc. ");
-                    tq[6] = (char)('A' + PB_PW(P) % PV_NARP);
-                    tq[7] = 0;
-                }
-                L[3] = (pb_slot){"Manera", tq, 0};
+                tq[0] = (char)('A' + (a ? a - 1u : 0u) % PV_NARP);
+                tq[1] = 0;
+                L[3] = (pb_slot){"Manera", a ? tq : "—", 0};
             }
         } else if (g == 2u) {
             static char tl[16];                   /* (0.60) su línea de bajo: "secc. 2", "nota" o la suya */
@@ -5143,8 +5142,11 @@ static void pb_seq_turn(uint32_t k, int32_t d, uint32_t g)
             pb_toast(b);
         } else if (g == 1u && k == 2u)
             pu.bdup = d > 0;
-        else if (g == 1u && k == 3u)              /* (0.50) cómo se tocan sus acordes: la manera A..H */
-            P->arp = (uint8_t)((P->arp & 0xF0u) | (uint32_t)clamp((int32_t)PB_PW(P) + d, 0, PV_NARP - 1));
+        else if (g == 1u && k == 3u) {            /* (0.66) la manera de todos sus acordes de una vez: «—» o A..H */
+            uint32_t w = (uint32_t)clamp((int32_t)pb_sec_way(pb.sprog, 0) + d, 0, PV_NARP), i;
+            for (i = 0; i < P->n; i++)
+                P->ch[i].arp = (uint8_t)((P->ch[i].arp & 0xF0u) | w);
+        }
         else if (g == 1u && k == 4u)              /* (0.60) su línea de bajo: ninguna o 1..8 */
             P->arp = (uint8_t)(PB_PW(P) | (uint32_t)clamp((int32_t)PB_PL(P) + d, 0, PB_NFIG) << 4);
         else if (g == 2u && k == 2u) {
@@ -5174,7 +5176,7 @@ static void pb_seq_turn(uint32_t k, int32_t d, uint32_t g)
                 C->inv = 0;
         } else if (g == 1u && k == 3u)            /* (Port 40) suena · sólo bajo · N.C. */
             pv_chord_set_nc(C, (int)clamp((int32_t)pv_chord_nc(C) + (d > 0 ? 1 : -1), PV_NC_ON, PV_NC_SIL));
-        else if (g == 1u && k == 4u)              /* (0.50) cómo se toca: el de su sección o una manera A..H */
+        else if (g == 1u && k == 4u)              /* (0.50) cómo se toca: (0.66) «—» o una manera A..H */
             C->arp = (uint8_t)((C->arp & 0xF0u) | (uint32_t)clamp((int32_t)PB_CW(C) + d, 0, PV_NARP));
         else if (g == 2u && k == 2u)
             pu.ckill = d > 0;

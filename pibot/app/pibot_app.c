@@ -244,7 +244,7 @@ static void pb_tk_press(pb_held_t *h)
         uint8_t mul = P->ch[i].mul;
         pb_chord(h->white, &P->ch[i]);
         P->ch[i].mul = mul;
-        P->ch[i].arp = 0;
+        P->ch[i].arp = (uint8_t)(i ? P->ch[i - 1u].arp & 0x0Fu : 0u);   /* (0.66) la manera del anterior */
     }
     h->rec = (int8_t)i;
     pb.csel = (int8_t)i;
@@ -270,7 +270,7 @@ static void pb_rec_write(pb_held_t *h)
             return;
         }
         pb_chord(h->white, &P->ch[P->n]);
-        P->ch[P->n].arp = 0;                 /* (0.50) el acorde nuevo sigue a su sección */
+        P->ch[P->n].arp = (uint8_t)(P->n ? P->ch[P->n - 1u].arp & 0x0Fu : 0u);   /* (0.66) la manera del anterior */
         h->rec = (int8_t)P->n++;
         pb.csel = (int8_t)(pb.rec == PB_REC_FIX ? h->rec : P->n);
     } else {
@@ -308,7 +308,10 @@ static const pb_arpset PB_ARP0 = {0, 3, 0, 1, 60, {{0, 0, 0, 0}, {35, 0, 0, 10},
                                                    {70, 0, 0, 15}}, 0};
 /* (0.49) las maneras de tocar de la canción (0.60: A..H): cada sección elige una y cada acorde la sigue o elige otra. pb_aw
  * es la que suena (la del último acorde que tocó el ARP); pb_as, esa */
-static pb_arpset pb_arps[PV_NARP];
+/* (0.66) y una más, la PB_AW_DEF: la de fábrica fija («—», bloque una vez), la de cada acorde que no elige A..H. No se
+ * edita (ARP recorre A..H) y se repone al leer una canción */
+#define PB_AW_DEF PV_NARP
+static pb_arpset pb_arps[PV_NARP + 1];
 static uint8_t pb_aw;
 #define pb_as (pb_arps[pb_aw])
 /* (0.60) las líneas de bajo de la canción (1..8): un compás en corcheas, grabado una vez (REC con el teclado en bajo,
@@ -322,9 +325,10 @@ static uint8_t pb_aw;
 #define PB_BF_HOLD 1u
 typedef struct pb_bfig_s { uint8_t len, st[8]; } pb_bfig;
 static pb_bfig pb_figs[PB_NFIG];
-#define PB_CW(c) ((uint32_t)(c)->arp & 15u)   /* el acorde: 0 la manera de su sección, 1..8 la suya */
+#define PB_CW(c) ((uint32_t)(c)->arp & 15u)   /* el acorde: 1..8 su manera A..H; 0 «—» (0.66; era la de su sección) */
 #define PB_CL(c) ((uint32_t)(c)->arp >> 4)    /* el acorde: 0 la línea de su sección, 1 ninguna, 2..9 la 1..8 */
-#define PB_PW(P) ((uint32_t)(P)->arp & 15u)   /* la sección: la manera, 0..7 */
+#define PB_PW(P) ((uint32_t)(P)->arp & 15u)   /* la sección: la manera, 0..7. (0.66) Ya no se usa: queda en 0; las
+                                               * canciones de antes la pasan a sus acordes al leerse */
 #define PB_PL(P) ((uint32_t)(P)->arp >> 4)    /* la sección: la línea, 0 ninguna, 1..8 */
 static uint8_t pb_al;                        /* la línea que suena (la del último acorde que tocó el ARP): 0 ninguna */
 static uint32_t pb_bf_code(int32_t d, int32_t a)
@@ -444,10 +448,28 @@ static int32_t pa_acc_of(const pb_arpset *A, uint32_t i)   /* accVel: la fuerza 
     return (a == 1u ? i == 0u : i % a == 0u) ? 100 : 68;
 }
 static int32_t pa_acc(uint32_t i) { return pa_acc_of(&pb_as, i); }
-/* (0.50) la manera de un acorde de la sección prog: la suya (1..8 = A..H) o, en 0, la de su sección */
+/* (0.50) la manera de un acorde: la suya (1..8 = A..H) o, en 0, (0.66) la fija «—» (PB_AW_DEF). Antes, en 0, la de su
+ * sección (prog queda por eso) */
 static uint32_t pb_way_of(uint32_t prog, const pv_chord *c)
 {
-    return c && PB_CW(c) ? (PB_CW(c) - 1u) % PV_NARP : PB_PW(&pb.song.prog[prog % PV_MAX_PROGS]) % PV_NARP;
+    (void)prog;
+    return c && PB_CW(c) ? (PB_CW(c) - 1u) % PV_NARP : PB_AW_DEF;
+}
+/* (0.66) la manera más usada por los acordes de la sección (0 «—», 1..8 A..H; empate: la primera); *all: todos usan esa */
+static uint32_t pb_sec_way(uint32_t prog, uint32_t *all)
+{
+    const pv_prog *P = &pb.song.prog[prog % PV_MAX_PROGS];
+    uint32_t cnt[PV_NARP + 1u], i, best = 0;
+    for (i = 0; i <= PV_NARP; i++)
+        cnt[i] = 0;
+    for (i = 0; i < P->n; i++)
+        cnt[PB_CW(&P->ch[i]) % (PV_NARP + 1u)]++;
+    for (i = 1; i <= PV_NARP; i++)
+        if (cnt[i] > cnt[best])
+            best = i;
+    if (all)
+        *all = cnt[best] == P->n;
+    return best;
 }
 /* (0.60) la línea de bajo de ese acorde: la suya o, en 0, la de su sección. 0 «nota» (la grave sostenida, 0.65), 1..8 */
 static uint32_t pb_line_of(uint32_t prog, const pv_chord *c)
@@ -2000,9 +2022,10 @@ static void pibot_boot(void)
     song.g[G_BPM] = pb.song.bpm;
     {
         uint32_t i;
-        for (i = 0; i < PV_NARP; i++)
+        for (i = 0; i <= PV_NARP; i++)
             pb_arps[i] = PB_ARP0;
-        pb_aw = pb_al = 0;
+        pb_aw = PB_AW_DEF;
+        pb_al = 0;
     }
     pa.rnd = 0x1234567u;
     pb_fx_from_g();

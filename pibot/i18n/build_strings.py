@@ -26,7 +26,8 @@ add({'Parte':'Part','Sección':'Section','Acorde':'Chord','Elige':'Pick','Gira':
 'Escala fija':'Scale lock','Canal acordes':'Chord channel','Canal melodía':'Melody channel','Octava melodía':'Melody octave','Octava de melodía':'Melody octave',
 'Arte al tocar':'Art while playing','Metrónomo':'Metronome','Transponer':'Transpose','Al terminar':'At the end'})
 # --- valores ---
-add({'el bajo va con su línea (SEQ Bajo, ARP P3)':'the bass follows its line (SEQ Bass, ARP P3)','secc. n.':'sect. n.',
+add({'varias':'mixed',
+'el bajo va con su línea (SEQ Bajo, ARP P3)':'the bass follows its line (SEQ Bass, ARP P3)','secc. n.':'sect. n.',
 'sí':'yes','no':'no','off':'off','abierto':'open','cerrado':'closed','bajos':'low','altos':'high','banda':'band','pasa bajos':'low-pass','pasa altos':'high-pass',
 'pasa banda':'band-pass','mayor':'major','menor':'minor','dórico':'dorian','frigio':'phrygian','lidio':'lydian','mixol.':'mixol.','seno':'sine','triáng.':'tri.',
 'sierra':'saw','cuadr.':'square','aleat.':'random','corte':'cutoff','afinación':'pitch','paneo':'pan','eco':'echo','espacio':'space','libre':'free',

@@ -1667,3 +1667,22 @@ de progresiones no servía a eso.
 - GLO «acerca de» decía «v?» en el FM-1: el firmware del aparato (`tools/build.py`) nunca recibió `PIBOT_VERSION`;
   sólo el simulador la recibía. Ahora el aparato la toma de `pibot/VERSION`, como el simulador. Llega con la próxima
   versión.
+
+## 0.66: la manera es de cada acorde; «—» es bloque una vez
+Paso 2 de las ideas de Carlo: sacar la manera de la sección.
+- **Cada acorde elige su manera: «—» o A..H.** «—» es fija, bloque una vez (la de fábrica), y no se edita: no ocupa
+  ninguna de las ocho. Antes, un acorde sin manera propia seguía la de su sección.
+- **SEQ, la sección, K3 «Manera» cambia todos sus acordes de una vez** (el gesto para «aplicar a toda la sección»).
+  Dice la manera si todos la comparten y «varias» si no; girar desde «varias» parte de la más usada.
+- **Un acorde nuevo (REC) toma la manera del anterior**, así una sección en B sigue en B al agregar acordes. En REC
+  TIEMPO, igual dentro de la toma.
+- **Con la canción detenida, fuera de SEQ y ARP**, la tecla suena con la manera más usada en la sección de la parte
+  elegida (antes: la de la sección).
+- **ARP:** la franja de color y «quién la usa» cuentan sólo los acordes.
+- **Guardado versión 11** (mismo tamaño que la 10). Al leer una de la 10 o anterior, la manera de cada sección pasa a
+  sus acordes que la seguían, salvo que sea igual a la de fábrica (entonces «—» suena igual). La canción suena como
+  antes.
+- Pruebas: SEQ K3 en la sección pone C en todos sus acordes y suenan con C; un acorde distinto da «varias»; desde
+  «varias», −3 vuelve todo a «—»; al tocar, los acordes sin manera suenan con «—»; una canción de la versión 10 con
+  la sección en B (cambiada) pasa B a sus acordes, y en A (de fábrica) los deja en «—».
+- Versión 0.66.
