@@ -296,15 +296,16 @@ static void pb_rec_rewrite(const pb_held_t *h)
 }
 
 /* ------------------------------------------------------------------ ARP --- */
-/* el arpegiador del prototipo (arpRun, hit, strum, arpNote): cómo suena el acorde, de la canción, del generador y, con
+/* el arpegiador del prototipo (arpRun, hit, strum, arpNote): cómo suena el acorde, de la canción y, con
  * la canción detenida y un modo que pulsa, de la blanca que mantienes. Modos: 0 bloque, 1 rasgueo, 2 arriba, 3 abajo,
  * 4 arriba-abajo, 5 azar. Bloque y rasgueo tocan el acorde una vez y lo sostienen, o lo repiten (rep: cada cuánto);
  * los demás pulsan al paso (rate). Detalle por modo (x[modo][0..3]): acento o velocidad del rasgueo o densidad, bajo o
  * dirección, swing, humano. El grupo de arriba (pool) son las notas del acorde menos el bajo, en rango octavas; el bajo
- * suena aparte, sostenido (no, sí, una octava abajo) */
+ * suena aparte, sostenido. (0.65) El x[modo][1] de los modos que no son rasgueo era el bajo (no, sí, −8va): ya no se
+ * usa (el bajo es la línea de bajo, «nota» por defecto) y queda en 0 */
 typedef struct { uint8_t mode, rate, rep, range, gate, x[6][4], rhy; } pb_arpset;   /* (0.49) rhy: el ritmo de Repite */
-static const pb_arpset PB_ARP0 = {0, 3, 0, 1, 60, {{0, 1, 0, 0}, {35, 0, 0, 10}, {1, 1, 0, 0}, {1, 1, 0, 0}, {1, 1, 0, 0},
-                                                   {70, 1, 0, 15}}, 0};
+static const pb_arpset PB_ARP0 = {0, 3, 0, 1, 60, {{0, 0, 0, 0}, {35, 0, 0, 10}, {1, 0, 0, 0}, {1, 0, 0, 0}, {1, 0, 0, 0},
+                                                   {70, 0, 0, 15}}, 0};
 /* (0.49) las maneras de tocar de la canción (0.60: A..H): cada sección elige una y cada acorde la sigue o elige otra. pb_aw
  * es la que suena (la del último acorde que tocó el ARP); pb_as, esa */
 static pb_arpset pb_arps[PV_NARP];
@@ -385,7 +386,7 @@ static uint32_t pb_btrk(void) { return pb_bsep ? PB_BASS_TRK : PB_CHORD_TRK; }
 static uint32_t pb_dyn = 100u;
 static struct {
     uint8_t cur[PV_MAX_NOTES + 1], n;        /* el acorde que se arpegia: cur[0] el bajo */
-    uint8_t live;                            /* lo puso el teclado (no la canción ni el generador) */
+    uint8_t live;                            /* lo puso el teclado (no la canción) */
     uint8_t bass;                            /* el bajo sostenido que suena (0: ninguno) */
     uint8_t hold[32], nhold;                 /* lo sostenido hasta el próximo acorde */
     uint16_t holdid[32];
@@ -448,7 +449,7 @@ static uint32_t pb_way_of(uint32_t prog, const pv_chord *c)
 {
     return c && PB_CW(c) ? (PB_CW(c) - 1u) % PV_NARP : PB_PW(&pb.song.prog[prog % PV_MAX_PROGS]) % PV_NARP;
 }
-/* (0.60) la línea de bajo de ese acorde: la suya o, en 0, la de su sección. 0 ninguna, 1..8 */
+/* (0.60) la línea de bajo de ese acorde: la suya o, en 0, la de su sección. 0 «nota» (la grave sostenida, 0.65), 1..8 */
 static uint32_t pb_line_of(uint32_t prog, const pv_chord *c)
 {
     uint32_t l = c && PB_CL(c) ? PB_CL(c) - 1u : PB_PL(&pb.song.prog[prog % PV_MAX_PROGS]);
@@ -639,12 +640,14 @@ static void pa_fig_sync(uint32_t pos)
     pa.ffirst = 1;
     pa.funtil = 0;
 }
-static void pa_bass(void)                    /* el bajo sostenido, el que pide el modo (no en rasgueo) */
+/* el bajo sostenido (no en rasgueo, que lo toca en su barrida). (0.65) Es la línea de bajo por defecto, «nota»: la
+ * nota grave del acorde (con inversión, la de la inversión) en cada acorde sin línea. Ya no depende de la manera (su
+ * ajuste «Bajo»: no, sí, −8va, se quitó). (0.60) Con línea de bajo (la toca pa_block) o en la toma: no */
+static void pa_bass(void)
 {
-    uint32_t b = 0, x = pb_as.x[pb_as.mode][1];
-    /* (Port 40) N.C. sólo bajo: el bajo suena siempre. (0.60) Con línea de bajo (la toca pa_block) o en la toma: no */
-    if (pb_as.mode != 1u && pa.n && (x || pa.n == 1u) && !pb_bt.on && !pa_fig())
-        b = pa.cur[0] - (x == 2u && pa.cur[0] >= 12u ? 12u : 0u);
+    uint32_t b = 0;
+    if (pb_as.mode != 1u && pa.n && !pb_bt.on && !pa_fig())
+        b = pa.cur[0];
     if (b == pa.bass)
         return;
     if (pa.bass && pa.own[pa.bass] == 0xFFFFu)
@@ -681,7 +684,7 @@ static void pa_stop(void)
     pa_release();
     pa.n = pa.live = 0;
 }
-/* un acorde nuevo (la canción, el generador, la tecla): suelta el anterior y lo toca como pide el modo */
+/* un acorde nuevo (la canción, la tecla): suelta el anterior y lo toca como pide el modo */
 static void pb_lfo_retrig(uint32_t mel);
 static void pb_lfo_play(void);
 static void pa_chord(const uint8_t *ns, uint32_t n, uint32_t live)
@@ -1586,7 +1589,7 @@ static void pb_aud_block(uint32_t n)
     }
 }
 
-/* PLAY y STOP desde πbot (cargar una canción, el generador): para ya, y no vuelve a arrancar hasta que Skiff haya parado
+/* PLAY y STOP desde πbot (cargar una canción): para ya, y no vuelve a arrancar hasta que Skiff haya parado
  * (transport_req se atiende después; sin esto pb_transport arrancaría de nuevo con song.playing todavía en 1) */
 static void pb_stop_now(void)
 {
@@ -1602,149 +1605,20 @@ static void pb_stop_now(void)
     pb_tk_end();                             /* (0.52) la toma de REC TIEMPO se cierra ya (antes de deshacer, cargar…) */
 }
 
-/* el generador (SAVE P3, genPreview del prototipo): la progresión generada en loop, con un ritmo del estilo; PLAY la
- * prende y la apaga. Toca en la tonalidad de la parte elegida */
-static const uint8_t PB_GEN_DRUM[] = {1, 2, 3, 4, 5, 7, 7, 6, 8, 9, 10};   /* rap con rap, jazz con jazz… */
-static struct {
-    pv_chord ch[8], nat[8];                  /* lo generado; nat: las duraciones del estilo (para volver a "estilo") */
-    uint8_t n, style, bars, drums;
-    uint16_t seed;
-    uint8_t on, i;                           /* sonando: el acorde */
-    uint16_t pos, dpos, st[9];               /* semicorchea en el acorde / en el loop; dónde empieza cada acorde */
-    uint32_t acc;
-    pv_voice_state vs;
-    uint8_t up[PV_MAX_NOTES + 1], nup;
-} pb_gen;
-
 /* (0.60) también con una línea de bajo: el ARP toca la blanca para que la línea suene */
-static int pb_live_arp_ok(void) { return (pb_arp_pulsed() || pa_fig()) && !pb.playing && !pb_gen.on; }
+static int pb_live_arp_ok(void) { return (pb_arp_pulsed() || pa_fig()) && !pb.playing; }
 static void pb_aw_live(void)                 /* (0.50) con la canción detenida, la manera del contexto */
 {
-    if (!pb.playing && !pb_gen.on) {
+    if (!pb.playing) {
         pb_aw = (uint8_t)pb_live_way();
         pb_al = (uint8_t)pb_live_line();     /* (0.60) y su línea de bajo */
     }
 }
-static void pb_gen_layout(void) { pv_layout(pb_meter(), 16, pb_gen.ch, pb_gen.n, pb_gen.st); }   /* (0.49) la de la parte elegida */
-static uint32_t pb_gen_ds(void)
-{
-    uint32_t d = pb_gen.style < sizeof PB_GEN_DRUM ? PB_GEN_DRUM[pb_gen.style] : 1u;
-    return pv_drum_avail((int)d, pb_meter()) ? d : 9u;   /* rap no existe en 3/4 ni 6/8: neo soul */
-}
-static void pb_gen_notes_off(void)
-{
-    uint32_t i;
-    if (!pa.live)
-        pa_stop();
-    pb_gen.nup = 0;
-    for (i = 0; i < PV_NDV; i++)
-        if (pb.dr[i]) {
-            trk_note_off(&trk[PB_DRUM_TRK], PB_GM[i]);
-            pb.dr[i] = 0;
-        }
-}
-static void pb_gen_stop(void)
-{
-    if (!pb_gen.on)
-        return;
-    pb_gen.on = 0;
-    pb_gen_notes_off();
-}
-static void pb_gen_start(void)
-{
-    pb_stop_now();
-    pb_gen_notes_off();
-    pb_gen_layout();
-    pb_gen.i = 0;
-    pb_gen.pos = pb_gen.dpos = 0;
-    pb_gen.vs.nup = 0;
-    pb_gen.acc = beat_samples() / 4u;
-    pb_gen.on = pb_gen.n != 0;
-}
-/* recalcula (step 0) o pasa a la siguiente / la anterior (step ±1), saltando las que suenan igual que la que estaba */
-static void pb_gen_run(int step)
-{
-    static const uint8_t BARS[5] = {0, 2, 4, 6, 8};
-    pv_chord before[8];
-    uint32_t bn = pb_gen.n, t, i;
-    memcpy(before, pb_gen.ch, sizeof before);
-    for (t = 0; t < 20u; t++) {
-        if (step)
-            pb_gen.seed = (uint16_t)((pb_gen.seed + 10000 + step) % 10000);
-        pb_gen.n = (uint8_t)pv_generate_auto(pb_gen.style, pb_gen.seed, pb_gen.ch);
-        for (i = 0; i < pb_gen.n; i++)
-            pb_gen.nat[i] = pb_gen.ch[i];
-        if (BARS[pb_gen.bars % 5u])
-            pv_gen_fit(pb_gen.ch, pb_gen.n, BARS[pb_gen.bars % 5u]);
-        if (!step || !bn || bn != pb_gen.n || memcmp(before, pb_gen.ch, pb_gen.n * sizeof(pv_chord)))
-            break;
-    }
-    pb_gen_layout();
-}
-static void pb_gen_fit(void)                 /* el largo (K3): las duraciones del estilo, estiradas a 2–8 compases */
-{
-    static const uint8_t BARS[5] = {0, 2, 4, 6, 8};
-    uint32_t i;
-    for (i = 0; i < pb_gen.n; i++)
-        pb_gen.ch[i].mul = pb_gen.nat[i].mul;
-    if (BARS[pb_gen.bars % 5u])
-        pv_gen_fit(pb_gen.ch, pb_gen.n, BARS[pb_gen.bars % 5u]);
-    pb_gen_layout();
-}
-static void pb_gen_block(uint32_t n)
-{
-    uint32_t s16 = beat_samples() / 4u;
-    if (!pb_gen.on)
-        return;
-    if (pb.playing) {                        /* la canción manda */
-        pb_gen_stop();
-        return;
-    }
-    pb_gen.acc += n;
-    while (pb_gen.on && pb_gen.acc >= s16) {
-        uint32_t v, L = pb_gen.st[pb_gen.n];
-        pb_gen.acc -= s16;
-        for (v = 0; v < PV_NDV; v++)
-            if (pb.dr[v]) {
-                trk_note_off(&trk[PB_DRUM_TRK], PB_GM[v]);
-                pb.dr[v] = 0;
-            }
-        if (pb_gen.pos >= pb_gen.st[pb_gen.i + 1u] - pb_gen.st[pb_gen.i]) {
-            pb_gen.pos = 0;
-            pb_gen.i = (uint8_t)((pb_gen.i + 1u) % pb_gen.n);
-        }
-        if (pb_gen.pos == 0u) {              /* acorde nuevo: suelta el anterior, toca el nuevo */
-            pv_key K = pb.song.part[pb.part].key;
-            pb_gen.nup = (uint8_t)pv_voice(K, &pb_gen.ch[pb_gen.i], &pb_gen.vs, pb_gen.up);
-            pb_aw = (uint8_t)pb_live_way();  /* (0.50) */
-            pb_al = (uint8_t)pb_live_line(); /* (0.60) */
-            pa_fk_set(K, &pb_gen.ch[pb_gen.i]);   /* (0.60) */
-            pa_chord(pb_gen.up, pb_gen.nup, 0);
-            pb.chords++;
-        }
-        if (pb_gen.drums && L) {
-            uint8_t vel[PV_NDV];
-            uint32_t lp = pb_gen.dpos % L, ds = pb_gen_ds();
-            pb_drum_kit(ds);
-            int m = pv_drum_hits_m((int)ds, pb_gen.seed % 4u, 0, pb_meter(), (int)lp, (int)L, 0, lp == 0u, vel);
-            for (v = 0; v < PV_NDV; v++)
-                if (m & (1 << v)) {
-                    trk_note_on(&trk[PB_DRUM_TRK], PB_GM[v], vel[v]);
-                    pb.dr[v] = 1;
-                    pb.hits++;
-                }
-        }
-        pb_gen.pos++;
-        pb_gen.dpos++;
-    }
-}
-
-/* pánico (SEL + PLAY): todo en silencio, la canción, el generador, la audición y el teclado */
+/* pánico (SEL + PLAY): todo en silencio, la canción, la audición y el teclado */
 static void pb_panic(void)
 {
     uint32_t t, n;
     pb_stop_now();
-    pb_gen_stop();
     pb_aud.on = 0;
     pb_keys_off();
     pb.pedal = pb.ped_tonic = 0;
@@ -2083,7 +1957,6 @@ static void pibot_block(uint32_t n)
     pb_transport(n);
     pl_block(n);                             /* (Port 30) */
     pb_aud_block(n);
-    pb_gen_block(n);
     pb_keys();
     pb_keys_time(n);
     pa_block(n);
@@ -2125,7 +1998,6 @@ static void pibot_boot(void)
     host_drums(&trk[PB_DRUM_TRK]);
     trk[PB_DRUM_TRK].p[P_LEVEL] = PB_LV_DRUM;
     song.g[G_BPM] = pb.song.bpm;
-    pb_gen.drums = 1;
     {
         uint32_t i;
         for (i = 0; i < PV_NARP; i++)

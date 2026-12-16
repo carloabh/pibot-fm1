@@ -84,7 +84,7 @@ CPU2 = os.environ.get("FELUCCA_CPU2") != "0"
 # (antes que build/gen); el núcleo (pibot/core) se compila aparte y se enlaza; el paquete es build/pibot.fwsc
 PIBOT = os.environ.get("PIBOT") == "1"
 PIBOT_GEN = OUT / "pibot-gen"
-PIBOT_CORE = ("pivot_core", "pivot_gen", "pivot_drum")
+PIBOT_CORE = ("pivot_core", "pivot_drum")   # (0.65) sin pivot_gen: el generador se quitó del firmware
 
 
 def toolchain():

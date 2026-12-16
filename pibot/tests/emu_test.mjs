@@ -598,7 +598,7 @@ turn(EN.K1, 1);
 tap(HOMEB);
 check("HOME en GLO: vuelve a la canción", ex.web_pb_scr() === 0);
 
-// ---- SAVE: canciones de fábrica, plantillas, generador
+// ---- SAVE: canciones, plantillas ((0.65) sin generador)
 const SAVEB = 7;
 tap(SAVEB);
 check("SAVE: abre canciones", ex.web_pb_scr() === 6 && ex.web_pb_spage() === 0);
@@ -625,18 +625,10 @@ const nBefore = ex.web_pb_npart();
 tap(BB.OCTUP);
 check("OCT+: aplica la plantilla", ex.web_pb_scr() === 0 && cstr(ex.web_pb_toast()).startsWith("plantilla "), `${nBefore} → ${ex.web_pb_npart()} partes · ${cstr(ex.web_pb_toast())}`);
 tap(SAVEB); tap(SAVEB); tap(SAVEB);
-check("SAVE tres veces: el generador, con una progresión", ex.web_pb_spage() === 2 && ex.web_pb_gen_n() > 1, `${ex.web_pb_gen_n()} acordes`);
-const gs0 = ex.web_pb_gen_seed(), gc0 = ex.web_pb_chords();
-turn(EN.K1, 1);
-render(1500);
-check("generador K1: otra, y suena en loop", ex.web_pb_gen_seed() !== gs0 && ex.web_pb_gen_on() === 1 && ex.web_pb_chords() > gc0, `#${ex.web_pb_gen_seed()}`);
-png("26-generador");
-ex.web_buttons(1 << B.PLAY); render(60); ex.web_buttons(0); render(60);
-check("PLAY en el generador: lo apaga", ex.web_pb_gen_on() === 0);
+check("(0.65) SAVE tiene 2 páginas: la tercera vuelta es canciones", ex.web_pb_spage() === 0, `${ex.web_pb_spage()}`);
+tap(HOMEB);
 const npg = ex.web_pb_npart();
-tap(BB.OCTUP);
-check("OCT+: lo generado va a la canción como parte nueva", ex.web_pb_npart() === npg + 1 && ex.web_pb_scr() === 0, cstr(ex.web_pb_toast()));
-png("27-generada");
+check("(0.65) una parte de prueba (I vi IV V) tras la elegida, en lugar de la del generador", ex.web_pb_test_part() >= 0 && ex.web_pb_npart() === npg + 1);
 
 // ---- SEL: un toque cambia el teclado (acordes ↔ melodía); mantenido es SHIFT
 tap(BB.SEL);
@@ -1252,7 +1244,7 @@ check("ARP K2 atrás: bloque otra vez", ex.web_pb_arp(0) === 0);
     check("0.60: SEQ, la sección, grupo 2 K4 «Bajo»: la línea 1", ex.web_pb_prog_line(sq) === 1 && seenTexts().includes("Bajo"), `${ex.web_pb_prog_line(sq)}`);
     for (let i = 0; i < 30 && ex.web_pb_csel() !== 0; i++) turn(EN.K1, 1);
     turn(0, 1); turn(EN.K3, 1);
-    check("0.60: SEQ, un acorde, grupo 3 K3 «Bajo»: no", ex.web_pb_pc_line(sq, 0) === 1 && seenTexts().includes("Bajo"), `${ex.web_pb_pc_line(sq, 0)}`);
+    check("0.60: SEQ, un acorde, grupo 3 K3 «Bajo»: (0.65) nota", ex.web_pb_pc_line(sq, 0) === 1 && seenTexts().includes("Bajo"), `${ex.web_pb_pc_line(sq, 0)}`);
     png("38e-seq-linea");
     ex.web_buttons(1 << B.PLAY); render(60); ex.web_buttons(0);
     const ls = new Set(); for (let i = 0; i < 100; i++) { render(40); const k = ex.web_pb_pl_idx(), f = ex.web_pb_fnote(); if (k !== 255) ls.add(`${k}:${(f & 255) ? "L" : (f >>> 24) ? "S" : "-"}`); }
@@ -1724,12 +1716,6 @@ render(4000);
   selTap(PB.REC);
   check("LOOP: … y se deshace", JSON.stringify(notes(TOMA, 0, 0)) === t00);
   goScr(0); for (let i = 0; i < 8 && ex.web_pb_row() !== 0; i++) slow(EN.K1, -1);
-  tap(PB.SAVE); for (let i = 0; i < 3 && ex.web_pb_spage() !== 2; i++) tap(PB.SAVE);
-  tap(PB.OCTU); render(100);
-  check("LOOP: insertar una parte tras la 1 (generador): las tomas de después suben una", ex.web_pb_npart() === 5 && JSON.stringify(notes(TOMA, 4, 0)) === t30 && JSON.stringify(notes(TOMA, 3, 1)) === t21 && JSON.stringify(notes(TOMA, 0, 0)) === t00,
-        `${ex.web_pb_npart()} ${ex.web_pl_slot(TOMA, 4, 0)} ${ex.web_pl_slot(TOMA, 3, 1)}`);
-  selTap(PB.REC); tap(PB.HOME);
-  check("LOOP: … y se deshace", ex.web_pb_npart() === 4 && JSON.stringify(notes(TOMA, 3, 0)) === t30);
   ex.web_pl_put(GAJO, 2, 0, 4 | 1 << 4, 0, 24, 64);                       // un gajo en el Puente
   const g1 = JSON.stringify(notes(GAJO, 1, 0)), g2 = JSON.stringify(notes(GAJO, 2, 0));
   goScr(0); for (let i = 0; i < 8 && ex.web_pb_row() !== 0; i++) slow(EN.K1, -1);
@@ -2031,6 +2017,23 @@ render(4000);
   check("0.57: las barras de SELECT van de borde a borde (x 4 y 234)", px(4, 205) !== BG && px(234, 205) !== BG && px(60, 205) !== BG, `${px(4, 205).toString(16)} ${px(234, 205).toString(16)}`);
   png("57-select-barras");
   turn(0, -1); render(3000); tap(HOMEB);
+}
+
+// ---- (0.65) el bajo «nota»: la nota grave sostenida en cada acorde sin línea, sin depender de la manera; ARP detalle
+// sin «Bajo»; SEQ dice «nota»
+{
+  ex.web_pb_set_mel(0); tap(HOMEB); render(100);
+  tap(10); let good = 0, bad = 0;                                    // PLAY: la canción con sus maneras de fábrica
+  for (let i = 0; i < 300; i++) { render(10); const f = ex.web_pb_fnote(), cur = f >> 8 & 255, bs = f >>> 24; if (ex.web_pb_way(ex.web_pb_aw(), 0) !== 1 && cur) { if (bs === cur) good++; else bad++; } }
+  tap(10); render(300);
+  check("0.65: con PLAY, cada acorde sin línea lleva su nota grave sostenida", good > 50 && bad <= 3, `${good} bien, ${bad} mal`);
+  check("0.65: al parar, el bajo se calla", (ex.web_pb_fnote() >>> 24) === 0);
+  tap(ARPB); for (let i = 0; i < 3 && ex.web_pb_arp(5) !== 1; i++) tap(ARPB);
+  turn(EN.K1, -12); render(100);
+  const tx = seenTexts();
+  check("0.65: ARP detalle (bloque): Acento y Swing, sin «Bajo»", ex.web_pb_arp(5) === 1 && tx.includes("Acento") && tx.includes("Swing") && !tx.includes("Bajo"), tx.slice(-10).join("|"));
+  png("65-arp-detalle-sin-bajo");
+  tap(HOMEB);
 }
 
 if (process.env.PB_CUTS) { const c = []; for (let i = 0; ex.web_pb_clipped(i); i++) c.push(cstr(ex.web_pb_clipped(i))); console.log("CORTES\n" + c.join("\n")); }

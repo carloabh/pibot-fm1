@@ -26,7 +26,8 @@ add({'Parte':'Part','Sección':'Section','Acorde':'Chord','Elige':'Pick','Gira':
 'Escala fija':'Scale lock','Canal acordes':'Chord channel','Canal melodía':'Melody channel','Octava melodía':'Melody octave','Octava de melodía':'Melody octave',
 'Arte al tocar':'Art while playing','Metrónomo':'Metronome','Transponer':'Transpose','Al terminar':'At the end'})
 # --- valores ---
-add({'sí':'yes','no':'no','off':'off','abierto':'open','cerrado':'closed','bajos':'low','altos':'high','banda':'band','pasa bajos':'low-pass','pasa altos':'high-pass',
+add({'el bajo va con su línea (SEQ Bajo, ARP P3)':'the bass follows its line (SEQ Bass, ARP P3)','secc. n.':'sect. n.',
+'sí':'yes','no':'no','off':'off','abierto':'open','cerrado':'closed','bajos':'low','altos':'high','banda':'band','pasa bajos':'low-pass','pasa altos':'high-pass',
 'pasa banda':'band-pass','mayor':'major','menor':'minor','dórico':'dorian','frigio':'phrygian','lidio':'lydian','mixol.':'mixol.','seno':'sine','triáng.':'tri.',
 'sierra':'saw','cuadr.':'square','aleat.':'random','corte':'cutoff','afinación':'pitch','paneo':'pan','eco':'echo','espacio':'space','libre':'free',
 'compás':'bar','acorde':'chord','nota':'note','nunca':'never','en vivo':'live','siempre':'always','pop':'pop','clásico':'classic','antes':'before',
@@ -123,7 +124,7 @@ add({  # (Port 37) GLO P3 primeros pasos y el comienzo limpio
 'PLAY: escucha la canción':'PLAY: hear the song',
 'HOME, en +: OCT+ agrega una sección':'HOME, on +: OCT+ adds a section','pasos':'steps',
 'HOME K3: la tonalidad de la sección':'HOME K3: the section\'s key',
-'SAVE P2 plantillas · P3 generador':'SAVE P2 templates · P3 generator',
+'SAVE P2 plantillas de estructura':'SAVE P2 structure templates',
 'EDIT el sonido · FX los efectos':'EDIT the sound · FX the effects',
 })
 T = [

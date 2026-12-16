@@ -765,9 +765,6 @@ EXPORT uint32_t web_pb_end_stop(void) { return pb.song.end_stop; }
 EXPORT uint32_t web_pb_click(void) { return pb.metro | pb.countin << 1 | pb.cin_run << 3 | pb.playing << 4; }   /* (πbot) GLO */
 EXPORT uint32_t web_pb_gpage(void) { return pu.gpage; }
 EXPORT uint32_t web_pb_spage(void) { return pu.spage; }   /* (πbot) SAVE */
-EXPORT uint32_t web_pb_gen_n(void) { return pb_gen.n; }
-EXPORT uint32_t web_pb_gen_on(void) { return pb_gen.on; }
-EXPORT uint32_t web_pb_gen_seed(void) { return pb_gen.seed; }
 EXPORT const char *web_pb_song_name(void) { return pb.song.name; }
 EXPORT uint32_t web_pb_mel(void) { return pb.mel; }   /* (πbot) SEL */
 EXPORT uint32_t web_pb_melnote(uint32_t k) { return pb.melnote[k % 27u]; }   /* (πbot 0.59) la nota que suena por tecla */
@@ -863,6 +860,31 @@ EXPORT uint32_t web_pb_factory(uint32_t i)   /* (πbot) las pruebas: carga la ca
     song.g[G_BPM] = pb.song.bpm;
     pb.part = 0;
     return 1;
+}
+/* (πbot, 0.65) las pruebas: una parte nueva tras la elegida con I vi IV V, un compás cada uno (lo que hacía el
+ * generador antes de quitarse); queda elegida. Devuelve la parte, o -1 */
+EXPORT int32_t web_pb_test_part(void)
+{
+    static const uint8_t D[4] = {0, 5, 3, 4}, Q[4] = {PV_Q_MAJ, PV_Q_MIN, PV_Q_MAJ, PV_Q_MAJ};
+    int p = pv_prog_add(&pb.song, 1), a;
+    uint32_t i;
+    if (p < 0)
+        return -1;
+    pb.song.prog[p].meter = (uint8_t)pb_meter();
+    for (i = 0; i < 4u; i++) {
+        pv_chord c = {0};
+        c.deg = D[i];
+        c.qual = Q[i];
+        c.mul = 4;
+        pb.song.prog[p].ch[i] = c;
+    }
+    pb.song.prog[p].n = 4;
+    a = pv_part_add(&pb.song, p, pb.song.part[pb.part].key, pb.part + 1);
+    if (a < 0)
+        return -1;
+    pl_part_ins((uint32_t)a);
+    pb.part = (uint8_t)a;
+    return a;
 }
 EXPORT void web_pb_snd_set(uint32_t dest, uint32_t fam, uint32_t var)   /* (πbot) las pruebas: el sonido */
 {

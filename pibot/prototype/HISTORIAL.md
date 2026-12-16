@@ -1643,3 +1643,22 @@ el atajo para capturar una idea que estaba pendiente.
   la 3 TIEMPO; la 1 avanza; soltar sin tecla no cambia nada; desde HOME, la 4 graba en LOOP y la 5 arma la toma del
   bajo y apaga el REC del loop. Las pruebas de REC FIJO y REC TIEMPO usan la lista en vez de K4. Capturas 18a, 18c, 18d.
 - Versión 0.64.
+
+## 0.65: sin generador; el bajo por defecto es la nota grave del acorde
+Ideas de Carlo (evaluadas juntas, primer paso del orden acordado). πbot es para capturar ideas propias; el generador
+de progresiones no servía a eso.
+- **Se quitó el generador (SAVE P3).** SAVE tiene dos páginas: canciones y plantillas. El firmware y el simulador ya
+  no compilan `core/pivot_gen.c`; el archivo y sus pruebas siguen en `core/` porque el prototipo congelado los usa
+  (el núcleo no cambió). La ayuda de GLO «primeros pasos» dice «SAVE P2 plantillas de estructura».
+- **La línea de bajo por defecto, «nota»:** cada acorde sin línea toca su nota grave sostenida (con inversión, la de
+  la inversión: C/E toca E). Es lo que ya sonaba sin línea, con el «Bajo» de la manera en «sí»; ahora no depende de
+  la manera. En SEQ, el «Bajo» de la sección dice «nota» (antes «no») y el del acorde «nota» o «secc. n.» (antes
+  «no» y «secc. no»). Las líneas 1–8 siguen igual. Rasgueo sigue tocando el bajo dentro de su barrida.
+- **Se quitó el «Bajo» de la manera (ARP detalle, K3: no, sí, −8va).** La perilla queda libre («—») y la ayuda dice
+  que el bajo va con su línea. Se pierden «no» (una manera sin bajo) y «−8va». Los guardados viejos se leen igual; lo
+  que tenían ahí se ignora.
+- Pruebas: SAVE da la vuelta en dos páginas; con PLAY cada acorde sin línea lleva su grave sostenida y al parar se
+  calla; ARP detalle muestra Acento y Swing, sin «Bajo». Las pruebas que usaban la parte del generador usan una parte
+  de prueba I vi IV V (`web_pb_test_part`, sólo del simulador); la de «insertar una parte en medio» se quitó, porque
+  sólo el generador insertaba en medio. Captura 65.
+- Versión 0.65.

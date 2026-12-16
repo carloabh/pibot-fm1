@@ -451,7 +451,7 @@ static void pb_autosave_tick(void)
         pb_auto.since = fm1_ms;
         return;
     }
-    if (s == pb_auto.sig || fm1_ms - pb_auto.since < PB_AUTO_IDLE_MS || pb.playing || pb_gen.on || pb_aud.on ||
+    if (s == pb_auto.sig || fm1_ms - pb_auto.since < PB_AUTO_IDLE_MS || pb.playing || pb_aud.on ||
         song.playing || fm1_in.notes)
         return;
     if (!pb_store_put(PB_ST_AUTO))

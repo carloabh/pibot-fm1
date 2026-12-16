@@ -38,8 +38,8 @@ static const char *const PB_MSHORT[PV_NMODES] = {"mayor", "menor", "dórico", "f
 
 /* las páginas de HOME (FAMILY.home del prototipo): canción, pivote, batería; HOME pasa a la siguiente, en loop */
 enum { PB_HOME, PB_PIVOT, PB_DRUM, PB_LOOP, PB_NSCR, PB_SEQ = PB_NSCR, PB_GLO, PB_SAVE, PB_EDIT, PB_PAR, PB_ARP };   /* fuera del loop de HOME */
-enum { PB_SONGS, PB_TPL, PB_GEN };                    /* las páginas de SAVE */
-static const char *const PB_SAVE_NAME[3] = {"canciones", "plantillas", "generador"};
+enum { PB_SONGS, PB_TPL, PB_NSAVE };                  /* las páginas de SAVE ((0.65) sin el generador) */
+static const char *const PB_SAVE_NAME[PB_NSAVE] = {"canciones", "plantillas"};
 static const char *const PB_PAGE_NAME[PB_NSCR] = {"canción", "pivote", "batería", "loop"};   /* (Port 30) P4 LOOP */
 static const char *const PB_MOD_SHORT[PV_NTR] = {"directa", "pivote", "domin.", "ii–V", "pedal"};
 static const char *const PB_PLACE_SHORT[PV_NPL] = {"antes", "repart.", "después"};
@@ -381,8 +381,6 @@ static const char *pb_tr_ctx(void)
         return "sndd";
     if (pu.scr == PB_GLO)
         return "glo";
-    if (pu.scr == PB_SAVE && pu.spage == PB_GEN)
-        return "gen";
     return "";
 }
 
@@ -856,7 +854,7 @@ static int pb_fam_pages(const char *const **nm, uint32_t *nn, uint32_t *cur)
     if (pu.scr < PB_NSCR)
         *nm = PB_PAGE_NAME, *nn = PB_NSCR, *cur = pu.scr;
     else if (pu.scr == PB_SAVE)
-        *nm = PB_SAVE_NAME, *nn = 3u, *cur = pu.spage;
+        *nm = PB_SAVE_NAME, *nn = PB_NSAVE, *cur = pu.spage;
     else if (pu.scr == PB_EDIT)
         *nm = EDIT, *nn = PB_NEPAGE, *cur = pu.epage;
     else if (pu.scr == PB_PAR)
@@ -870,8 +868,8 @@ static int pb_fam_pages(const char *const **nm, uint32_t *nn, uint32_t *cur)
     *cur %= *nn;
     return 1;
 }
-/* (0.48) el acorde que suena, para el encabezado: el de la blanca apretada (la última), si no el de la canción, si no
- * el del generador. 0 si no suena ninguno. Las visuales lo mostraban; sin ellas (0.46) no se veía en ninguna parte */
+/* (0.48) el acorde que suena, para el encabezado: el de la blanca apretada (la última), si no el de la canción ((0.65) ya no
+ * hay generador). 0 si no suena ninguno. Las visuales lo mostraban; sin ellas (0.46) no se veía en ninguna parte */
 static int pb_now_chord(char *b)
 {
     uint32_t k, best = 27u;
@@ -890,10 +888,6 @@ static int pb_now_chord(char *b)
             strcpy(b, "N.C.");
         else
             pv_chord_name(pb.pl.cur_key, &pb.pl.cur, b);
-        return 1;
-    }
-    if (pb_gen.on && pb_gen.n) {
-        pv_chord_name(pb.song.part[pb.part].key, &pb_gen.ch[pb_gen.i % pb_gen.n], b);
         return 1;
     }
     return 0;
@@ -2022,7 +2016,7 @@ static void pb_draw_glo(void)
                                             "PLAY: escucha la canción",
                                             "HOME, en +: OCT+ agrega una sección",
                                             "HOME K3: la tonalidad de la sección",
-                                            "SAVE P2 plantillas · P3 generador",
+                                            "SAVE P2 plantillas de estructura",
                                             "EDIT el sonido · FX los efectos"};
         for (i = 0; i < 8u; i++) {
             b[0] = (char)('1' + i);
@@ -2078,9 +2072,7 @@ static void pb_draw_glo(void)
 }
 
 /* ----------------------------------------------------------------- SAVE --- */
-/* P1 canciones (las de fábrica; guardar llega con el hito 4), P2 plantillas de estructura, P3 generador */
-static const char *const PB_GEN_SHORT[] = {"pop", "rock", "altern.", "shoegaze", "dream", "pedal", "mediant.", "neoclás.",
-                                           "jazz", "neo soul", "rap"};
+/* P1 canciones (las de fábrica; guardar llega con el hito 4), P2 plantillas de estructura ((0.65) el generador se quitó) */
 static const char *const PB_RABBR_ES[PV_NROLES] = {"In", "V", "P", "C", "Pt", "S", "O"},
                          *const PB_RABBR_EN[PV_NROLES] = {"In", "V", "Pr", "Ch", "Br", "S", "O"};   /* (Port 31, v4.61) */
 #define PB_RABBR (pb_lang ? PB_RABBR_EN : PB_RABBR_ES)   /* la abreviatura de cada sección, según el idioma */
@@ -2094,19 +2086,6 @@ static char pb_saved_nm[16];
 /* (Port 43) guardar · nueva (en blanco) · la guardada. Las canciones de fábrica ya no están en la lista (pedido por
  * Carlo); siguen en el núcleo, para sus pruebas y las del simulador (web_pb_factory) */
 enum { PB_ROW_SAVE, PB_ROW_NEW, PB_ROW_SAVED, PB_SONG_ROWS };
-
-static void pb_seed_txt(uint32_t v, char *b)      /* 0042 ((Port 31, v4.60) «Idea 0042», sin #) */
-{
-    b[0] = (char)('0' + v / 1000u % 10u);
-    b[1] = (char)('0' + v / 100u % 10u);
-    b[2] = (char)('0' + v / 10u % 10u);
-    b[3] = (char)('0' + v % 10u);
-    b[4] = 0;
-}
-static const char *pb_gen_short(uint32_t s)
-{
-    return s < sizeof PB_GEN_SHORT / sizeof PB_GEN_SHORT[0] ? PB_GEN_SHORT[s] : pv_gen_style_name((int)s);
-}
 
 /* las filas (drawSongs del prototipo): guardar la actual, (Port 43) una nueva en blanco, la guardada */
 static void pb_draw_songs(void)
@@ -2209,59 +2188,6 @@ static void pb_draw_tpl(void)
     strcat(b, make);
     pb_clip(8, 184, &AF_S, b, make[0] ? PB_ORNG : PB_GRAY, PB_BG, 224);
     pb_text(120, 200, &AF_S, "reemplaza la estructura · OCT+ la aplica", PB_GRAY, PB_BG, 'c');
-}
-
-static void pb_draw_gen(void)
-{
-    pv_key K = pb.song.part[pb.part].key;
-    uint32_t n = pb_gen.n, i, tot = n ? pb_gen.st[n] : 0u, gi = pb_gen.on ? pb_gen.i : 255u;
-    int32_t x = 8, y0 = 34, h = 80;
-    char b[64], t[24];
-    pb_head("SAVE", "generador", 0, PB_GRAY);
-    for (i = 0; i < n && tot; i++) {
-        uint32_t steps = pb_gen.st[i + 1u] - pb_gen.st[i], fn = pv_function(K, &pb_gen.ch[i]) & 3u, on = i == gi;
-        int32_t w = (int32_t)(steps * 227u / tot) - 3;
-        uint16_t bg = on ? ux_mix(PB_LINE, PB_FNC[fn], 28) : PB_LINE;
-        cv_rect(x, y0, w, h, bg);
-        cv_rect(x, y0, w, on ? 5 : 3, PB_FNC[fn]);
-        pv_roman(K, &pb_gen.ch[i], b);
-        if (pb_w(&AF_M, b) <= w - 6)
-            pb_text(x + 4, y0 + 30, &AF_M, b, PB_INK, bg, 'l');
-        else
-            pb_clip(x + 4, y0 + 30, &AF_S, b, PB_INK, bg, w - 5);
-        pv_chord_name(K, &pb_gen.ch[i], b);
-        pb_clip(x + 4, y0 + 52, &AF_S, b, on ? PB_INK : PB_GRAY, bg, w - 5);
-        pb_dur(steps, b);
-        if (pb_w(&AF_S, b) <= w - 6)
-            pb_text(x + 4, y0 + 72, &AF_S, b, PB_GRAY, bg, 'l');
-        x += w + 3;
-    }
-    if (gi != 255u) {
-        b[0] = 0;
-        pb_num(gi + 1u, b);
-        strcat(b, "/");
-        pb_num(n, b + strlen(b));
-        strcat(b, "  ");
-        pv_chord_name(K, &pb_gen.ch[gi], b + strlen(b));
-        pb_tri(8, 125, 9, PB_ACC);
-        pb_text(20, 134, &AF_M, b, PB_ACC, PB_BG, 'l');
-    } else
-        pb_text(8, 134, &AF_S, "PLAY la toca en loop", PB_GRAY, PB_BG, 'l');
-    pb_num(n, b);
-    strcat(b, " acordes · ");
-    pb_dur(tot, b + strlen(b));
-    strcat(b, " · ");
-    pb_mmss(tot, t);
-    strcat(b, t);
-    strcat(b, " · en ");
-    pv_key_name(K, t);
-    strcat(b, t);
-    pb_clip(8, 151, &AF_S, b, PB_GRAY, PB_BG, 224);
-    cv_rect(8, 160, 224, 1, PB_LINE);
-    pb_text(8, 177, &AF_S, "K1: otra (atrás: las anteriores)", PB_ACC, PB_BG, 'l');
-    strcpy(b, "OCT+ a la canción, tras parte ");
-    pb_num(pb.part + 1u, b + strlen(b));
-    pb_hint(b, PB_GRAY);
 }
 
 /* el sonido (hito 3, docs/PLAN.md "Sonidos"): cada familia de πbot apunta a presets de Skiff (motor, preset); la
@@ -2929,9 +2855,10 @@ static const char *const PB_ARP_DESC[6] = {"todas juntas, como bloque", "una cue
                                            "de abajo hacia arriba", "de arriba hacia abajo", "sube y baja",
                                            "notas al azar del acorde"};
 typedef struct { const char *l; uint8_t min, max, step, fmt; } pb_ax;
-enum { PB_AXF_PCT, PB_AXF_ACC, PB_AXF_BASS, PB_AXF_MS, PB_AXF_DIR, PB_AXF_HUM };
+enum { PB_AXF_PCT, PB_AXF_ACC, PB_AXF_NONE, PB_AXF_MS, PB_AXF_DIR, PB_AXF_HUM };
 #define PB_AX_ACC {"Acento", 0, 4, 1, PB_AXF_ACC}
-#define PB_AX_BASS {"Bajo", 0, 2, 1, PB_AXF_BASS}
+/* (0.65) aquí estaba «Bajo» (no, sí, −8va): el bajo es ahora la línea de bajo, «nota» por defecto; la perilla queda libre */
+#define PB_AX_BASS {"", 0, 0, 0, PB_AXF_NONE}
 #define PB_AX_SWG {"Swing", 0, 100, 10, PB_AXF_PCT}
 #define PB_AX_HUM {"Humano", 0, 100, 10, PB_AXF_HUM}
 static const pb_ax PB_AX[6][4] = {
@@ -2943,23 +2870,22 @@ static const pb_ax PB_AX[6][4] = {
     {{"Densid.", 10, 100, 10, PB_AXF_PCT}, PB_AX_BASS, PB_AX_SWG, PB_AX_HUM},
 };
 static const char *const PB_ARP_HELP[6][3] = {
-    {"Acento: qué golpes suenan más fuerte", "Bajo: la nota grave, sostenida", "Swing: retrasa los golpes pares"},
+    {"Acento: qué golpes suenan más fuerte", "el bajo va con su línea (SEQ Bajo, ARP P3)", "Swing: retrasa los golpes pares"},
     {"Velocidad: tiempo entre cuerdas", "Dirección: abajo, arriba o alterna", "Swing: retrasa los golpes pares"},
-    {"Acento: qué notas suenan más fuerte", "Bajo: la nota grave, sostenida", "Swing: retrasa las notas pares"},
-    {"Acento: qué notas suenan más fuerte", "Bajo: la nota grave, sostenida", "Swing: retrasa las notas pares"},
-    {"Acento: qué notas suenan más fuerte", "Bajo: la nota grave, sostenida", "Swing: retrasa las notas pares"},
-    {"Densidad: cuántas notas suenan", "Bajo: la nota grave, sostenida", "Swing: retrasa las notas pares"},
+    {"Acento: qué notas suenan más fuerte", "el bajo va con su línea (SEQ Bajo, ARP P3)", "Swing: retrasa las notas pares"},
+    {"Acento: qué notas suenan más fuerte", "el bajo va con su línea (SEQ Bajo, ARP P3)", "Swing: retrasa las notas pares"},
+    {"Acento: qué notas suenan más fuerte", "el bajo va con su línea (SEQ Bajo, ARP P3)", "Swing: retrasa las notas pares"},
+    {"Densidad: cuántas notas suenan", "el bajo va con su línea (SEQ Bajo, ARP P3)", "Swing: retrasa las notas pares"},
 };
 static void pb_ax_text(const pb_arpset *A, uint32_t m, uint32_t k, char *b)
 {
     static const char *const PB_ACCN[5] = {"no", "1º", "cada 2", "cada 3", "cada 4"};
-    static const char *const PB_BASSN[3] = {"no", "sí", "−8va"};
     static const char *const PB_DIRN[3] = {"abajo", "arriba", "alterna"};
     uint32_t v = A->x[m][k], f = PB_AX[m][k].fmt;
     if (f == PB_AXF_ACC)
         strcpy(b, PB_ACCN[v % 5u]);
-    else if (f == PB_AXF_BASS)
-        strcpy(b, PB_BASSN[v % 3u]);
+    else if (f == PB_AXF_NONE)
+        b[0] = 0;
     else if (f == PB_AXF_DIR)
         strcpy(b, PB_DIRN[v % 3u]);
     else if (f == PB_AXF_HUM && !v)
@@ -2995,7 +2921,7 @@ static void pb_arp_bar(int32_t lo, int32_t span, int32_t y0, int32_t h, uint32_t
 static void pb_arp_preview(const pb_arpset *A, int32_t y0, int32_t h, uint32_t lab)
 {
     static const uint8_t TRI[4] = {48, 60, 64, 67};
-    uint32_t live = (pb.playing || pb_gen.on) && pa.n > 1u && pb_aw == pb_arow(), m = A->mode % 6u,
+    uint32_t live = pb.playing && pa.n > 1u && pb_aw == pb_arow(), m = A->mode % 6u,
              pulsed = A->mode >= 2u || A->rep > 0u || pb_arp_rhy(A);   /* (0.50) la manera que se edita; suena: si es la que suena */
     const char *R = pb_arp_rhy(A) ? pb_rhy_pat(A) : 0;   /* (0.51) el ritmo: su largo entero (uno o dos compases) */
     const uint8_t *base = live ? pa.cur : TRI;
@@ -3006,8 +2932,8 @@ static void pb_arp_preview(const pb_arpset *A, int32_t y0, int32_t h, uint32_t l
         for (j = 1; j < nb; j++)
             if (base[j] + 12u * o < 128u)
                 pool[L++] = (uint8_t)(base[j] + 12u * o);
-    if (m != 1u && A->x[m][1])
-        bassN = (int32_t)base[0] - (A->x[m][1] == 2u ? 12 : 0);
+    if (m != 1u && !(live && pb_al))                      /* (0.65) el bajo «nota»: siempre, salvo con una línea */
+        bassN = (int32_t)base[0];
     for (i = 0; i < L; i++) {
         lo = pool[i] < lo ? pool[i] : lo;
         hi = pool[i] > hi ? pool[i] : hi;
@@ -3195,7 +3121,7 @@ static void pb_draw_lines(void)
     pb_head("ARP", "líneas", 0, PB_GRAY);
     for (i = 0; i < PB_NFIG; i++) {
         int32_t y = 38 + (int32_t)i * 16;
-        uint32_t on = i == r, rec = pb_bt.on && pb_bt.fig == i, sn = (pb.playing || pb_gen.on || pa.n) && pb_al == i + 1u,
+        uint32_t on = i == r, rec = pb_bt.on && pb_bt.fig == i, sn = (pb.playing || pa.n) && pb_al == i + 1u,
                  roles = pb_way_roles(0, i + 1u), nr = 0, q, k;
         uint16_t bg = on ? PB_SELBG : PB_BG, c = on ? PB_RGB(0xff, 0xff, 0xff) : PB_INK;
         if (on)
@@ -3265,7 +3191,7 @@ static void pb_draw_arp(void)
     for (i = top; i < top + PB_AROWS; i++) {
         const pb_arpset *W = &pb_arps[i];
         int32_t y = 38 + (int32_t)(i - top) * 16;
-        uint32_t on = i == r, sn = (pb.playing || pb_gen.on) && pa.n && pb_aw == i, roles = pb_way_roles(i, 0),
+        uint32_t on = i == r, sn = pb.playing && pa.n && pb_aw == i, roles = pb_way_roles(i, 0),
                  df = pb_way_diff(W), nr = 0, q, k;
         uint16_t bg = on ? PB_SELBG : PB_BG, c = on ? PB_RGB(0xff, 0xff, 0xff) : PB_INK;
 #define PB_WC(bit) (df & (bit) ? c : PB_GRAY)    /* (0.56) lo cambiado en blanco, lo de fábrica en gris */
@@ -4411,21 +4337,6 @@ static void pb_legend0(uint32_t g, pb_slot *L)
         pb_edit_legend(g, L);
         return;
     }
-    if (pu.scr == PB_SAVE && pu.spage == PB_GEN) {           /* Nº · estilo · largo · batería */
-        static char sd[8], lg[12];
-        static const uint8_t BARS[5] = {0, 2, 4, 6, 8};
-        pb_seed_txt(pb_gen.seed, sd);
-        if (pb_gen.bars) {
-            pb_num(BARS[pb_gen.bars % 5u], lg);
-            strcat(lg, " comp.");
-        } else
-            strcpy(lg, "estilo");
-        L[0] = (pb_slot){"Idea", sd, 0};
-        L[1] = (pb_slot){"Estilo", pb_gen_short(pb_gen.style), 0};
-        L[2] = (pb_slot){"Largo", lg, 0};
-        L[3] = (pb_slot){"Batería", pb_gen.drums ? "sí" : "no", 0};
-        return;
-    }
     if (pu.scr == PB_SAVE) {                                 /* canciones, plantillas: K1 recorre */
         L[0].l = "Elige";
         return;
@@ -4454,7 +4365,7 @@ static void pb_legend0(uint32_t g, pb_slot *L)
                 tl[1] = 0;
                 L[1] = (pb_slot){"Copiar", pu.bdup ? "sí" : "no", 0};
                 L[2] = (pb_slot){"Manera", tq, 0};   /* (0.50; 0.54: el mismo nombre que en ARP) */
-                L[3] = (pb_slot){"Bajo", PB_PL(P) ? tl : "no", 0};   /* (0.60) su línea de bajo (ARP P3) */
+                L[3] = (pb_slot){"Bajo", PB_PL(P) ? tl : "nota", 0};   /* (0.60) su línea de bajo (ARP P3); (0.65) «nota» */
             }
             else if (g == 2u)
                 L[1] = (pb_slot){"Borrar", u ? "en uso" : pu.bkill ? "sí" : "no", (uint8_t)(u ? 1 : 0)};
@@ -4487,15 +4398,15 @@ static void pb_legend0(uint32_t g, pb_slot *L)
                 L[3] = (pb_slot){"Manera", tq, 0};
             }
         } else if (g == 2u) {
-            static char tl[16];                   /* (0.60) su línea de bajo: "secc. 2", "no" o la suya */
+            static char tl[16];                   /* (0.60) su línea de bajo: "secc. 2", "nota" o la suya */
             uint32_t l = PB_CL(&P->ch[c]);
             if (l == 1u)
-                strcpy(tl, "no");
+                strcpy(tl, "nota");               /* (0.65) era «no» (sin línea): ya sonaba la nota sostenida */
             else if (l) {
                 tl[0] = (char)('0' + l - 1u);
                 tl[1] = 0;
             } else {
-                strcpy(tl, PB_PL(P) ? "secc. " : "secc. no");
+                strcpy(tl, PB_PL(P) ? "secc. " : "secc. n.");   /* (0.65) «nota», corto: «secc. nota» no cabe */
                 if (PB_PL(P)) {
                     tl[6] = (char)('0' + PB_PL(P));
                     tl[7] = 0;
@@ -4829,10 +4740,8 @@ static void pb_page(void)
         pb_draw_arp();
     else if (pu.scr == PB_SAVE && pu.spage == PB_SONGS)
         pb_draw_songs();
-    else if (pu.scr == PB_SAVE && pu.spage == PB_TPL)
-        pb_draw_tpl();
     else if (pu.scr == PB_SAVE)
-        pb_draw_gen();
+        pb_draw_tpl();
     else if (pu.scr == PB_PIVOT)
         pb_draw_pivot();
     else if (pu.scr == PB_DRUM)
@@ -4925,7 +4834,7 @@ static uint32_t pb_signature(void)
         PB_MIX(pb_bt.st[i]);
     for (i = 0; i < sizeof pb_lfo; i++)
         PB_MIX(((const uint8_t *)pb_lfo)[i]);
-    if (pu.scr == PB_ARP && (pb.playing || pb_gen.on))
+    if (pu.scr == PB_ARP && pb.playing)
         PB_MIX(pb.chords);
     if (pu.scr == PB_PAR) {                               /* los valores de la página */
         const pb_ppage *G = pb_pp();
@@ -4956,9 +4865,6 @@ static uint32_t pb_signature(void)
     PB_MIX(pu.spage | pu.scur << 2 | pu.tsel << 8 | (uint32_t)pb_has_saved << 16);
     for (i = 0; pb_saved_nm[i]; i++)
         PB_MIX(pb_saved_nm[i]);
-    PB_MIX(pb_gen.seed | pb_gen.style << 14 | pb_gen.bars << 20 | pb_gen.drums << 23 | pb_gen.on << 24);
-    if (pb_gen.on)
-        PB_MIX(pb_gen.i);
     PB_MIX(pu.gpage | (uint32_t)(uint8_t)pu.transp << 1 | (uint32_t)pb.metro << 9 | (uint32_t)pb.countin << 10);
     if (pu.scr == PB_GLO && pu.gpage == 3u)       /* (0.53) teclas: lo apretado se ilumina */
         PB_MIX(pb.prev);
@@ -5366,8 +5272,7 @@ static void pb_glo_turn(uint32_t k, int32_t d, uint32_t g)
         pb.song.end_stop = !pb.song.end_stop;
 }
 
-/* SAVE: K1 recorre las canciones o las plantillas; en el generador K1 otra (o la anterior) y suena, K2 estilo, K3 largo,
- * K4 batería */
+/* SAVE: K1 recorre las canciones o las plantillas */
 static void pb_save_turn(uint32_t k, int32_t d)
 {
     if (pu.spage == PB_SONGS) {
@@ -5382,35 +5287,16 @@ static void pb_save_turn(uint32_t k, int32_t d)
             pu.tsel = (uint8_t)((((int32_t)pu.tsel + d) % n + n) % n);
         return;
     }
-    if (k == 1u) {
-        pb_gen_run(d > 0 ? 1 : -1);
-        pb_gen_start();
-    } else if (k == 2u) {
-        int32_t n = pv_gen_style_count();
-        pb_gen.style = (uint8_t)((((int32_t)pb_gen.style + d) % n + n) % n);
-        pb_gen_run(0);
-        if (pb_gen.on)
-            pb_gen_start();
-    } else if (k == 3u) {
-        int32_t b = (int32_t)pb_gen.bars + d;
-        pb_gen.bars = (uint8_t)(b < 0 ? 0 : b > 4 ? 4 : b);
-        pb_gen_fit();
-        if (pb_gen.on)
-            pb_gen_start();
-    } else if (k == 4u)
-        pb_gen.drums = d > 0;
 }
 
-/* SAVE: OCT+ ejecuta (carga la canción, aplica la plantilla, manda lo generado a la canción); OCT− vuelve */
+/* SAVE: OCT+ ejecuta (guarda o carga la canción, aplica la plantilla); OCT− vuelve */
 static void pb_save_oct(int d)
 {
     if (d <= 0) {
         if (pu.spage == PB_SONGS)
             pb_seq_close();
-        else {
-            pb_gen_stop();
+        else
             pu.spage = PB_SONGS;
-        }
         return;
     }
     if (pu.spage == PB_SONGS && pu.scur == PB_ROW_SAVE) {   /* guardar */
@@ -5458,41 +5344,6 @@ static void pb_save_oct(int d)
             pb_seq_close();
             strncat(t, pv_template_name(pu.tsel), sizeof t - strlen(t) - 12u);
             strcat(t, " aplicada");
-            pb_toast(t);
-        }
-    } else {
-        int p, a;
-        uint32_t i;
-        pb_gen_stop();
-        if (!pb_gen.n)
-            return;
-        {
-            int me = pb_meter();                  /* (0.49) la métrica con que sonó (la de la parte elegida) */
-            p = pv_prog_add(&pb.song, 1);         /* (rol 1, como el prototipo) */
-            if (p < 0) {
-                pb_toast("banco lleno (12)");
-                return;
-            }
-            pb.song.prog[p].meter = (uint8_t)me;
-        }
-        for (i = 0; i < pb_gen.n && i < PV_MAX_CHORDS; i++)
-            pb.song.prog[p].ch[i] = pb_gen.ch[i];
-        pb.song.prog[p].n = pb_gen.n;
-        a = pv_part_add(&pb.song, p, pb.song.part[pb.part].key, pb.part + 1);
-        if (a >= 0)
-            pl_part_ins((uint32_t)a);             /* (Port 30) las tomas siguen a su parte */
-        if (a < 0) {
-            pb_seq_open((uint32_t)p, -1, 0);
-            pb_toast("máximo 24 partes: quedó sólo en SEQ");
-            return;
-        }
-        {
-            char t[48] = "parte ";
-            pb.part = (uint8_t)a;
-            pb_seq_close();
-            pb_num((uint32_t)a + 1u, t + strlen(t));
-            strcat(t, ": ");
-            strcat(t, pb.song.prog[p].name);
             pb_toast(t);
         }
     }
@@ -5831,9 +5682,9 @@ static void pb_page_btn(uint32_t b)
         }
         pb_edit_kb();
     }
-    else if (b == B_SAVE) {                       /* SAVE: canciones → plantillas → generador, en loop */
+    else if (b == B_SAVE) {                       /* SAVE: canciones → plantillas, en loop */
         if (same)
-            pu.spage = pb_wrap(pu.spage, 3u);
+            pu.spage = pb_wrap(pu.spage, PB_NSAVE);
         else {
             pb.seq = pb.rec = 0;
             pu.scr = PB_SAVE;
@@ -5841,8 +5692,6 @@ static void pb_page_btn(uint32_t b)
         }
         if (pu.spage == PB_SONGS)
             pb_has_saved = (uint8_t)pb_saved_name(pb_saved_nm, sizeof pb_saved_nm);
-        if (pu.spage == PB_GEN && !pb_gen.n)
-            pb_gen_run(0);
     }
     else if (b == B_GLO) {                        /* GLO: tempo y tono › interpretación › primeros pasos › teclas (0.53) › acerca de */
         if (same)
@@ -6000,12 +5849,7 @@ static void pibot_input(void)
             }
             continue;
         }
-        if (b == B_PLAY && pu.scr == PB_SAVE && pu.spage == PB_GEN) {   /* en el generador: lo generado, en loop */
-            if (pb_gen.on)
-                pb_gen_stop();
-            else
-                pb_gen_start();
-        } else if (b == B_PLAY) {                 /* PLAY: la canción desde la parte elegida; otra vez, para */
+        if (b == B_PLAY) {                 /* PLAY: la canción desde la parte elegida; otra vez, para */
             if (song.playing || seq_counting())
                 transport_req = 2;
             else if (pu.scr == PB_SEQ) {          /* en SEQ: la sección sola, en loop */
@@ -6070,8 +5914,6 @@ static void pibot_input(void)
             pb.rpick = 0;
         }
     }
-    if (pb_gen.on && (pu.scr != PB_SAVE || pu.spage != PB_GEN))   /* fuera del generador, calla */
-        pb_gen_stop();
     pb_autosave_tick();
     pu_u.tag = pu_u.ftag ? pu_u.ftag : 0xFFFFu;   /* (sin control: el teclado, REC) */
     if (pu.ekb && pu.scr != PB_EDIT) {           /* (0.62) fuera de EDIT, el teclado de antes (si nadie lo cambió) */

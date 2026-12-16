@@ -4,8 +4,9 @@ Proyecto de Carlo. Habla en español, directo y conciso. Prefiere honestidad té
 
 ## Qué es
 πbot es un firmware de acordes y canciones para el FM-1: teclas blancas = grados de la tonalidad, negras = colores
-(7, 9, sus4, inversiones, sostén…), canción por partes con modulaciones entre tonalidades, generador de
-progresiones por estilo, batería curada por estilo y métrica, melodía encima.
+(7, 9, sus4, inversiones, sostén…), canción por partes con modulaciones entre tonalidades, batería curada
+por estilo y métrica, melodía encima. (El generador de progresiones se quitó del firmware en la 0.65; su código sigue en
+`core/` para el prototipo.)
 
 ## Dónde está cada cosa
 - `core/`: el núcleo musical en C99, sin malloc ni libc (acordes, voicing, partes, modulación, generador,
