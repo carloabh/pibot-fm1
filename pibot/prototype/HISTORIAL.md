@@ -1487,3 +1487,27 @@ sacarlo: «es confuso y es necesario explicarlo, eso no es lo que queremos».
 - Prueba: con el teclado en melodía no hay borde. Captura 58.
 - **Pendiente en el prototipo.**
 - Versión 0.58.
+
+## 0.59: el teclado toca acordes, melodía o bajo
+Sin el marco (0.58), Carlo pidió más etiquetas y que el teclado tocara también el bajo: «el teclado toca los 4»,
+y después aclaró que el loop no es un modo sino un secuenciador sobre la canción. Quedan tres modos. Es el primer
+paso del bajo con figuras (0.60): una figura grabada que se aplica a los acordes, como el ARP.
+- **SEL recorre tres modos:** acordes → melodía → bajo → acordes. El aviso dice «teclado: bajo». La luz de SEL se
+  enciende en melodía y en bajo. El panel de SEL mantenido dice a cuál pasa al soltarlo.
+- **La etiqueta del teclado, siempre.** En HOME y SEQ, arriba siempre dice qué toca el teclado: ACORDES, MELODÍA o
+  BAJO, cada una con su color. Antes sólo aparecía MELODÍA.
+- **El bajo en el teclado:** una nota a la vez (la nueva corta a la anterior), desde Fa1 (la primera tecla) hasta
+  Sol3; el bajo de los acordes (Do2–Si2) queda en el medio. Suena en la pista del bajo (o con los acordes, si EDIT
+  P4 lo dejó ahí). La escala fija vale igual. SEL + OCT± mueve la octava del bajo (−1..+1, no se guarda), aparte de
+  la de la melodía. El loop no graba el bajo.
+- **EDIT P4 (bajo):** el teclado pasa a bajo, para oír lo que ajustas (antes pasaba a acordes, que tocaban su bajo).
+  Con el teclado en bajo, EDIT abre en P4.
+- ENV, con el teclado en bajo, sigue editando los acordes: elegir el instrumento en ENV es la decisión 2 del informe
+  «SELECT en FX, ENV y EDIT».
+- Encabezado: si el nombre de la página no cabe entero (la etiqueta del teclado y un silencio de SEL + SEQ), no se
+  muestra; queda «P1/4».
+- Pruebas: SEL pasa a bajo y lo dice, la etiqueta BAJO, la luz de SEL, la primera tecla es Fa1, una tecla corta a la
+  anterior, SEL + OCT+ mueve sólo la octava del bajo, y SEL otra vez vuelve a acordes con su etiqueta. EDIT P4 pone el
+  teclado en bajo. Captura 29b.
+- **Pendiente en el prototipo.**
+- Versión 0.59.

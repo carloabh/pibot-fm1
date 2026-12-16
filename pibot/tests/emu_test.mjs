@@ -630,8 +630,23 @@ check("SEL + OCT+: octava de la melodía, y soltar SEL no cambia el teclado", ex
 keyDown(0); render(60); keyUp(0); render(60);
 check("melodía una octava arriba (Fa4 = 65)", last()[0] === 65, JSON.stringify(last()));
 png("29-melodia");
+// (0.59) SEL recorre acordes → melodía → bajo: el bajo toca de a una nota, F1 + semitonos, en la pista del bajo
 tap(BB.SEL);
-check("SEL otra vez: teclado de acordes", ex.web_pb_mel() === 0);
+check("0.59: SEL otra vez: teclado de bajo, y lo dice", ex.web_pb_mel() === 2 && cstr(ex.web_pb_toast()) === "teclado: bajo", cstr(ex.web_pb_toast()));
+check("0.59: … arriba, la etiqueta BAJO", cstr(ex.web_pb_tag()) === "BAJO", cstr(ex.web_pb_tag()));
+check("0.59: bajo: la luz de SEL encendida", (ex.web_lit_buttons() >> BB.SEL & 1) === 1);
+keyDown(0); render(60);
+check("0.59: bajo: la primera tecla es Fa1 (29)", last().length === 1 && last()[0] === 29, JSON.stringify(last()));
+keyDown(7); render(60);
+check("0.59: bajo: otra tecla corta la anterior (de a una)", last()[0] === 36 && ex.web_pb_melnote(0) === 0 && ex.web_pb_melnote(7) === 36, `${ex.web_pb_melnote(0)} ${ex.web_pb_melnote(7)}`);
+keyUp(7); keyUp(0); render(60);
+ex.web_buttons(SELMASK | 1 << BB.OCTUP); render(60); ex.web_buttons(SELMASK); render(60); ex.web_buttons(0); render(60);
+keyDown(0); render(60); keyUp(0); render(60);
+check("0.59: SEL + OCT+ en bajo: la octava del bajo (Fa2 = 41); la de la melodía no cambia", last()[0] === 41 && ex.web_pb_oct() === 1 && ex.web_pb_mel() === 2, `${last()[0]} oct ${ex.web_pb_oct()}`);
+ex.web_buttons(SELMASK | 1 << BB.OCTDN); render(60); ex.web_buttons(SELMASK); render(60); ex.web_buttons(0); render(60);
+png("29b-bajo");
+tap(BB.SEL);
+check("SEL otra vez (después del bajo): teclado de acordes, con su etiqueta", ex.web_pb_mel() === 0 && cstr(ex.web_pb_tag()) === "ACORDES", cstr(ex.web_pb_tag()));
 ex.web_buttons(SELMASK); render(60);
 keyDown(BLACK[9]); render(60);
 check("SEL + sostén: pedal con el bajo en la tónica", cstr(ex.web_pb_toast()) === "pedal + bajo en la tónica", cstr(ex.web_pb_toast()));
@@ -686,9 +701,9 @@ check("EDIT P3 K2: el tono de la batería", ex.web_pb_edit(5) === tn0 + 8, `${tn
 png("39-edit-bateria");
 turn(PRESETS, -2);
 check("PRESETS atrás: el kit del estilo otra vez", ex.web_pb_edit(0) === 0);
-// (Port 22) EDIT P4: el bajo en su pista; el teclado vuelve a acordes para escucharlo
+// (Port 22) EDIT P4: el bajo en su pista; (0.59) el teclado pasa a bajo para escucharlo
 tap(EDITB);
-check("EDIT P4: el bajo (de fábrica: Cuerda, PICK BASS de FM6, en la pista 3)", ex.web_pb_mel() === 0 && ex.web_pb_bass() === (1 << 16 | 0x100) && (ex.web_pb_trk_sound(2) & 0xFFFF) === 0x0C0C, `${ex.web_pb_bass().toString(16)} ${ex.web_pb_trk_sound(2).toString(16)}`);
+check("EDIT P4: el bajo (de fábrica: Cuerda, PICK BASS de FM6, en la pista 3); 0.59: el teclado toca el bajo", ex.web_pb_mel() === 2 && ex.web_pb_bass() === (1 << 16 | 0x100) && (ex.web_pb_trk_sound(2) & 0xFFFF) === 0x0C0C, `${ex.web_pb_bass().toString(16)} ${ex.web_pb_trk_sound(2).toString(16)}`);
 png("39b-edit-bajo");
 keyDown(WHITE[0]); render(300);
 check("el bajo suena en su pista y los acordes sin él", ex.web_pb_voices(6) === 1 && chordVoices() === last().length - 1, `bajo ${ex.web_pb_voices(6)} acordes ${chordVoices()} de ${last().length}`);
@@ -708,7 +723,7 @@ check("de vuelta al de fábrica", ex.web_pb_bass() === (1 << 16 | 0x100));
   const lv = (t) => ex.web_pb_tp(t, 0), mx = (c) => ex.web_pb_mx(c), MX = { CH: 0, BA: 1, DR: 2, LO: 3, ME: 4 };
   const ftxt = () => [0, 1, 2, 3].map((k) => cstr(ex.web_pb_foot(k))).join(" | ");
   tap(EDITB);
-  check("Port 41: EDIT P5 es la mezcla (TODOS), el teclado sigue en acordes", ex.web_pb_scr() === 7 && cstr(ex.web_pb_tag()) === "TODOS" && ex.web_pb_mel() === 0 && ex.web_pb_grp() === 0);
+  check("Port 41: EDIT P5 es la mezcla (TODOS), el teclado sigue como estaba (0.59: bajo)", ex.web_pb_scr() === 7 && cstr(ex.web_pb_tag()) === "TODOS" && ex.web_pb_mel() === 2 && ex.web_pb_grp() === 0);
   check("… de fábrica todo a 0 dB; el loop a −2 dB (la fuerza al 80 % de antes)", [0, 1, 2, 4].every((c) => mx(c) === 0) && mx(MX.LO) === -4 && ex.web_pl(8) === -4,
         `${[0, 1, 2, 3, 4].map(mx)}`);
   check("… K1–K4: acordes, bajo, batería, loop", ftxt() === "Acordes=0 dB | Bajo=0 dB | Batería=0 dB | Loop=−2 dB", ftxt());
@@ -1823,7 +1838,7 @@ render(4000);
   const scr = () => new Uint16Array(mem.buffer, ex.web_screen(), 240 * 240);
   const sw = (v) => ((v & 0xFF) << 8) | (v >> 8), px = (x, y) => sw(scr()[y * 240 + x]);
   const EDITB = 4, BG = ((0x10 >> 3) << 11) | ((0x10 >> 2) << 5) | (0x12 >> 3);
-  tap(HOMEB); tap(EDITB); render(100);
+  ex.web_pb_set_mel(0); tap(HOMEB); tap(EDITB); render(100);    // (0.59) con el teclado en acordes: EDIT abre en acordes
   turn(0, -3); turn(0, 1); render(60);                            // SELECT girado: el grupo 2 (filtro)
   check("0.57: al girar SELECT no aparecen nombres de grupo", !seenTexts().includes("SELECT") && !seenTexts().includes("filtro"), seenTexts().slice(-12).join("|"));
   check("0.57: las barras de SELECT van de borde a borde (x 4 y 234)", px(4, 205) !== BG && px(234, 205) !== BG && px(60, 205) !== BG, `${px(4, 205).toString(16)} ${px(234, 205).toString(16)}`);

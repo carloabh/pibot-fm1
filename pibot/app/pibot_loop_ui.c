@@ -565,8 +565,8 @@ static void pl_rec_toggle(void)              /* REC en LOOP: el teclado pasa a m
         return;
     }
     pl_rec_set(1, lu.view);
-    if (!pb.mel)
-        pb_set_mel(1);
+    if (pb.mel != PB_KB_MEL)                 /* (0.59) también desde el bajo */
+        pb_set_mel(PB_KB_MEL);
     pb_toast(lu.view ? "REC: por gajo (se repite)" : "REC: toma de canción");   /* (Port 31, v4.60) cortos */
 }
 /* al entrar a la página: la rueda, en la parte elegida */

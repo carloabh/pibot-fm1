@@ -770,6 +770,7 @@ EXPORT uint32_t web_pb_gen_on(void) { return pb_gen.on; }
 EXPORT uint32_t web_pb_gen_seed(void) { return pb_gen.seed; }
 EXPORT const char *web_pb_song_name(void) { return pb.song.name; }
 EXPORT uint32_t web_pb_mel(void) { return pb.mel; }   /* (πbot) SEL */
+EXPORT uint32_t web_pb_melnote(uint32_t k) { return pb.melnote[k % 27u]; }   /* (πbot 0.59) la nota que suena por tecla */
 EXPORT int32_t web_pb_oct(void) { return pb.oct; }
 EXPORT void web_pb_oct_set(int32_t o) { pb.oct = (int8_t)o; }   /* (πbot, Port 30) las pruebas: octava del teclado */
 EXPORT uint32_t web_pb_snd(uint32_t d) { return (uint32_t)pb_snd[d & 1u].fam << 8 | pb_snd[d & 1u].var; }   /* (πbot) EDIT */

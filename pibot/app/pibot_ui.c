@@ -792,7 +792,7 @@ static uint32_t pb_cfn(pv_key k, const pv_chord *c) { return pv_chord_nc(c) != P
  * importa: MELODÍA chocaba con "LFO 1 → acordes"); si no, MELODÍA cuando el teclado toca la melodía; 0 ninguna */
 /* (Port 34, v4.65) el instrumento activo: el que editan EDIT, ENV y PRESETS/ALGORITHM. 0 acordes, 1 melodía (el
  * teclado). (Port 38) El loop suena con el de la melodía: el 2 (el loop) ya no es un instrumento aparte */
-static uint32_t pb_ins(void) { return pb.mel; }
+static uint32_t pb_ins(void) { return pb.mel == PB_KB_MEL ? 1u : 0u; }   /* (0.59) con el teclado en bajo: los acordes */
 /* (Port 38) la página de EDIT (0 acordes, 1 melodía, 2 batería, 3 bajo) en el código de destino de antes: 0 acordes,
  * 1 melodía, 3 batería, 4 bajo (el 2 era el loop); (Port 41) la 4, la mezcla: 5 */
 #define PB_NEPAGE 5u
@@ -824,7 +824,9 @@ static const char *pb_head_tag(uint16_t *c)
         return pb_itag(pb_ins(), c);
     if (pu.scr == PB_ARP)                        /* el ARP es de los acordes */
         return pb_itag(PB_I_CHORD, c);
-    return pb.mel && (pu.scr < PB_NSCR || pu.scr == PB_SEQ) ? "MELODÍA" : 0;   /* (Port 31, v4.60) sólo donde el teclado importa */
+    if (pu.scr < PB_NSCR || pu.scr == PB_SEQ)    /* (Port 31, v4.60) sólo donde el teclado importa; (0.59) siempre, sin el */
+        return pb_itag(pb.mel == PB_KB_BASS ? PB_I_BASS : pb.mel ? PB_I_MEL : PB_I_CHORD, c);   /* marco: qué toca */
+    return 0;
 }
 /* (Port 34, v4.65) las páginas de cada botón, para mostrarlas al llegar (en todas las familias, en minúscula) */
 static int pb_fam_pages(const char *const **nm, uint32_t *nn, uint32_t *cur)
@@ -936,10 +938,12 @@ static void pb_head(const char *name, const char *ctx, const char *right, uint16
         int32_t tw = (int32_t)(nn - 1u) * pb_w(&AF_S, " · ");
         for (i = 0; i < nn; i++)
             tw += pb_w(i == cur ? &AF_M : &AF_S, nm[i]);
-        if (x + tw > 218) {                              /* no cabe (con REC o MELODÍA): sólo la actual */
-            int32_t cw = pb_w(&AF_M, nm[cur]);
-            pb_clip(x, 14, &AF_M, nm[cur], PB_INK, PB_BG, 218 - x);
-            x += cw < 218 - x ? cw : 218 - x;            /* (Port 29: la mascota pasa por detrás de ella también) */
+        if (x + tw > 218) {                              /* no cabe (con REC o MELODÍA): sólo la actual; (0.59) si tampoco */
+            int32_t cw = pb_w(&AF_M, nm[cur]);           /* cabe entera (la etiqueta del teclado y un silencio), nada: */
+            if (cw <= 218 - x) {                         /* ya está «P1/4» */
+                pb_text(x, 14, &AF_M, nm[cur], PB_INK, PB_BG, 'l');
+                x += cw;                                 /* (Port 29: la mascota pasa por detrás de ella también) */
+            }
         } else
         for (i = 0; i < nn; i++) {
             x += pb_text(x, 14, i == cur ? &AF_M : &AF_S, nm[i], i == cur ? PB_INK : PB_GRAY, PB_BG, 'l');   /* (Port 31, v4.60) gris legible */
@@ -4469,12 +4473,13 @@ static void pb_shift_panel(pb_slot *L)
     cv_rect(0, 158, 240, 49, PB_BAR);
     cv_rect(0, 158, 240, 1, PB_RGB(0x2E, 0x7D, 0x6B));
     pb_text(8, 172, &AF_M, "SEL +", PB_ACC, PB_BAR, 'l');
-    pb_text(232, 172, &AF_S, pb.mel ? "soltar sin usar: teclado → acordes" : "soltar sin usar: teclado → melodía",
+    pb_text(232, 172, &AF_S, pb.mel == PB_KB_BASS ? "soltar sin usar: teclado → acordes" : pb.mel ? "soltar sin usar: teclado → bajo"
+            : "soltar sin usar: teclado → melodía",
             PB_GRAY, PB_BAR, 'r');
     for (i = 0; i < nc; i++) {
         int32_t x = 8 + (int32_t)(i % 3u) * 76, y = 189 + (int32_t)(i / 3u) * 14;
         x += pb_text(x, y, &AF_M, C[i][0], PB_INK, PB_BAR, 'l') + 4;
-        pb_text(x, y, &AF_S, C[i][1], PB_GRAY, PB_BAR, 'l');
+        pb_text(x, y, &AF_S, i == 1u && pb.mel == PB_KB_BASS ? "octava bajo" : C[i][1], PB_GRAY, PB_BAR, 'l');
     }
     for (i = 0; i < 4u; i++)
         L[i] = (pb_slot){"", "", 0};
@@ -4793,7 +4798,8 @@ static uint32_t pb_signature(void)
     PB_MIX(pu.epage | pb_snd[0].fam << 2 | pb_snd[0].var << 6 | pb_snd[1].fam << 9 | pb_snd[1].var << 13 |
            (uint32_t)pb_bas.fam << 16 | (uint32_t)pb_bas.var << 18);
     PB_MIX(pb.mix | pb_frz.on << 2 | (uint32_t)pb_unsaved() << 3);
-    PB_MIX(pb.mel | pb.lock << 1 | (uint32_t)(uint8_t)pb.oct << 2 | (uint32_t)pb_shift_view() << 10);
+    PB_MIX(pb.mel | pb.lock << 2 | (uint32_t)(uint8_t)pb.oct << 3 | (uint32_t)pb_shift_view() << 11 |
+           (uint32_t)(uint8_t)pb.boct << 12);
     PB_MIX(pu.spage | pu.scur << 2 | pu.tsel << 8 | (uint32_t)pb_has_saved << 16);
     for (i = 0; pb_saved_nm[i]; i++)
         PB_MIX(pb_saved_nm[i]);
@@ -5629,12 +5635,12 @@ static void pb_page_btn(uint32_t b)
         else {
             pb.seq = pb.rec = 0;
             pu.scr = PB_EDIT;
-            pu.epage = pb.mel;
+            pu.epage = pb.mel == PB_KB_BASS ? 3u : pb.mel;   /* (0.59) con el teclado en bajo, la página del bajo */
         }
         if (pu.epage < 2u && pb.mel != pu.epage)
             pb_set_mel(pu.epage);
-        if (pb_ed() == 4u && pb.mel)             /* (Port 22) el bajo se escucha con los acordes */
-            pb_set_mel(0);
+        if (pb_ed() == 4u && pb.mel != PB_KB_BASS)   /* (0.59) en la del bajo, el teclado toca el bajo (antes: los acordes) */
+            pb_set_mel(PB_KB_BASS);
     }
     else if (b == B_SAVE) {                       /* SAVE: canciones → plantillas → generador, en loop */
         if (same)
@@ -5694,8 +5700,9 @@ static void pibot_input(void)
             uint32_t off = !pb.mel && pb.rec;     /* (0.54) si apaga REC, lo dice */
             if (off)
                 pb.rec = 0;
-            pb_set_mel(!pb.mel);
-            pb_toast(pb.mel ? (off ? "teclado: melodía · REC apagado" : "teclado: melodía") : "teclado: acordes");
+            pb_set_mel((pb.mel + 1u) % 3u);       /* (0.59) acordes → melodía → bajo → acordes */
+            pb_toast(pb.mel == PB_KB_BASS ? "teclado: bajo" : pb.mel ? (off ? "teclado: melodía · REC apagado" : "teclado: melodía")
+                     : "teclado: acordes");
         }
     }
     if (pb.ped_toast) {
@@ -5712,6 +5719,13 @@ static void pibot_input(void)
                 pb_panic();
                 pb_freeze(0);
                 pb_toast("pánico: todo en silencio");
+            } else if ((b == B_OCTUP || b == B_OCTDN) && pb.mel == PB_KB_BASS) {   /* (0.59) la octava del bajo */
+                char t[32] = "octava del bajo ";
+                int32_t o = pb.boct + (b == B_OCTUP ? 1 : -1);
+                pb_keys_off();
+                pb.boct = (int8_t)(o < -1 ? -1 : o > 1 ? 1 : o);
+                pb_snum(pb.boct, t + strlen(t));
+                pb_toast(t);
             } else if (b == B_OCTUP || b == B_OCTDN) {
                 char t[32] = "octava de melodía ";
                 int32_t o = pb.oct + (b == B_OCTUP ? 1 : -1);

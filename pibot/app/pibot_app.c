@@ -79,8 +79,9 @@ static struct {
     /* SEQ (pibot_ui.c): la sección abierta; ahí PLAY la toca sola y, con REC, la blanca escribe */
     uint8_t nostart;                         /* πbot paró: no arrancar hasta que Skiff pare (pb_stop_now) */
     /* el teclado: acordes o melodía (SEL); SEL mantenido (shift) lo pone pibot_ui.c */
-    uint8_t mel, lock, shift, shift_used, ped_tonic, ped_toast;
+    uint8_t mel, lock, shift, shift_used, ped_tonic, ped_toast;   /* mel: el teclado (0.59): 0 acordes, 1 melodía, 2 bajo */
     int8_t oct;                              /* octava de la melodía, -2..+2 */
+    int8_t boct;                             /* (0.59) octava del bajo, -1..+1 (no se guarda) */
     uint8_t melnote[27];                     /* la nota que suena por tecla (0: ninguna) */
     uint8_t seq, seqnew, sprog, rec, full;   /* full: REC no pudo agregar (máximo 16 acordes); rec: 0, 1 REC, 2 FIJO, 3 TIEMPO */
     uint8_t recm;                            /* (0.55) el último modo de REC (0 = REC), el que vuelve con su toque */
@@ -930,30 +931,41 @@ static void pl_rec_on(uint32_t k, uint32_t note);
 static void pl_rec_off(uint32_t k);
 /* (Port 38) el teclado en melodía toca siempre por la pista de la melodía; el loop suena con el mismo instrumento
  * (pl_snd_apply copia la pista) */
-static void pb_mel_off(uint32_t k) { pb_off(PB_MEL_TRK, pb.melnote[k]); }
+/* (0.59) el teclado en bajo: una nota a la vez, F1 + semitonos (el rango del bajo de los acordes, C2..B2, queda en el
+ * medio), por la pista del bajo; la escala fija vale igual. El loop no lo graba */
+#define PB_KB_MEL 1u
+#define PB_KB_BASS 2u
+static uint32_t pb_mel_trk(void) { return pb.mel == PB_KB_BASS ? pb_btrk() : PB_MEL_TRK; }
+static void pb_mel_off(uint32_t k) { pb_off(pb_mel_trk(), pb.melnote[k]); }
 static void pb_mel_keys(uint32_t cur, uint32_t ch)
 {
-    uint32_t k;
+    uint32_t k, j, bass = pb.mel == PB_KB_BASS;
     for (k = 0; k < 27u; k++) {
         if (!((ch >> k) & 1u))
             continue;
         if ((cur >> k) & 1u) {
-            int32_t n = 53 + (int32_t)k + 12 * pb.oct;
+            int32_t n = bass ? 29 + (int32_t)k + 12 * pb.boct : 53 + (int32_t)k + 12 * pb.oct;
             if (pb.lock)
                 n = pv_snap(pb_key(), (uint8_t)n);
-            if (pb.melnote[k])
-                pb_mel_off(k);
+            for (j = 0; j < 27u; j++)                /* (0.59) el bajo, de a una: la nueva corta a la anterior */
+                if (pb.melnote[j] && (j == k || bass)) {
+                    pb_mel_off(j);
+                    pb.melnote[j] = 0;
+                }
             pb.melnote[k] = (uint8_t)n;
-            pb_on(PB_MEL_TRK, (uint32_t)n, PB_VEL_MEL);
-            pl_rec_on(k, (uint32_t)n);
-            pb_lfo_retrig(1);
+            pb_on(pb_mel_trk(), (uint32_t)n, PB_VEL_MEL);
+            if (!bass) {
+                pl_rec_on(k, (uint32_t)n);
+                pb_lfo_retrig(1);
+            }
             pb.ons++;
             pb.last[0] = 1;
             pb.last[1] = (uint8_t)n;
         } else if (pb.melnote[k]) {
             pb_mel_off(k);
             pb.melnote[k] = 0;
-            pl_rec_off(k);
+            if (!bass)
+                pl_rec_off(k);
         }
     }
 }

@@ -550,6 +550,9 @@
   "idioma: español": "idioma: español",
   "language: English": "language: English",
   "teclado: acordes": "keyboard: chords",
+  "teclado: bajo": "keyboard: bass",
+  "soltar sin usar: teclado → bajo": "release unused: keyboard → bass",
+  "octava bajo": "bass oct.",
   "teclado: melodía": "keyboard: melody",
   "mantener SEL cambia de modo": "hold SEL to switch mode",
   "mantén HOME: cambia la vista": "hold HOME: switch view",
@@ -910,6 +913,10 @@
   [
    "octava de melodía {}",
    "melody octave {}"
+  ],
+  [
+   "octava del bajo {}",
+   "bass octave {}"
   ],
   [
    "{} (calla)",
