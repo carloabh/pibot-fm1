@@ -22,6 +22,9 @@ const ex = instance.exports, mem = ex.memory;
 if (ex._initialize) ex._initialize();
 ex.web_nor_erase();
 ex.web_boot();
+const lang0 = ex.web_pb_lang();
+ex.web_pb_lang_set(0);                                          // (0.71) de fábrica en inglés; las pruebas, en español
+check("0.71: de fábrica, la pantalla en inglés", lang0 === 1, `${lang0}`);
 
 let peak = 0;
 const render = (ms) => {
@@ -812,11 +815,11 @@ selc(-1);
 {
   const s1 = ex.web_pb_snd(1);
   turn(PRESETS, 1); turn(ALGO, 1);
-  check("0.62: el loop: sólo su volumen (PRESETS y ALGORITHM, nada); el teclado sigue en melodía", chan() === 3 && cstr(ex.web_pb_tag()) === "LOOP" && cstr(ex.web_pb_foot(1)) === "=" && ex.web_pb_snd(1) === s1 && ex.web_pb_mel() === 1, ftxt());
+  check("0.62: el loop: sólo su volumen (PRESETS y ALGORITHM, nada); el teclado sigue en melodía", chan() === 3 && cstr(ex.web_pb_tag()) === "MELODÍA" && cstr(ex.web_pb_foot(1)) === "=" && ex.web_pb_snd(1) === s1 && ex.web_pb_mel() === 1, ftxt());
   png("39h-edit-loop");
 }
 selc(-1);
-check("EDIT batería (kit del estilo)", ex.web_pb_scr() === 7 && chan() === 2 && ex.web_pb_edit(0) === 0 && cstr(ex.web_pb_tag()) === "BATERÍA");
+check("EDIT batería (kit del estilo); (0.71) la etiqueta sigue siendo la del teclado", ex.web_pb_scr() === 7 && chan() === 2 && ex.web_pb_edit(0) === 0 && cstr(ex.web_pb_tag()) === "MELODÍA", cstr(ex.web_pb_tag()));
 turn(EN.K2, 1);
 check("EDIT batería K2: kit Acústica (STD de Skiff) para todas las partes", ex.web_pb_edit(0) === 1 && ex.web_pb_edit(3) === 0 && cstr(ex.web_pb_toast()) === "batería: Acústica", cstr(ex.web_pb_toast()));
 turn(PRESETS, 1);
@@ -1127,9 +1130,9 @@ check("ENV P2 K1 a cero: apagado, la matriz libre", ex.web_pb_fenv(0) === 0 && e
   turn(0, 1);
   check("0.63: SELECT 2: K2 «Instr.» = acordes (K1 vacía)", ex.web_pb_grp() === 1 && foot(1) === "Instr.=acordes" && foot(0) === "=", `${foot(0)} ${foot(1)}`);
   turn(EN.K2, 1);
-  check("K2: la melodía; el teclado sigue en acordes", ex.web_pb_envi() === 1 && tag() === "MELODÍA" && foot(1) === "Instr.=melodía" && ex.web_pb_mel() === 0, `${tag()} ${foot(1)}`);
+  check("K2: la melodía; el teclado sigue en acordes (y su etiqueta)", ex.web_pb_envi() === 1 && tag() === "ACORDES" && foot(1) === "Instr.=melodía" && ex.web_pb_mel() === 0, `${tag()} ${foot(1)}`);
   turn(EN.K2, 1);
-  check("K2: el bajo", ex.web_pb_envi() === 2 && tag() === "BAJO" && foot(1) === "Instr.=bajo", `${tag()} ${foot(1)}`);
+  check("K2: el bajo", ex.web_pb_envi() === 2 && tag() === "ACORDES" && foot(1) === "Instr.=bajo", `${tag()} ${foot(1)}`);
   png("34d-env-instr-bajo");
   turn(0, -1); tap(ENVB);                                       // ENV P1, amplitud (el instrumento se queda)
   const ba0 = tp(2), ca0 = tp(0);
@@ -1250,6 +1253,7 @@ check("ARP K2 atrás: bloque otra vez", ex.web_pb_arp(0) === 0);
   turn(0, 1); turn(EN.K4, 2);
   check("0.50: SEQ, un acorde, grupo 2 K4 «Manera»: la manera B", ex.web_pb_pc_arp(sq, 0) === 2 && seenTexts().includes("Manera"), `${ex.web_pb_pc_arp(sq, 0)}`);
   png("38c-seq-toque");
+  check("0.71: SEQ: la manera del acorde, abajo a la derecha (no en el cuadro)", seenTexts().includes("manera B"), seenTexts().filter((t) => /manera|bajo/.test(t)).join(" | "));
   keyDown(WHITE[0]); render(200);
   check("0.50: en SEQ la blanca suena con la manera del acorde elegido", ex.web_pb_aw() === 1);
   keyUp(WHITE[0]); render(300);
@@ -1551,7 +1555,7 @@ render(4000);
   ex.web_pb_snd_set(0, 0, 0); tap(PB.HOME);
 }
 
-// ---- (Port 29) LFO: la etiqueta del encabezado dice a qué se aplica la LFO (no el teclado) ----
+// ---- (Port 29) LFO: la etiqueta del encabezado; (0.71) siempre la del teclado (a qué va la LFO lo dice K2 «Canales») ----
 {
   const PB = { LFO: 3, HOME: 6 }, tag = () => cstr(ex.web_pb_tag());
   keys = 0; ex.web_keys(0); render(200);
@@ -1559,10 +1563,10 @@ render(4000);
   check("HOME con el teclado en melodía: MELODÍA", tag() === "MELODÍA", tag());
   tap(PB.LFO); render(100);
   ex.web_pb_lfo_set(0, 40, 0, 0); render(100);
-  check("LFO 1 a los acordes, con el teclado en melodía: la etiqueta dice ACORDES", ex.web_pb_scr() !== 7 && tag() === "ACORDES", tag());
+  check("0.71: LFO 1 a los acordes, con el teclado en melodía: la etiqueta dice MELODÍA (el teclado)", ex.web_pb_scr() !== 7 && tag() === "MELODÍA", tag());
   png("lfo-etiqueta");
   ex.web_pb_lfo_set(0, 40, 0, 3); render(100);
-  check("… a todos: TODOS", tag() === "TODOS", tag());
+  check("0.71: … a todos: sigue MELODÍA", tag() === "MELODÍA", tag());
   ex.web_pb_lfo_set(0, 0, 0, 0); ex.web_pb_set_mel(0); tap(PB.HOME);
 }
 
@@ -1784,15 +1788,15 @@ render(4000);
   const tag = () => cstr(ex.web_pb_tag()), foot = (k) => cstr(ex.web_pb_foot(k));
   keys = 0; ex.web_keys(0); render(200);
   const where = [];
-  // (Port 34, v4.65) el tag de modo del teclado (MELODÍA) sólo en HOME y SEQ; las pantallas de sonido llevan el tag de
-  // instrumento: ENV el del instrumento activo, ARP siempre ACORDES, EDIT el de su página; FX, GLO y SAVE ninguno
-  for (const [n, b, want] of [["FX", PB.FX, ""], ["ENV", PB.ENV, "MELODÍA"], ["ARP", PB.ARP, "ACORDES"], ["GLO", PB.GLO, ""], ["SAVE", PB.SAVE, ""]]) {
+  // (0.71) la etiqueta del teclado (MELODÍA) en todas las pantallas (antes: sólo HOME y SEQ; las demás, el instrumento
+  // que editaban, o nada)
+  for (const [n, b, want] of [["FX", PB.FX, "MELODÍA"], ["ENV", PB.ENV, "MELODÍA"], ["ARP", PB.ARP, "MELODÍA"], ["GLO", PB.GLO, "MELODÍA"], ["SAVE", PB.SAVE, "MELODÍA"]]) {
     tap(PB.HOME); ex.web_pb_set_mel(1); tap(b); render(100);
     if (tag() !== want) where.push(`${n} ${tag()}`);
   }
   tap(PB.HOME); tap(PB.EDIT); render(100);
   if (ex.web_pb_mel() !== 1 || tag() !== "MELODÍA") where.push(`EDIT P2 ${tag()}`);
-  check("v4.65: el tag dice el instrumento: ENV el activo, ARP ACORDES, EDIT su página; FX, GLO y SAVE nada", where.length === 0, where.join(", "));
+  check("0.71: la etiqueta del teclado en todas: FX, ENV, ARP, GLO, SAVE y EDIT", where.length === 0, where.join(", "));
   tap(PB.HOME); ex.web_pb_set_mel(1); render(100);
   const h = tag(); tap(PB.SEQ); render(100);
   check("v4.60: HOME y SEQ sí la muestran", h === "MELODÍA" && tag() === "MELODÍA", `${h} / ${tag()}`);
@@ -1865,6 +1869,15 @@ render(4000);
   const romK = ["I", "ii", "vii°", "IM7", "IVM7", "viiø7", "prestado", "inv1", "sostén"].filter((x) => !seenK.includes(x));
   keyDown(WHITE[4]); keyDown(BLACK[0]); render(120); png("glo-p4-teclas-apretadas");
   const lit = cstr(ex.web_pb_now_chord()); keyUp(BLACK[0]); keyUp(WHITE[4]); render(300);
+  { // (0.71) en melodía y en bajo, cada tecla dice su nota (la 1ª blanca: F3 en melodía, F1 en bajo)
+    ex.web_pb_set_mel(1); render(100);
+    const mel = seenTexts(); png("71-glo-teclas-melodia");
+    ex.web_pb_set_mel(2); render(100);
+    const bas = seenTexts(); png("71b-glo-teclas-bajo");
+    ex.web_pb_set_mel(0); render(100);
+    check("0.71: GLO teclas en melodía: las notas (F3, F#3, C4…), no los grados", mel.includes("F3") && mel.includes("F#3") && mel.includes("C4") && !mel.includes("IM7"), mel.slice(0, 12).join(" "));
+    check("0.71: … en bajo, dos octavas abajo (F1…); en acordes, los grados otra vez", bas.includes("F1") && bas.includes("C2") && seenTexts().includes("IM7"), bas.slice(0, 12).join(" "));
+  }
   tap(PB.GLO); p.push(ex.web_pb_gpage()); render(100); png("glo-p5");
   const empty = [0, 1, 2, 3].every((k) => foot(k) === "=");
   tap(PB.GLO); p.push(ex.web_pb_gpage());

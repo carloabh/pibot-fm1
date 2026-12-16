@@ -830,11 +830,12 @@ static const char *const PB_INAME[6] = {"ACORDES", "MELODÍA", "LOOP", "BATERÍA
 static const uint16_t PB_ICOL[6] = {PB_RGB(0x2F, 0x5F, 0x8A), PB_RGB(0x2E, 0x7D, 0x6B), PB_RGB(0x7E, 0x4A, 0x78),
                                     PB_RGB(0x8A, 0x64, 0x20), PB_RGB(0x55, 0x53, 0x4d), PB_RGB(0x4F, 0x6B, 0x2C)};
 static const char *pb_itag(uint32_t i, uint16_t *c) { *c = PB_ICOL[i]; return PB_INAME[i]; }
+/* (0.71) la etiqueta del teclado: qué suena al tocar (acordes, melodía, bajo), en todas las pantallas, como en HOME */
+static const char *pb_kb_tag(uint16_t *c) { return pb_itag(pb.mel == PB_KB_BASS ? PB_I_BASS : pb.mel ? PB_I_MEL : PB_I_CHORD, c); }
+/* (0.71) la segunda etiqueta, al lado: la toma (REC). Antes, en EDIT, ENV, LFO y ARP la etiqueta decía qué se editaba
+ * y tapaba la del teclado; eso ya lo dicen la página y sus perillas */
 static const char *pb_head_tag(uint16_t *c)
 {
-    static const uint8_t LT[16] = {PB_I_ALL, PB_I_CHORD, PB_I_MEL, PB_I_ALL, PB_I_DRUM, PB_I_ALL, PB_I_ALL, PB_I_ALL,
-                                   PB_I_BASS, PB_I_ALL, PB_I_ALL, PB_I_ALL, PB_I_ALL, PB_I_ALL, PB_I_ALL, PB_I_ALL};   /* (0.70) a qué canales va la LFO */
-    static const uint8_t ET[6] = {PB_I_CHORD, PB_I_MEL, PB_I_LOOP, PB_I_DRUM, PB_I_BASS, PB_I_ALL};  /* la página de EDIT */
     *c = PB_RGB(0x2E, 0x7D, 0x6B);
     if (pb_bt.on) {                                    /* (0.60) la toma de la figura de bajo */
         *c = PB_RGB(0xE2, 0x4B, 0x4A);
@@ -844,16 +845,6 @@ static const char *pb_head_tag(uint16_t *c)
         *c = PB_RGB(0xE2, 0x4B, 0x4A);
         return pu.scr != PB_SEQ ? "REC" : pb.rec == PB_REC_FIX ? "REC FIJO" : pb.rec == PB_REC_TIME ? "REC TIEMPO" : "REC";
     }
-    if (pu.scr == PB_PAR && pu.pfam == PB_LFO)
-        return pu.ppage == 2u ? 0 : pb_itag(LT[pb_lfo[pu.ppage & 1u].tgt & PB_LT_ALL], c);
-    if (pu.scr == PB_EDIT)
-        return pb_itag(ET[pb_ed()], c);
-    if (pu.scr == PB_PAR && pu.pfam == PB_ENV)          /* (0.63) el instrumento de ENV (K2 en SELECT 2) */
-        return pb_itag(pu.envi == 2u ? PB_I_BASS : pu.envi ? PB_I_MEL : PB_I_CHORD, c);
-    if (pu.scr == PB_ARP)                        /* el ARP es de los acordes; (0.60) su P3, del bajo */
-        return pb_itag(pu.apage >= 2u ? PB_I_BASS : PB_I_CHORD, c);
-    if (pu.scr < PB_NSCR || pu.scr == PB_SEQ)    /* (Port 31, v4.60) sólo donde el teclado importa; (0.59) siempre, sin el */
-        return pb_itag(pb.mel == PB_KB_BASS ? PB_I_BASS : pb.mel ? PB_I_MEL : PB_I_CHORD, c);   /* marco: qué toca */
     return 0;
 }
 /* (Port 34, v4.65) las páginas de cada botón, para mostrarlas al llegar (en todas las familias, en minúscula) */
@@ -931,14 +922,16 @@ static void pb_head(const char *name, const char *ctx, const char *right, uint16
         pb_text(x - 2 + w / 2, 14, &AF_S, pg, PB_INK, PB_SELBG, 'c');
         x += w + 4;
     }
-    {                                                    /* la etiqueta (pb_head_tag) */
+    {                                                    /* (0.71) la del teclado, siempre; y la de la toma */
         uint16_t tc;
-        const char *tg = pb_head_tag(&tc);
-        if (tg) {
+        const char *tg = pb_kb_tag(&tc);
+        uint32_t i;
+        for (i = 0; i < 2u && tg; i++) {
             w = pb_w(&AF_S, tg) + 8;
             cv_rect(x - 2, 4, w, 13, tc);
             pb_text(x - 2 + w / 2, 14, &AF_S, tg, 0xFFFFu, tc, 'c');
             x += w + 4;
+            tg = i ? 0 : pb_head_tag(&tc);
         }
     }
     pu.pet_hide[0][0] = pu.pet_hide[0][1] = pu.pet_hide[1][0] = pu.pet_hide[1][1] = 0;
@@ -1667,6 +1660,44 @@ static void pb_seq_take(char *b, char *t)
     strcpy(t, pb_tk.on ? "REC o STOP: termina" : "cada acorde dura hasta el siguiente");
     pb_text(8, 162, &AF_S, t, PB_GRAY, PB_BG, 'l');
 }
+/* (0.71) cómo toca el acorde elegido, a la derecha bajo «acorde 1/4»: su manera (A..H o «—») y su línea de bajo (la
+ * suya, «nota» o la de la sección), con los colores de ARP. Antes iban arriba en cada cuadro («3A») y tapaban el acorde */
+static void pb_seq_line_name(const pv_prog *P, const pv_chord *c, char *b);
+static void pb_seq_line_name(const pv_prog *P, const pv_chord *c, char *tl)
+{
+    uint32_t l = PB_CL(c);
+    if (l == 1u)
+        strcpy(tl, "nota");                       /* (0.65) era «no» (sin línea): ya sonaba la nota sostenida */
+    else if (l) {
+        tl[0] = (char)('0' + l - 1u);
+        tl[1] = 0;
+    } else {
+        strcpy(tl, PB_PL(P) ? "secc. " : "secc. n.");   /* (0.65) «nota», corto: «secc. nota» no cabe */
+        if (PB_PL(P)) {
+            tl[6] = (char)('0' + PB_PL(P));
+            tl[7] = 0;
+        }
+    }
+}
+static void pb_seq_wl(const pv_prog *P, const pv_chord *c, int32_t y)
+{
+    char b[24], t[24];
+    uint32_t a = PB_CW(c);
+    int32_t x = 232;
+    strcpy(b, "manera ");
+    if (a) {
+        t[0] = (char)('A' + (a - 1u) % PV_NARP);
+        t[1] = 0;
+        strcat(b, t);
+    } else
+        strcat(b, "—");
+    x -= pb_text(x, y, &AF_S, b, a ? PB_ACC : PB_GRAY, PB_BG, 'r');
+    x -= pb_text(x, y, &AF_S, " · ", PB_GRAY, PB_BG, 'r');
+    strcpy(b, "bajo ");
+    pb_seq_line_name(P, c, t);
+    strcat(b, t);
+    pb_text(x, y, &AF_S, b, PB_CL(c) >= 2u || (!PB_CL(c) && PB_PL(P)) ? PB_VIOL : PB_GRAY, PB_BG, 'r');
+}
 static void pb_draw_seq(void)
 {
     const pv_prog *P;
@@ -1736,20 +1767,7 @@ static void pb_draw_seq(void)
         else
             pb_mul(P->ch[i].mul, b + strlen(b));
         pb_clip(x + 3, y0 + 39, &AF_S, b, on ? PB_DARK : PB_GRAY, bg, w - 4);
-        if ((PB_CW(&P->ch[i]) || PB_CL(&P->ch[i])) && w >= 16) {   /* (0.50) toca con su propia manera: su letra,
-                                                          * arriba a la derecha; (0.60) su línea de bajo, en violeta */
-            char t2[2] = {(char)('A' + (PB_CW(&P->ch[i]) - 1u) % PV_NARP), 0};
-            int32_t xr = x + w - 3;
-            if (PB_CW(&P->ch[i])) {
-                pb_text(xr, y0 + 14, &AF_S, t2, on ? PB_DARK : PB_ACC, bg, 'r');
-                xr -= 9;
-            }
-            if (PB_CL(&P->ch[i]) && w >= 26) {
-                t2[0] = PB_CL(&P->ch[i]) == 1u ? '-' : (char)('0' + PB_CL(&P->ch[i]) - 1u);
-                pb_text(xr, y0 + 14, &AF_S, t2, on ? PB_DARK : PB_VIOL, bg, 'r');
-            }
-        }
-        start += l;
+        start += l;                                      /* (0.71) la manera y la línea: abajo, del elegido (pb_seq_wl) */
     }
     ax = 8 + (int32_t)(tot * (uint32_t)avail / T) + 2;
     pb_dashed(ax, y0, 22, h, sel >= (int32_t)n ? 0xFFFFu : PB_RGB(0x5f, 0x5e, 0x5a));
@@ -1813,6 +1831,7 @@ static void pb_draw_seq(void)
         pb_text(232, 128, &AF_S, t, PB_GRAY, PB_BG, 'r');
         pb_dur(pv_chord_steps(pv_pmeter(P), P, sel), b);
         pb_text(8, 146, &AF_S, b, PB_FNC[fn], PB_BG, 'l');
+        pb_seq_wl(P, &P->ch[sel], 146);
         pb_text(8, 162, &AF_S, pb.rec == PB_REC_FIX ? "blanca: reemplaza, se queda" : pb.rec ? "blanca: reemplaza y avanza"   /* (Port 45) */
                 : "SEL + K1 lo mueve", pb.rec ? PB_RED : PB_GRAY, PB_BG, 'l');
     }
@@ -1971,6 +1990,46 @@ static uint32_t pb_meter_mute(uint32_t prog, char *b, uint32_t full)
 /* (0.53) GLO teclas: la ayuda memoria del teclado de acordes. Las 27 teclas en dos filas (fa a fa, fa# a sol), como
  * están en el FM-1: en cada blanca su grado en la tonalidad de lo que tocas; sobre cada negra, lo que agrega. Lo que
  * mantienes apretado se ilumina */
+/* (0.71) el nombre de la nota de la tecla k (0..26) en melodía o en bajo, como la toca pb_mel_keys: «F3», «G#1» */
+static void pb_key_note(uint32_t k, char *b)
+{
+    int32_t n = pb.mel == PB_KB_BASS ? 29 + (int32_t)k + 12 * pb.boct : 53 + (int32_t)k + 12 * pb.oct;
+    if (pb.lock)
+        n = pv_snap(pb_key(), (uint8_t)n);
+    n = n < 0 ? 0 : n > 127 ? 127 : n;
+    pv_note_name(pb_key(), (uint8_t)(n % 12), b);
+    pb_num((uint32_t)(n / 12 - 1), b + strlen(b));
+}
+static void pb_draw_keys_notes(void)
+{
+    uint32_t i, r;
+    char b[16];
+    for (r = 0; r < 2u; r++)                      /* las blancas */
+        for (i = 0; i < 8u; i++) {
+            uint32_t w = r * 8u + i, on = (pb.prev >> PB_WHITE_NOTE[w]) & 1u;
+            int32_t x = 8 + (int32_t)i * 28, y = 52 + (int32_t)r * 80;
+            cv_rect(x, y, 27, 48, on ? PB_ACC : PB_INK);
+            pb_key_note(PB_WHITE_NOTE[w], b);
+            pb_clip(x + 2, y + 43, &AF_S, b, PB_DARK, on ? PB_ACC : PB_INK, 24);
+        }
+    for (i = 0; i < 11u; i++) {                   /* las negras; arriba, su nota (alternadas en dos líneas) */
+        uint32_t nt = PB_BLACK_NOTE[i], j = 0, on = (pb.prev >> nt) & 1u, up;
+        int32_t x, y, l, w;
+        while (j < 15u && PB_WHITE_NOTE[j] != nt + 1u)
+            j++;
+        x = 8 + (int32_t)(j % 8u) * 28;
+        y = 52 + (int32_t)(j / 8u) * 80;
+        l = x - 8 < 8 ? 8 : x - 8;
+        cv_rect(l, y, x + 8 - l, 26, on ? PB_ACC : PB_LINE);
+        up = (i < 5u ? i : i - 5u) % 2u == 0u;
+        pb_key_note(nt, b);
+        w = pb_w(&AF_S, b);
+        x -= w / 2;
+        x = x < 8 ? 8 : x + w > 232 ? 232 - w : x;
+        pb_text(x, y - (up ? 15 : 4), &AF_S, b, on ? PB_ACC : PB_GRAY, PB_BG, 'l');
+    }
+    pb_hint(pb.lock ? "escala fija: cada tecla, en la escala" : "GLO otra vez: siguiente página", PB_GRAY);
+}
 static void pb_draw_keys(void)
 {
     static const char *const BN[11] = {"7", "9", "sus4", "inv1", "inv2", "6/9", "#11", "sus2", "abierto", "sostén",
@@ -1978,6 +2037,10 @@ static void pb_draw_keys(void)
     pv_key K = pb_key();
     uint32_t i, r;
     char b[16];
+    if (pb.mel) {                                 /* (0.71) melodía o bajo: cada tecla, su nota */
+        pb_draw_keys_notes();
+        return;
+    }
     for (r = 0; r < 2u; r++) {                    /* las blancas */
         int32_t y = 52 + (int32_t)r * 80;
         for (i = 0; i < 8u; i++) {
@@ -4833,19 +4896,7 @@ static void pb_legend0(uint32_t g, pb_slot *L)
             }
         } else if (g == 2u) {
             static char tl[16];                   /* (0.60) su línea de bajo: "secc. 2", "nota" o la suya */
-            uint32_t l = PB_CL(&P->ch[c]);
-            if (l == 1u)
-                strcpy(tl, "nota");               /* (0.65) era «no» (sin línea): ya sonaba la nota sostenida */
-            else if (l) {
-                tl[0] = (char)('0' + l - 1u);
-                tl[1] = 0;
-            } else {
-                strcpy(tl, PB_PL(P) ? "secc. " : "secc. n.");   /* (0.65) «nota», corto: «secc. nota» no cabe */
-                if (PB_PL(P)) {
-                    tl[6] = (char)('0' + PB_PL(P));
-                    tl[7] = 0;
-                }
-            }
+            pb_seq_line_name(P, &P->ch[c], tl);
             L[1] = (pb_slot){"Borrar", pu.ckill ? "sí" : "no", 0};
             L[2] = (pb_slot){"Bajo", tl, 0};
         }

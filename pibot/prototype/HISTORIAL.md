@@ -1724,6 +1724,22 @@ Paso 4 de las ideas de Carlo: una página con los canales en un eje y los efecto
   cambiaron por éstas; la de las barras de SELECT (0.57) usa FX filtro, que sigue con dos grupos. Captura 68.
 - Versión 0.68.
 
+## 0.71: la etiqueta del teclado siempre; inglés de fábrica; SEQ y GLO teclas
+Pedidos de Carlo al probar la 0.70.
+- **La etiqueta del teclado (ACORDES, MELODÍA, BAJO) está en todas las pantallas**, como en HOME. Antes, en EDIT,
+  ENV, LFO y ARP la etiqueta decía qué se editaba (o nada en FX, GLO y SAVE) y no se sabía qué sonaba al tocar. Lo
+  que se edita lo dicen la página y sus perillas (EDIT: el canal en el encabezado; ENV y LFO: K2 en SELECT 2; ARP:
+  «líneas»). La toma (REC, REC BAJO…) va en una segunda etiqueta, al lado, y ya no tapa la del teclado.
+- **De fábrica, la pantalla en inglés.** Una canción guardada sigue con su idioma (GLO, la fila Idioma).
+- **SEQ: la manera y la línea de bajo del acorde elegido van abajo**, a la derecha bajo «acorde 1/4»: «bajo 3 ·
+  manera B» (la línea en violeta, la manera en el color de ARP). Antes iban arriba en cada cuadro («3A») y se
+  montaban sobre el nombre del acorde.
+- **GLO teclas, en melodía y en bajo: cada tecla dice su nota** (F3, F#3… en melodía; F1… en bajo, con su octava y
+  la escala fija si está puesta). En acordes, como antes: grados y colores.
+- Pruebas: las de la etiqueta pasan a esperar la del teclado; inglés de fábrica (las pruebas siguen en español);
+  GLO teclas en melodía y en bajo; SEQ «manera B». Capturas 38c, 71 y 71b.
+- Versión 0.71.
+
 ## 0.70: LFO P3 «canales», la matriz
 Paso 6 de las ideas de Carlo, el último: una matriz para las LFO. Se pensó como «parámetros × LFO», pero Skiff da a
 cada pista sólo dos fuentes de LFO (mod.c: MS_PB1 y MS_PB2), una por LFO de πbot, y cada destino necesita su forma

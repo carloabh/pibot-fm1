@@ -159,6 +159,7 @@
   "Metrónomo": "Metronome",
   "Transponer": "Transpose",
   "Al terminar": "At the end",
+  "escala fija: cada tecla, en la escala": "fixed scale: every key in the scale",
   "canales": "channels",
   "Canales": "Channels",
   "ninguno": "none",
@@ -1134,6 +1135,14 @@
   [
    "{} justo",
    "{} on beat"
+  ],
+  [
+   "manera {}",
+   "way {}"
+  ],
+  [
+   "bajo {}",
+   "bass {}"
   ],
   [
    "{} canales",

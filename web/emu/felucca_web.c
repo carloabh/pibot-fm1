@@ -967,7 +967,8 @@ EXPORT void web_pb_trmiss_clear(void) { pb_trmiss_n = 0; }
 EXPORT const char *web_pb_seen(uint32_t i) { return i < pb_seen_n ? pb_seen[i] : 0; }
 EXPORT void web_pb_seen_redraw(void) { pb_seen_n = 0; pet.t = fm1_ms; pu.drawn = 0; pibot_draw(); }
 EXPORT char *web_pb_scratch(void) { static char b[PB_TRN]; return b; }
-EXPORT const char *web_pb_tag(void) { uint16_t c; const char *t = pb_head_tag(&c); return t ? t : ""; }   /* (Port 29) */
+EXPORT const char *web_pb_tag(void) { uint16_t c; const char *t = pb_head_tag(&c); return t ? t : pb_kb_tag(&c); }   /* (Port 29); (0.71) la de la toma o la del teclado */
+EXPORT void web_pb_lang_set(uint32_t l) { pb_lang = (uint8_t)(l & 1u); }   /* (πbot, 0.71) las pruebas, en español */
 EXPORT void web_pb_pet_off(uint32_t off) { pb_pet_off = (uint8_t)off; }   /* (Port 29) */
 EXPORT uint32_t web_pb_ms(void) { return fm1_ms; }   /* (πbot, 0.70) el reloj: las pruebas ven el borde del parpadeo */
 EXPORT void web_pb_redraw(void) { pet.t = fm1_ms; pu.drawn = 0; pibot_draw(); }   /* (Port 25, 28) la pantalla entera, ya (sin un paso más de la mascota) */

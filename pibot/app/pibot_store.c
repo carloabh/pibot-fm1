@@ -536,6 +536,7 @@ static void pb_store_sounds(void)
 }
 static void pibot_store_boot(void)
 {
+    pb_lang = 1;                                  /* (0.71) de fábrica, en inglés; lo guardado manda */
     if (!pb_store_boot())
         return;
     pb_store_sounds();
