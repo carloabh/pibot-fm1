@@ -498,26 +498,38 @@ static void pb_store_sounds(void);
 
 /* (0.73) el nombre al azar de una canción guardada: siempre con su artículo. En español artículo, sustantivo y adjetivo
  * (que concuerdan); en inglés artículo, adjetivo y sustantivo. Las tres ruedas de la tragamonedas (pibot_ui.c) */
-static const char *const PB_NM_FN[] = {"nube", "lluvia", "luna", "calle", "noche", "ola", "sombra", "playa", "tarde", "flor",
-                                       "carta", "isla", "voz", "chispa", "siesta", "niebla", "brisa", "piedra", "pluma",
-                                       "radio", "selva", "fiesta", "ciudad", "barca"};
-static const char *const PB_NM_MN[] = {"tren", "faro", "gato", "mar", "viento", "puerto", "eco", "sol", "cielo", "bosque",
-                                       "verano", "domingo", "barco", "humo", "globo", "rayo", "lobo", "camino", "espejo",
-                                       "tigre", "invierno", "jazmín", "volcán", "pájaro"};
-static const char *const PB_NM_ADJ[][2] = {{"lento", "lenta"}, {"azul", "azul"}, {"dorado", "dorada"}, {"tibio", "tibia"},
-                                           {"nuevo", "nueva"}, {"raro", "rara"}, {"lejano", "lejana"}, {"quieto", "quieta"},
-                                           {"salvaje", "salvaje"}, {"eterno", "eterna"}, {"breve", "breve"}, {"roto", "rota"},
-                                           {"claro", "clara"}, {"oculto", "oculta"}, {"feliz", "feliz"}, {"gris", "gris"},
-                                           {"suave", "suave"}, {"dormido", "dormida"}, {"perdido", "perdida"}, {"rojo", "roja"},
-                                           {"verde", "verde"}, {"blanco", "blanca"}, {"libre", "libre"}, {"lunar", "lunar"}};
-static const char *const PB_NM_EADJ[] = {"slow", "blue", "golden", "warm", "new", "strange", "distant", "quiet", "wild",
-                                         "endless", "brief", "broken", "clear", "hidden", "happy", "grey", "soft", "sleepy",
-                                         "lost", "red", "green", "white", "free", "lunar", "late", "silver"};
-static const char *const PB_NM_EN[] = {"cloud", "rain", "moon", "street", "night", "wave", "shadow", "beach", "evening",
-                                       "flower", "letter", "island", "voice", "spark", "fog", "breeze", "stone", "feather",
-                                       "radio", "train", "cat", "sea", "wind", "harbor", "echo", "sun", "sky", "forest",
-                                       "summer", "boat", "smoke", "balloon", "wolf", "road", "garden", "mirror", "tiger"};
-#define PB_NN(a) ((uint32_t)(sizeof(a) / sizeof(a)[0]))
+/* las palabras, separadas por un espacio (sin un puntero por palabra: la flash del FM-1 está casi llena). Los adjetivos
+ * en masculino: el femenino cambia la o final por a */
+static const char PB_NM_FN[] = "nube lluvia luna calle noche ola sombra playa tarde flor carta isla voz chispa niebla brisa "
+                               "piedra pluma radio selva";
+static const char PB_NM_MN[] = "tren faro gato mar viento puerto eco sol cielo bosque verano domingo barco humo globo rayo "
+                               "lobo camino espejo tigre";
+static const char PB_NM_ADJ[] = "lento azul dorado tibio nuevo raro lejano quieto salvaje eterno breve roto claro oculto feliz "
+                                "gris suave dormido perdido rojo verde blanco libre lunar";
+static const char PB_NM_EADJ[] = "slow blue golden warm new strange distant quiet wild endless brief broken clear hidden happy "
+                                 "grey soft sleepy lost red green white free silver";
+static const char PB_NM_EN[] = "cloud rain moon street night wave shadow beach flower letter island voice spark fog breeze stone "
+                               "feather radio train cat sea wind harbor echo sun sky forest boat";
+static uint32_t pb_nm_n(const char *l)           /* cuántas palabras */
+{
+    uint32_t n = 1;
+    for (; *l; l++)
+        n += *l == ' ';
+    return n;
+}
+static const char *pb_nm_get(const char *l, uint32_t k, uint32_t fem, char *o)   /* la palabra k (da la vuelta), en o[12] */
+{
+    uint32_t i = 0;
+    k %= pb_nm_n(l);
+    while (k)
+        k -= *l++ == ' ';
+    while (*l && *l != ' ' && i < 11u)
+        o[i++] = *l++;
+    if (fem && i && o[i - 1u] == 'o')
+        o[i - 1u] = 'a';
+    o[i] = 0;
+    return o;
+}
 static uint32_t pb_rng = 0x2545F491u;
 static uint32_t pb_rnd(uint32_t n)               /* 0..n−1 (xorshift, mezclado con el reloj) */
 {
@@ -533,29 +545,29 @@ static uint32_t pb_rnd(uint32_t n)               /* 0..n−1 (xorshift, mezclado
 static const char *pb_name_word(uint32_t r, uint32_t k)
 {
     static const char *const AE[4] = {"El", "La", "Un", "Una"}, *const AN[2] = {"The", "A"};
-    if (pb_lang)
-        return r == 0u ? AN[k % 2u] : r == 1u ? PB_NM_EADJ[k % PB_NN(PB_NM_EADJ)] : PB_NM_EN[k % PB_NN(PB_NM_EN)];
+    static char w[3][12];
     if (r == 0u)
-        return AE[k % 4u];
+        return pb_lang ? AN[k % 2u] : AE[k % 4u];
+    if (pb_lang)
+        return pb_nm_get(r == 1u ? PB_NM_EADJ : PB_NM_EN, k, 0, w[r]);
     if (r == 1u)
-        return k & 1u ? PB_NM_FN[(k >> 1) % PB_NN(PB_NM_FN)] : PB_NM_MN[(k >> 1) % PB_NN(PB_NM_MN)];
-    return PB_NM_ADJ[(k >> 1) % PB_NN(PB_NM_ADJ)][k & 1u];
+        return pb_nm_get(k & 1u ? PB_NM_FN : PB_NM_MN, k >> 1, 0, w[r]);
+    return pb_nm_get(PB_NM_ADJ, k >> 1, k & 1u, w[r]);
 }
 static void pb_name_one(char *o, uint32_t n)
 {
-    const char *w[3];
+    char w[3][12];
     if (pb_lang) {
-        uint32_t a = pb_rnd(PB_NN(PB_NM_EADJ));
-        char c0 = PB_NM_EADJ[a][0];
-        int vow = c0 == 'a' || c0 == 'e' || c0 == 'i' || c0 == 'o' || c0 == 'u';   /* (sin strchr: pibot_libc.c) */
-        w[0] = pb_rnd(3u) ? "The" : vow ? "An" : "A";
-        w[1] = PB_NM_EADJ[a];
-        w[2] = PB_NM_EN[pb_rnd(PB_NN(PB_NM_EN))];
+        pb_nm_get(PB_NM_EADJ, pb_rnd(pb_nm_n(PB_NM_EADJ)), 0, w[1]);
+        pb_nm_get(PB_NM_EN, pb_rnd(pb_nm_n(PB_NM_EN)), 0, w[2]);
+        strcpy(w[0], pb_rnd(3u) ? "The" : w[1][0] == 'a' || w[1][0] == 'e' || w[1][0] == 'i' || w[1][0] == 'o' ||
+               w[1][0] == 'u' ? "An" : "A");
     } else {
         uint32_t f = pb_rnd(2u);
-        w[1] = f ? PB_NM_FN[pb_rnd(PB_NN(PB_NM_FN))] : PB_NM_MN[pb_rnd(PB_NN(PB_NM_MN))];
-        w[0] = pb_rnd(4u) ? (f ? "La" : "El") : (f ? "Una" : "Un");
-        w[2] = PB_NM_ADJ[pb_rnd(PB_NN(PB_NM_ADJ))][f];
+        const char *L = f ? PB_NM_FN : PB_NM_MN;
+        pb_nm_get(L, pb_rnd(pb_nm_n(L)), 0, w[1]);
+        strcpy(w[0], pb_rnd(4u) ? (f ? "La" : "El") : (f ? "Una" : "Un"));
+        pb_nm_get(PB_NM_ADJ, pb_rnd(pb_nm_n(PB_NM_ADJ)), f, w[2]);
     }
     o[0] = 0;
     if (strlen(w[0]) + strlen(w[1]) + strlen(w[2]) + 2u >= n)

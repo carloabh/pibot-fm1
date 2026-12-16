@@ -262,7 +262,8 @@ def build_app():
              ("cc", *flags, "-c", FW / "src" / "felucca.c", "-o", OUT / "felucca.o"))
     (OUT / "fm1_cpu1.o").unlink(missing_ok=True)
     core = [OUT / f"{n}.o" for n in PIBOT_CORE] if PIBOT else []   # (πbot) el núcleo, aparte (como en el simulador)
-    tc_all(*[("cc", *flags, "-c", SRC / "pibot" / "core" / f"{o.stem}.c", "-o", o) for o in core],
+    # (πbot 0.73) el núcleo sin las canciones de fábrica: el enlace no quita lo que nadie llama (pivot_core.c)
+    tc_all(*[("cc", *flags, "-DPV_NO_FACTORY=1", "-c", SRC / "pibot" / "core" / f"{o.stem}.c", "-o", o) for o in core],
            ("cc", "-c", FW / "crt0.S", "-o", OUT / "crt0.o"),
            ("cc", "-c", FW / "hal" / "fm1_vec.S", "-o", OUT / "fm1_vec.o"),
            ("cc", "-c", FW / "hal" / "fm1_isr.S", "-o", OUT / "fm1_isr.o"),

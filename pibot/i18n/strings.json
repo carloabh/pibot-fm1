@@ -1241,22 +1241,6 @@
   [
    "guardada en {}: {}",
    "saved in {}: {}"
-  ],
-  [
-   "{} parte · {} BPM",
-   "{} part · {} BPM"
-  ],
-  [
-   "{} partes · {} BPM",
-   "{} parts · {} BPM"
-  ],
-  [
-   "{} parte · {} BPM · suena",
-   "{} part · {} BPM · playing"
-  ],
-  [
-   "{} partes · {} BPM · suena",
-   "{} parts · {} BPM · playing"
   ]
  ]
 }

@@ -2268,8 +2268,6 @@ static void pb_draw_songs(void)
         strcat(b, S->npart == 1u ? " parte · " : " partes · ");
         pb_num(S->bpm, b + strlen(b));
         strcat(b, " BPM");
-        if (pu.scur == pb_slot_cur)
-            strcat(b, " · suena");
         pb_text(8, 180, &AF_S, b, PB_GRAY, PB_BG, 'l');
     } else
         pb_text(120, 155, &AF_M, "lugar libre", PB_OFF, PB_BAR, 'c');

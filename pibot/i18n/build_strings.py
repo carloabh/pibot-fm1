@@ -204,8 +204,7 @@ add({  # (0.73) SAVE: ocho lugares, la acción de K2, el nombre al azar
 'OCT+ la reemplaza por lo que suena':'OCT+ replaces it with what plays','OCT+ otra vez la borra':'OCT+ again to delete it',
 'OCT+ la borra':'OCT+ deletes it','borrada':'deleted','no se pudo borrar':"couldn't delete",'no se pudo abrir':"couldn't open",
 'no hay lugar libre: SAVE':'no empty place: SAVE'})
-T += [['guardada en {}: {}','saved in {}: {}'],['{} parte · {} BPM','{} part · {} BPM'],['{} partes · {} BPM','{} parts · {} BPM'],
-      ['{} parte · {} BPM · suena','{} part · {} BPM · playing'],['{} partes · {} BPM · suena','{} parts · {} BPM · playing']]
+T += [['guardada en {}: {}','saved in {}: {}']]
 json.dump({'_doc':'Textos de pantalla de πbot (prototipo y firmware). El código escribe en español; se traduce al dibujar. words: texto entero (o "pantalla|texto" cuando cambia según la pantalla). templates: [español, inglés], {} = parte variable, que a su vez se traduce.',
            'words':W,'templates':T}, open(os.path.join(os.path.dirname(__file__),'strings.json'),'w'), ensure_ascii=False, indent=1)
 print(len(W), len(T))

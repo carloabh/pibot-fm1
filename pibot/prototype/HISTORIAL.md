@@ -1743,6 +1743,10 @@ escribir nombres: al guardar, uno al azar (como una tragamonedas), que siempre e
   como todo el almacén. Con πbot sólo queda USR1 para samples: el editor no escribe ni borra USR2 y USR3
   (eng_sample.c, editor.c). Un sample viejo que hubiera ahí no se lee como canción; se pisa al guardar en ese lugar.
 - El autoguardado recuerda de qué lugar viene la que suena (en el byte del candado: el registro sigue en la versión 13).
+- **Flash:** la primera compilación no cabía en el FM-1 (1012 bytes de más; a la 0.72 le quedaban 3,5 KB). El enlace del
+  firmware no quita las funciones que nadie llama: las 5 canciones de fábrica del núcleo (1,8 KB) iban dentro sin usarse.
+  El firmware compila el núcleo con PV_NO_FACTORY (tools/build.py); el simulador y las pruebas las siguen teniendo. Las
+  palabras de los nombres van en una cadena por lista, sin un puntero por palabra.
 - Versión 0.73.
 
 ## 0.72: la línea de bajo como el rollo; «Oír»

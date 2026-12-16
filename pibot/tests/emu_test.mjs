@@ -976,7 +976,7 @@ render(250);
 png("73-guardar-girando");
 render(1600);
 check("0.73: … y se para, con el nombre", ex.web_pb_rolling() === 0 && nm1.split(" ").every((w) => seenTexts().includes(w)), seenTexts().join("|"));
-check("0.73: el lugar dice sus partes y su tempo", (ex.web_pb_slot(2) >> 8 & 255) === myParts && seenTexts().some((t) => t.startsWith(`${myParts} partes · `) && t.endsWith(" · suena")),
+check("0.73: el lugar dice sus partes y su tempo", (ex.web_pb_slot(2) >> 8 & 255) === myParts && seenTexts().some((t) => t.startsWith(`${myParts} partes · `) && t.endsWith(" BPM")),
   seenTexts().filter((t) => t.includes("partes")).join("|"));
 png("73-canciones");
 slotAct(2, 3); tap(BB.OCTUP);                                        // Nueva: en blanco, de ningún lugar

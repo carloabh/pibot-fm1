@@ -950,7 +950,13 @@ static void fdrums(pv_song *g, uint8_t style, uint8_t base_energy) {
 #define PIV PV_TR_PIVOT
 #define DIR PV_TR_DIRECT
 
+/* (0.73) PV_NO_FACTORY: sin las canciones de fábrica (el firmware del FM-1 no las usa y su enlace no quita lo que
+   nadie llama: ocupaban 1,8 KB de flash). El simulador y las pruebas las tienen */
+#if PV_NO_FACTORY
+int pv_factory_count(void) { return 0; }
+#else
 int pv_factory_count(void) { return 5; }
+#endif
 
 /* (port 37) el comienzo limpio: una sección vacía (Verso) en C mayor, a 90 BPM, sin batería. Lo que se toque y escriba
    es lo único que hay; las canciones de fábrica siguen en SAVE */
@@ -962,6 +968,9 @@ void pv_song_clean(pv_song *g) {
     part(g, a, 0, PV_MAJOR, 2, PIV);
 }
 
+#if PV_NO_FACTORY
+void pv_factory_load(int i, pv_song *g) { (void)i; pv_song_clean(g); }
+#else
 void pv_factory_load(int i, pv_song *g) {
     int a, b, c;
     g->nprog = 0; g->npart = 0; g->end_stop = 0; g->naming = PV_NAME_POP; g->meter = PV_M44;
@@ -1036,3 +1045,4 @@ void pv_factory_load(int i, pv_song *g) {
         break;
     }
 }
+#endif
