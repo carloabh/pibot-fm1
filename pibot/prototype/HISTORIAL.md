@@ -1617,3 +1617,9 @@ teclado, sin poder elegir.
   Capturas 34d–34f.
 - **Pendiente en el prototipo.**
 - Versión 0.63.
+
+## Después de la 0.63: el prototipo queda congelado
+Acordado con Carlo: el prototipo de navegador no se pone al día con lo de la 0.48 en adelante, porque era trabajo
+doble. La referencia es el simulador del firmware (el mismo código que corre en el FM-1). Este historial sigue
+anotando cada cambio. Las notas «Pendiente en el prototipo» de las versiones anteriores ya no aplican. Lo próximo es
+instalar πbot en el FM-1 y probarlo ahí más seguido.

@@ -12,8 +12,9 @@ progresiones por estilo, batería curada por estilo y métrica, melodía encima.
   batería, métrica). Es la fuente de verdad musical. Pruebas: `cc -std=c99 -Wall -O1 -o /tmp/tc tests/test_core.c
   core/pivot_core.c core/pivot_gen.c core/pivot_drum.c && /tmp/tc` (197 pruebas, deben pasar todas).
 - `prototype/`: el prototipo de navegador (v4.65). `pibot.html` se abre directo; `index.src.html` es su interfaz
-  (JS) y `wasm_api.c` el puente al núcleo. Es la referencia de comportamiento y diseño de cada pantalla.
-  `HISTORIAL.md` explica cada versión y por qué.
+  (JS) y `wasm_api.c` el puente al núcleo. Quedó en la v4.65 y ya no se pone al día (0.63, acordado con Carlo): la
+  referencia de comportamiento y de pantallas es el simulador del firmware (`tools/build_emu.sh`, publicado en Pages).
+  `HISTORIAL.md` explica cada versión y por qué, y sigue siendo el registro de cambios.
 - `i18n/`: los textos de pantalla en español e inglés (`strings.json`, generado por `build_strings.py`; se edita ahí).
   Lo usan el prototipo y el firmware, para que los idiomas no se separen.
 - `port/pibot_skiff.c`: la primera prueba del núcleo tocando con los motores de Skiff.
