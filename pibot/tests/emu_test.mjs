@@ -1786,6 +1786,39 @@ render(4000);
   check("0.54: ningún valor grande se corta con «…» (las formas cortas: shoeg., comp., Secc.…)", big.length === 0, big.join("|"));
 }
 
+// ---- (0.56) la grilla del ARP con diferencias: quién usa cada manera (franja del color de su sección), las que nadie
+// usa con la letra en gris, y lo de fábrica en gris (lo cambiado en blanco)
+{
+  const scr = () => new Uint16Array(mem.buffer, ex.web_screen(), 240 * 240);
+  const sw = (v) => ((v & 0xFF) << 8) | (v >> 8), rgb = (r, g, b) => ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3);
+  const px = (x, y) => sw(scr()[y * 240 + x]);
+  const ROLE = [[0xB4, 0xB2, 0xA9], [0x85, 0xB7, 0xEB], [0x97, 0xC4, 0x59], [0xF0, 0x99, 0x7B], [0xED, 0x93, 0xB1],
+                [0x5D, 0xCA, 0xA5], [0x88, 0x87, 0x80]].map((c) => rgb(...c));
+  const GRAY = rgb(0x88, 0x87, 0x80), WHITE = 0xFFFF, SELBG = rgb(0x3C, 0x34, 0x89);
+  const inks = (x0, x1, y) => { const s = new Set(); for (let yy = y - 11; yy <= y + 2; yy++) for (let x = x0; x < x1; x++) s.add(px(x, yy)); return s; };
+  const rowY = (i) => 38 + (i - (i >= 3 ? i - 3 : 0)) * 16;
+  tap(ARPB); turn(EN.K1, -12); render(100);
+  check("0.56: ARP: la manera A, que usan las secciones, lleva la franja del color de su sección", ROLE.includes(px(6, rowY(0) - 5)), px(6, rowY(0) - 5).toString(16));
+  let free = -1;
+  for (let i = 0; i < 7 && free < 0; i++) { if (seenTexts().includes("sin usar")) free = i; else turn(EN.K1, 1); }
+  check("0.56: … y hay una manera sin usar entre A y G", free >= 0, `${free}`);
+  if (free >= 0) {
+    const y = rowY(free), L = inks(11, 22, y);
+    png("56a-arp-grilla");
+    check("0.56: la manera sin usar: sin franja y la letra en gris", px(6, y - 5) === SELBG && L.has(GRAY) && !L.has(WHITE), [...L].map((v) => v.toString(16)).join(" "));
+    const fab = ex.web_pb_way(free, 0) === 0 && ex.web_pb_way(free, 3) === 1;
+    const m0 = inks(36, 90, y);
+    check("0.56: lo de fábrica se ve en gris (el modo)", fab && m0.has(GRAY) && !m0.has(WHITE), `fábrica ${fab}`);
+    turn(EN.K2, 2); render(100);
+    const m1 = inks(36, 90, y), st = inks(100, 150, y), gt = inks(196, 228, y);
+    check("0.56: cambiar el modo: el modo en blanco; el paso y el largo, de fábrica, siguen en gris", m1.has(WHITE) && st.has(GRAY) && !st.has(WHITE) && gt.has(GRAY) && !gt.has(WHITE));
+    png("56b-arp-cambiada");
+    turn(EN.K2, -2); render(100);
+    check("0.56: volver a bloque: el modo en gris otra vez", !inks(36, 90, y).has(WHITE));
+  }
+  tap(HOMEB);
+}
+
 if (process.env.PB_CUTS) { const c = []; for (let i = 0; ex.web_pb_clipped(i); i++) c.push(cstr(ex.web_pb_clipped(i))); console.log("CORTES\n" + c.join("\n")); }
 console.log(fails ? `pibot: ${fails} FALLAN` : "pibot: todo ok");
 process.exit(fails ? 1 : 0);

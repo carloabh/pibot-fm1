@@ -3067,11 +3067,28 @@ static void pb_way_uses(uint32_t w, char *b)     /* "Verso, Coro · 2 acordes", 
     if (!ns && !nc)
         strcpy(b, "sin usar");
 }
-static uint32_t pb_way_used(uint32_t w)
+/* (0.56) los tipos de sección (PB_ROLEC) que usan la manera w: la sección entera o alguno de sus acordes. 0: nadie */
+static uint32_t pb_way_roles(uint32_t w)
 {
-    char b[48];
-    pb_way_uses(w, b);
-    return strcmp(b, "sin usar") != 0;
+    uint32_t p, c, m = 0;
+    for (p = 0; p < pb.song.nprog; p++) {
+        const pv_prog *P = &pb.song.prog[p];
+        uint32_t u = P->arp == w;
+        for (c = 0; c < P->n && !u; c++)
+            u = P->ch[c].arp == w + 1u;
+        if (u)
+            m |= 1u << (P->role % PV_NROLES);
+    }
+    return m;
+}
+/* (0.56) qué columnas de la fila cambiaron respecto de la de fábrica (PB_ARP0): 1 el modo (o su detalle), 2 Repite o
+ * Paso, 4 el rango, 8 el largo. Lo de fábrica se ve en gris */
+static uint32_t pb_way_diff(const pb_arpset *W)
+{
+    uint32_t m = W->mode % 6u;
+    return (m != PB_ARP0.mode || memcmp(W->x[m], PB_ARP0.x[m], 4) ? 1u : 0u)
+         | ((m >= 2u ? W->rate != PB_ARP0.rate : W->rep || W->rhy) ? 2u : 0u)
+         | (W->range != PB_ARP0.range ? 4u : 0u) | (W->gate != PB_ARP0.gate ? 8u : 0u);
 }
 static void pb_way_step(const pb_arpset *A, char *b)   /* la columna Repite/Paso */
 {
@@ -3111,27 +3128,38 @@ static void pb_draw_arp(void)
     for (i = top; i < top + PB_AROWS; i++) {
         const pb_arpset *W = &pb_arps[i];
         int32_t y = 38 + (int32_t)(i - top) * 16;
-        uint32_t on = i == r, sn = (pb.playing || pb_gen.on) && pa.n && pb_aw == i;
+        uint32_t on = i == r, sn = (pb.playing || pb_gen.on) && pa.n && pb_aw == i, roles = pb_way_roles(i),
+                 df = pb_way_diff(W), nr = 0, q, k;
         uint16_t bg = on ? PB_SELBG : PB_BG, c = on ? PB_RGB(0xff, 0xff, 0xff) : PB_INK;
+#define PB_WC(bit) (df & (bit) ? c : PB_GRAY)    /* (0.56) lo cambiado en blanco, lo de fábrica en gris */
         if (on)
             cv_rect(4, y - 12, 230, 16, bg);
+        for (q = roles; q; q &= q - 1u)
+            nr++;
+        for (q = 0, k = 0; q < PV_NROLES; q++)       /* (0.56) quién la usa: una franja por tipo de sección, en su color */
+            if (roles >> q & 1u) {
+                int32_t y0 = y - 11 + (int32_t)(13u * k / nr), y1 = y - 11 + (int32_t)(13u * (k + 1u) / nr);
+                cv_rect(4, y0, 4, y1 - y0 - (k + 1u < nr), PB_ROLEC[q]);
+                k++;
+            }
         b[0] = (char)('A' + i);
         b[1] = 0;
-        pb_text(10, y, &AF_M, b, pb_way_used(i) ? PB_ACC : PB_GRAY, bg, 'l');
+        pb_text(11, y, &AF_M, b, roles ? c : PB_GRAY, bg, 'l');   /* (0.56) la que nadie usa, en gris */
         if (sn)                                       /* la que suena */
             pb_tri(26, y - 9, 7, PB_ACC);
-        pb_text(36, y, &AF_S, PB_ARP_MODES[W->mode % 6u], c, bg, 'l');
+        pb_text(36, y, &AF_S, PB_ARP_MODES[W->mode % 6u], PB_WC(1u), bg, 'l');
         pb_way_step(W, b);
-        pb_text(100, y, &AF_S, b, c, bg, 'l');
+        pb_text(100, y, &AF_S, b, PB_WC(2u), bg, 'l');
         pb_num(W->range, b);
         strcat(b, " oct");
-        pb_text(176, y, &AF_S, b, c, bg, 'r');
+        pb_text(176, y, &AF_S, b, PB_WC(4u), bg, 'r');
         if (W->mode >= 2u || W->rep || pb_arp_rhy(W)) {
             pb_num(W->gate, b);
             strcat(b, "%");
         } else
             strcpy(b, "—");
-        pb_text(226, y, &AF_S, b, c, bg, 'r');
+        pb_text(226, y, &AF_S, b, PB_WC(8u), bg, 'r');
+#undef PB_WC
     }
     if (PV_NARP > PB_AROWS) {                         /* barra de desplazamiento */
         int32_t y0 = 26, h = (int32_t)PB_AROWS * 16, th = h * (int32_t)PB_AROWS / PV_NARP;

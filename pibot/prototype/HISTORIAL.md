@@ -1442,3 +1442,21 @@ adelante. Se hace en el simulador; Carlo instala en el FM-1 una sola vez, al fin
   último, K4 no pasa de avanza ni lo apaga, el pie dice «REC avanza/fijo/tiempo».
 - **Pendiente en el prototipo.**
 - Versión 0.55.
+
+## 0.56: la grilla del ARP con diferencias (fase 4 del plan de mejora)
+La grilla de las 12 maneras (A–L) se veía toda igual: había que recorrerla para saber qué manera usa el coro o cuál
+se había cambiado. Ahora cada fila dice eso sin moverse.
+- **Quién la usa.** A la izquierda de la letra, una franja con el color del tipo de sección que la usa (verso, coro,
+  puente…), el mismo color de la lista de HOME. Si la usan varios tipos, la franja se parte en trozos, uno por tipo.
+  Cuenta la sección entera y también un acorde que eligió esa manera (el color es el de la sección del acorde).
+  `pb_way_roles`.
+- **Las que nadie usa:** sin franja y con la letra en gris (antes la letra usada iba en el color de acento).
+- **Lo de fábrica en gris, lo cambiado en blanco.** Cada columna (modo, Repite o Paso, rango, largo) compara con la
+  manera de fábrica (`PB_ARP0`). El modo también se ve en blanco si cambió algo de su página de detalle. `pb_way_diff`.
+- Abajo sigue la línea con los nombres de las secciones de la manera elegida («Verso, Coro · 2 acordes»).
+- Pruebas: la franja de A tiene el color de una sección; una manera sin usar no tiene franja y su letra es gris; la
+  de fábrica se ve en gris; al cambiar el modo, el modo pasa a blanco y el paso y el largo siguen en gris; al
+  volver, gris otra vez. Capturas 56a y 56b.
+- **Por probar en el FM-1:** si la franja de 4 píxeles y el gris se distinguen a distancia de tocar.
+- **Pendiente en el prototipo.**
+- Versión 0.56.
