@@ -385,6 +385,8 @@ static const uint8_t PB_ARP_DIV[6] = {1, 2, 3, 4, 6, 8};   /* 1/4 1/8 1/8T 1/16 
 /* (Port 22) el bajo va a su pista (pibot_ui.c pb_bass_apply lo decide); cada nota de bajo recuerda a cuál fue, para
  * apagarla ahí aunque eso cambie mientras suena */
 static uint8_t pb_bsep = 1;
+static uint8_t pb_bsend_own;                 /* (0.68) los envíos del bajo son suyos (FX P6 o la canción): cambiar
+                                              * de sonido los conserva */
 static uint32_t pb_btrk(void) { return pb_bsep ? PB_BASS_TRK : PB_CHORD_TRK; }
 /* (Port 22) la fuerza al reproducir, en %: la energía de la parte (suave, media, fuerte) y el primer tiempo del compás */
 static uint32_t pb_dyn = 100u;

@@ -215,6 +215,7 @@ static int pb_store_put(uint32_t obj)
         uint32_t i;
         for (i = 0; i < 3u; i++)
             pb_strec.tp[i][P_REV] = pb_frz.send[i];
+        pb_strec.tb[P_REV] = pb_frz.send[3];     /* (0.68) y el bajo */
         for (i = 0; i < sizeof PB_ST_G; i++)
             if (PB_ST_G[i] == G_RSIZE)
                 pb_strec.gp[i] = pb_frz.size;
@@ -513,6 +514,7 @@ static void pb_store_sounds(void)
     if (pb_strec.ver >= 10u && pb_bas_pre()->eng != PB_BASS_CHORDS) {   /* (0.63) el bajo como quedó (las de antes: el de
                                                                          * fábrica de su familia) */
         pb_st_tp_load(&trk[PB_BASS_TRK], pb_strec.tb);
+        pb_bsend_own = 1;                        /* (0.68) sus envíos, los guardados */
         trk[PB_BASS_TRK].p[P_VOICE] = V_MONO;
         trk[PB_BASS_TRK].p[P_LEVEL] = pb_mx_lv(PB_MX_BASS, pb_mxb);
     }

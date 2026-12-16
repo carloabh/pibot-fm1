@@ -26,7 +26,9 @@ add({'Parte':'Part','Sección':'Section','Acorde':'Chord','Elige':'Pick','Gira':
 'Escala fija':'Scale lock','Canal acordes':'Chord channel','Canal melodía':'Melody channel','Octava melodía':'Melody octave','Octava de melodía':'Melody octave',
 'Arte al tocar':'Art while playing','Metrónomo':'Metronome','Transponer':'Transpose','Al terminar':'At the end'})
 # --- valores ---
-add({'varias':'mixed','línea':'line','lin|Paso':'Step','lin|Largo':'Length','Alter.':'Accid.','silencio':'rest',
+add({'Efecto':'Effect','Canal':'Channel','OCT+ prende o apaga · K3 cuánto':'OCT+ on or off · K3 how much','envíos: FX P6':'sends: FX P6',
+'envíos: FX P6 · SEL+FX congela':'sends: FX P6 · SEL+FX freezes',' (y el loop)':' (and the loop)','congelada':'frozen',
+'varias':'mixed','línea':'line','lin|Paso':'Step','lin|Largo':'Length','Alter.':'Accid.','silencio':'rest',
 'sobre C · en cada acorde, desde su fundamental':'over C · on each chord, from its root','vacía · K2 o K3 ponen una nota':'empty · K2 or K3 add a note',
 
 'el bajo va con su línea (SEQ Bajo, ARP P3)':'the bass follows its line (SEQ Bass, ARP P3)','secc. n.':'sect. n.',

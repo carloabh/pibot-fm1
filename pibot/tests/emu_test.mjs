@@ -985,19 +985,6 @@ check("FX: delay", ex.web_pb_scr() === 8);
 const dm0 = ex.web_g(GDMIX);
 turn(EN.K4, -2);
 check("FX delay K4: el tono (COLOR) del delay de Skiff", ex.web_g(GDMIX) < dm0, `${dm0} → ${ex.web_g(GDMIX)}`);
-turn(0, 1);
-const sd0 = ex.web_tp(0, PDLY);
-turn(EN.K3, 3);
-check("FX delay, envíos: K2 acordes (de partida), K3 cuánto manda", cstr(ex.web_pb_foot(1)) === "Instr.=acordes" && ex.web_tp(0, PDLY) > sd0, `${cstr(ex.web_pb_foot(1))} ${sd0} → ${ex.web_tp(0, PDLY)}`);
-{
-  const sl0 = ex.web_tp(4, PDLY), sm0 = ex.web_tp(1, PDLY);
-  turn(EN.K2, 1); turn(EN.K3, 2); render(60);
-  check("Port 38: K2 elige la melodía y K3 mueve su envío; el loop (pista 5) lo sigue; K1 sigue siendo el tipo", cstr(ex.web_pb_foot(1)) === "Instr.=melodía" && ex.web_tp(1, PDLY) > sm0 && ex.web_tp(4, PDLY) === ex.web_tp(1, PDLY) && cstr(ex.web_pb_foot(0)).startsWith("Tipo="), `${cstr(ex.web_pb_foot(1))} ${sl0} → ${ex.web_tp(4, PDLY)} ${cstr(ex.web_pb_foot(0))}`);
-  turn(EN.K2, 2);
-  check("Port 38: los envíos son tres (acordes, melodía, batería): K2 da la vuelta", cstr(ex.web_pb_foot(1)) === "Instr.=acordes", cstr(ex.web_pb_foot(1)));
-  png("32a-fx-envio-melodia");
-  turn(EN.K2, 1); turn(EN.K3, -2); turn(EN.K2, -1); render(60);
-}
 png("32-fx-delay");
 tap(FXB);
 check("FX otra vez: reverb", ex.web_pb_scr() === 8);
@@ -1038,6 +1025,29 @@ check("FX master en 0: nada", ex.web_pb_mst(0) === 0 && ex.web_pb_mst(4) === 0 &
   turn(ALGO, 1);
   check("otra variante: el filtro propio sigue", ex.web_pb_edit(1) === 1 && ex.web_pb_edit(2) === 127 - 32);
   turn(ALGO, -1);
+}
+tap(FXB);
+{ // (0.68) FX P6: la matriz de envíos (canales × efectos). K1 el efecto, K2 el canal, K3 cuánto, OCT+ prende o apaga
+  const PREV = ex.web_pid(2) + 1, BASS = 2, MEL = 1, LOOPT = 4, CH = 0;   // P_REV va después de P_DLY (core.h); pistas: pibot_app.c
+  render(100);
+  check("0.68: FX P6 «envíos»: K1 Efecto · K2 Canal · K3 Envío", ex.web_pb_lfo(8) === 5 && cstr(ex.web_pb_foot(0)).startsWith("Efecto=delay") && cstr(ex.web_pb_foot(1)) === "Canal=acordes", `${cstr(ex.web_pb_foot(0))} ${cstr(ex.web_pb_foot(1))}`);
+  const d0 = ex.web_tp(CH, PDLY);
+  turn(EN.K3, 3);
+  check("0.68: K3: el envío de los acordes al delay sube", ex.web_tp(CH, PDLY) > d0, `${d0} → ${ex.web_tp(CH, PDLY)}`);
+  turn(EN.K3, -3);
+  turn(EN.K1, 1); turn(EN.K2, 3);
+  const m0 = ex.web_tp(MEL, PREV);
+  turn(EN.K3, 2); render(60);
+  check("0.68: melodía → reverb: sube, y el loop la sigue", cstr(ex.web_pb_foot(1)) === "Canal=melodía" && ex.web_tp(MEL, PREV) > m0 && ex.web_tp(LOOPT, PREV) === ex.web_tp(MEL, PREV), `${m0} → ${ex.web_tp(MEL, PREV)} loop ${ex.web_tp(LOOPT, PREV)}`);
+  turn(EN.K3, -2);
+  turn(EN.K2, -2); render(60);
+  const b0 = ex.web_tp(BASS, PREV);
+  tap(BB.OCTUP); render(60);
+  const b1 = ex.web_tp(BASS, PREV);
+  tap(BB.OCTUP); render(60);
+  check("0.68: bajo → reverb: OCT+ lo prende o apaga, y vuelve a lo que mandaba", cstr(ex.web_pb_foot(1)) === "Canal=bajo" && (b0 ? b1 === 0 : b1 > 0) && ex.web_tp(BASS, PREV) === (b0 ? b0 : ex.web_tp(BASS, PREV)) && ex.web_tp(BASS, PREV) !== b1, `${b0} → ${b1} → ${ex.web_tp(BASS, PREV)}`);
+  png("68-fx-envios");
+  turn(EN.K1, -1); turn(EN.K2, -1);
 }
 tap(FXB);
 check("FX otra vez: vuelve al delay", ex.web_pb_lfo(8) === 0);
@@ -1089,7 +1099,7 @@ png("33e-fx-ensamble");
 const mEns = hit();
 check("ensamble: suena distinto, sin desbordes", Math.abs(mEns[0] - mBase[0]) > 0 && mEns[1] < 1.01 && isFinite(mEns[0]), `${mBase[0].toFixed(3)} → ${mEns[0].toFixed(3)}`);
 turn(EN.K1, -3);
-tap(FXB); tap(FXB); tap(FXB);                  // (0.62) master, filtro, delay
+tap(FXB); tap(FXB); tap(FXB); tap(FXB);        // (0.62) master, filtro, (0.68) envíos, delay
 check("FX: de vuelta al delay, todo como estaba", ex.web_pb_lfo(8) === 0 && ex.web_pb_fxt(4) === 0);
 tap(ENVB);
 const at0 = ex.web_tp(0, PATK);
@@ -2025,7 +2035,8 @@ render(4000);
   const scr = () => new Uint16Array(mem.buffer, ex.web_screen(), 240 * 240);
   const sw = (v) => ((v & 0xFF) << 8) | (v >> 8), px = (x, y) => sw(scr()[y * 240 + x]);
   const EDITB = 4, BG = ((0x10 >> 3) << 11) | ((0x10 >> 2) << 5) | (0x12 >> 3);
-  ex.web_pb_set_mel(0); tap(HOMEB); tap(0); render(100);        // (0.62) FX delay: dos grupos (EDIT ya no tiene)
+  ex.web_pb_set_mel(0); tap(HOMEB); tap(0); for (let i = 0; i < 6 && ex.web_pb_lfo(8) !== 4; i++) tap(0);   // (0.68) FX filtro: dos grupos
+  render(100);
   turn(0, -3); turn(0, 1); render(60);                            // SELECT girado: el grupo 2 (envíos)
   check("0.57: al girar SELECT no aparecen nombres de grupo", !seenTexts().includes("SELECT") && !seenTexts().includes("envíos"), seenTexts().slice(-12).join("|"));
   check("0.57: las barras de SELECT van de borde a borde (x 4 y 234)", px(4, 205) !== BG && px(234, 205) !== BG && px(60, 205) !== BG, `${px(4, 205).toString(16)} ${px(234, 205).toString(16)}`);

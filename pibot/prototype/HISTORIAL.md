@@ -1705,3 +1705,21 @@ Paso 3 de las ideas de Carlo: una pantalla para editar en detalle una línea de 
   acortar dejan silencios detrás; la blanca toca la línea 8; ARP da la vuelta en cuatro páginas; SAVE dice P1/2.
   Captura 67.
 - Versión 0.67.
+
+## 0.68: FX P6, la matriz de envíos
+Paso 4 de las ideas de Carlo: una página con los canales en un eje y los efectos en el otro.
+- **FX tiene seis páginas:** delay, reverb, mod., master, filtro y (nueva) **envíos**. Filas: acordes, bajo,
+  batería, melodía (el loop la sigue, como antes). Columnas: delay, reverb, mod. Cada casilla dice cuánto manda ese
+  canal a ese efecto (en %; «·» nada), con una barrita.
+- **Navegación en dos dimensiones (sólo en matrices, como se acordó):** K1 el efecto (columna), K2 el canal (fila),
+  K3 cuánto (de a 3 %; con SEL, fino). **OCT+ lo prende o lo apaga:** al apagar recuerda lo que mandaba y al
+  prender lo devuelve (o la mitad, si nunca mandó).
+- **El bajo tiene envíos** (antes, los de su preset y nada más). Cambiar el sonido del bajo los conserva una vez que
+  se tocaron (o si vienen de la canción). Con el bajo sonando con los acordes, su fila va con «—» y no se edita.
+  Congelar la reverb (SEL + FX) también corta el envío del bajo y lo devuelve al soltarla.
+- **Las páginas de cada efecto quedan con sus propiedades:** ya no tienen el grupo SELECT 2 (Instr., Envío). Abajo
+  siguen las barras de cuánto manda cada canal, sólo para ver; la ayuda dice «envíos: FX P6».
+- Pruebas: P6 abre con K1 Efecto, K2 Canal, K3 Envío; K3 sube el envío de los acordes al delay; melodía → reverb sube
+  y el loop la sigue; bajo → reverb: OCT+ apaga y vuelve a lo que mandaba. Las del grupo de envíos de cada efecto se
+  cambiaron por éstas; la de las barras de SELECT (0.57) usa FX filtro, que sigue con dos grupos. Captura 68.
+- Versión 0.68.
