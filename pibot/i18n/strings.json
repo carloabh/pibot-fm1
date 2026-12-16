@@ -553,6 +553,8 @@
   "teclado: bajo": "keyboard: bass",
   "REC BAJO": "REC BASS",
   "líneas": "lines",
+  "toma cancelada": "take cancelled",
+  "nadie la usa": "nobody uses it",
   "Línea": "Line",
   "REC: termina la toma": "REC: ends the take",
   "REC: graba aquí, sobre lo que suena": "REC: records here, over what plays",
@@ -942,6 +944,18 @@
   [
    "línea {} grabada",
    "line {} recorded"
+  ],
+  [
+   "OCT+ borra la línea {}",
+   "OCT+ deletes line {}"
+  ],
+  [
+   "la usan: {}",
+   "used by: {}"
+  ],
+  [
+   "línea {} borrada",
+   "line {} deleted"
   ],
   [
    "{} (calla)",

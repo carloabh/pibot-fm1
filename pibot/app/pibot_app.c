@@ -578,6 +578,7 @@ static struct {
     uint32_t acc, s16;                       /* muestras desde ella; las de una */
     uint8_t st[8];
     uint8_t res;                             /* para el aviso (pibot_ui.c): 1 grabada, 2 nada */
+    pb_bfig keep;                            /* (0.61) la línea como estaba: un paso del deshacer si se grabó */
     uint16_t clk;                            /* los clics (pruebas) */
 } pb_bt;
 static const pb_bfig *pa_fig(void)           /* la línea de bajo que suena (grabada), o ninguna; en la toma, ninguna */
@@ -1131,12 +1132,23 @@ static void pb_bt_end(void)                  /* termina: si se tocó algo, queda
     }
     pa_bass();                               /* el bajo del ARP vuelve (la línea, desde su próxima corchea) */
 }
+/* (0.61) SEL + REC durante la toma: se cancela, la línea queda como estaba */
+static void pb_bt_cancel(void)
+{
+    if (!pb_bt.on)
+        return;
+    pb_bt.on = 0;
+    pb_bt.hk = 27;
+    pb_bt.res = 0;
+    pa_bass();
+}
 /* REC con el teclado en bajo (o en ARP P3): graba la línea f (0..7), sobre lo que suena */
 static void pb_bt_arm(uint32_t f)
 {
     uint32_t bar = (uint32_t)pv_meter_bar(pb_meter());
     memset(&pb_bt, 0, sizeof pb_bt);
     pb_bt.fig = (uint8_t)(f % PB_NFIG);
+    pb_bt.keep = pb_figs[pb_bt.fig];
     pb_bt.len = (uint8_t)(bar / 2u > 8u ? 8u : bar / 2u);
     pb_bt.hk = 27;
     pb_bt.own = (uint8_t)!pb.playing;

@@ -717,6 +717,33 @@ png("29b-bajo");
   check("0.60: se guardan con la canción (versión 9)", (g9 & 255) === len && (g9 >> 8 & 255) === want[0] && (g9 >>> 16) === 0, g9.toString(16));
   check("0.60: una canción de la versión 8 se lee, sin líneas", g8 === 0, g8.toString(16));
   check("0.60: (el teclado sigue en bajo)", ex.web_pb_mel() === 2);
+  // (0.61) borrar una línea (ARP P3, K2 «Borrar» y OCT+) y deshacerlo; la toma es un paso del deshacer; SEL + REC
+  // durante la toma la cancela
+  const selRec = () => { ex.web_buttons(SELMASK | 1 << RECB); render(60); ex.web_buttons(SELMASK); render(60); ex.web_buttons(0); render(60); };
+  tap(ARPB0); tap(ARPB0); tap(ARPB0); render(60);
+  turn(EN.K2, 1);
+  check("0.61: K2 «Borrar» sí: dice qué hace OCT+ y quién la usa", seenTexts().includes("OCT+ borra la línea 1") && seenTexts().includes("nadie la usa"), seenTexts().filter((x) => /OCT|usa/.test(x)).join("|"));
+  png("29d-arp-borrar-linea");
+  tap(BB.OCTUP);
+  check("0.61: OCT+ la borra (queda vacía) y lo dice", ex.web_pb_fig(0, 8) === 0 && cstr(ex.web_pb_toast()) === "línea 1 borrada", cstr(ex.web_pb_toast()));
+  selRec();
+  check("0.61: SEL + REC: vuelve, como estaba", ex.web_pb_fig(0, 8) === len && ex.web_pb_fig(0, 0) === want[0] && cstr(ex.web_pb_toast()).startsWith("deshecho"), `${ex.web_pb_fig(0, 8)} ${cstr(ex.web_pb_toast())}`);
+  turn(EN.K1, 1);
+  tap(RECB);
+  check("0.61: REC en ARP P3: graba en la línea elegida (la 2)", (ex.web_pb_bt() & 15) === 1 && (ex.web_pb_bt() >> 4 & 15) === 1 && cstr(ex.web_pb_toast()) === "línea 2: cuenta y graba 1 compás", cstr(ex.web_pb_toast()));
+  render(300); selRec();
+  check("0.61: SEL + REC durante la toma: la cancela, la línea sigue vacía", (ex.web_pb_bt() & 15) === 0 && ex.web_pb_fig(1, 8) === 0 && cstr(ex.web_pb_toast()) === "toma cancelada", cstr(ex.web_pb_toast()));
+  tap(RECB);
+  w = 0; while ((ex.web_pb_bt() & 15) === 1 && w < 20000) { render(5); w += 5; }
+  render(10); keyDown(bassKey); render(100); keyUp(bassKey);
+  w = 0; while ((ex.web_pb_bt() & 15) && w < 20000) { render(10); w += 10; }
+  render(60);
+  check("0.61: … otra toma graba la línea 2", ex.web_pb_fig(1, 8) === len && ex.web_pb_fig(1, 0) === code(d0), `${ex.web_pb_fig(1, 8)} ${ex.web_pb_fig(1, 0)}`);
+  selRec();
+  check("0.61: SEL + REC deshace la toma: la línea 2 vacía otra vez; la 1 sigue", ex.web_pb_fig(1, 8) === 0 && ex.web_pb_fig(0, 8) === len);
+  turn(EN.K1, -1);
+  tap(HOMEB); render(100);
+  check("0.61: (el teclado en bajo)", ex.web_pb_mel() === 2);
 }
 tap(BB.SEL);
 check("SEL otra vez (después del bajo): teclado de acordes, con su etiqueta", ex.web_pb_mel() === 0 && cstr(ex.web_pb_tag()) === "ACORDES", cstr(ex.web_pb_tag()));

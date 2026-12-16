@@ -63,6 +63,7 @@ static struct {
     uint32_t pet_sig;
     uint8_t apage;                           /* ARP: 0 patrón, 1 detalle, 2 (0.60) líneas de bajo */
     uint8_t brow;                            /* (0.60) ARP P3: la línea de bajo elegida (0..7), donde graba REC */
+    uint8_t lkill;                           /* (0.61) ARP P3: "¿borrar la línea?" (OCT+ la borra) */
     uint8_t arow;                            /* (0.50) ARP: la manera que se edita (0..11 = A..L) */
     uint8_t spage, scur, tsel;               /* SAVE: la página, la canción y la plantilla elegidas */
     uint8_t sel_down;                        /* SEL apretado: desde sel_t; al soltar sin usarlo, cambia el teclado */
@@ -3181,6 +3182,15 @@ static void pb_draw_lines(void)
         else
             pb_text(36, y, &AF_S, "vacía", PB_GRAY, bg, 'l');
     }
+    if (pu.lkill) {                               /* (0.61) ¿borrarla?: quién la usa (seguirán con el bajo sostenido) */
+        strcpy(b, "OCT+ borra la línea ");
+        pb_num(r + 1u, b + strlen(b));
+        pb_clip(8, 174, &AF_S, b, PB_PINK, PB_BG, 224);
+        strcpy(b, "la usan: ");
+        pb_way_uses(0, r + 1u, b + strlen(b));
+        pb_clip(8, 192, &AF_S, pb_way_roles(0, r + 1u) ? b : "nadie la usa", PB_GRAY, PB_BG, 224);
+        return;
+    }
     pb_text(8, 174, &AF_S, pb_bt.on ? "REC: termina la toma" : "REC: graba aquí, sobre lo que suena",
             pb_bt.on ? PB_RED : PB_GRAY, PB_BG, 'l');
     pb_way_uses(0, r + 1u, b);
@@ -3266,9 +3276,10 @@ static void pb_arp_legend(uint32_t g, pb_slot *L)
     uint32_t m = A->mode % 6u, k;
     lt[0] = (char)('A' + pb_arow());
     lt[1] = 0;
-    if (pu.apage == 2u) {                         /* (0.60) líneas: K1 la línea */
+    if (pu.apage == 2u) {                         /* (0.60) líneas: K1 la línea; (0.61) K2 borrarla (OCT+) */
         lt[0] = (char)('1' + pu.brow % PB_NFIG);
         L[0] = (pb_slot){"Línea", lt, 0};
+        L[1] = (pb_slot){"Borrar", pu.lkill ? "sí" : "no", (uint8_t)(pb_figs[pu.brow % PB_NFIG].len ? 0 : 1)};
         return;
     }
     L[0] = (pb_slot){"Manera", lt, 0};
@@ -3307,6 +3318,11 @@ static void pb_arp_turn(uint32_t k, int32_t d, uint32_t g)
     if (k == 1u && pu.apage == 2u) {              /* (0.60) la línea de bajo elegida (no durante la toma) */
         if (!pb_bt.on)
             pu.brow = (uint8_t)clamp((int32_t)pu.brow + d, 0, PB_NFIG - 1);
+        pu.lkill = 0;
+        return;
+    }
+    if (k == 2u && pu.apage == 2u) {              /* (0.61) ¿borrarla? (una vacía, no; durante la toma, no) */
+        pu.lkill = (uint8_t)(d > 0 && pb_figs[pu.brow % PB_NFIG].len && !pb_bt.on);
         return;
     }
     if (k == 1u) {                                /* la manera que se edita */
@@ -4901,7 +4917,7 @@ static uint32_t pb_signature(void)
         PB_MIX(((const uint8_t *)pb_arps)[i]);
     for (i = 0; i < sizeof pb_figs; i++)                  /* (0.60) las figuras de bajo y su toma */
         PB_MIX(((const uint8_t *)pb_figs)[i]);
-    PB_MIX(pb_bt.on | (uint32_t)pb_al << 2 | (uint32_t)pu.brow << 6);   /* (0.60) la toma, la línea que suena, la elegida */
+    PB_MIX(pb_bt.on | (uint32_t)pb_al << 2 | (uint32_t)pu.brow << 6 | (uint32_t)pu.lkill << 9);   /* (0.60) la toma, la línea que suena, la elegida */
     for (i = 0; i < sizeof pb_bt.st; i++)
         PB_MIX(pb_bt.st[i]);
     for (i = 0; i < sizeof pb_lfo; i++)
@@ -4993,9 +5009,10 @@ static void pibot_draw(void)
  * cambian con la canción). Ocupan lo mismo: el gajo cabe donde va la canción */
 typedef struct { uint8_t km, n; pl_note notes[PL_SMAX]; } pb_undo_lp;
 typedef struct {
-    uint8_t kind, slot;                           /* 0 la canción, 1 un gajo o toma (slot) */
+    uint8_t kind, slot;                           /* 0 la canción, 1 un gajo o toma (slot), 2 (0.61) una línea de bajo
+                                                   * (slot): grabada o borrada */
     pl_key keys[PL_NSLOT];
-    union { pv_song song; pb_undo_lp lp; } u;
+    union { pv_song song; pb_undo_lp lp; pb_bfig line; } u;
 } pb_undo_t;
 static pb_undo_t pb_undo[PB_NUNDO] PB_POOL;
 static pv_song pb_undo_prev PB_POOL;
@@ -5029,7 +5046,7 @@ static int pb_undo_uses(uint32_t s)
     uint32_t i;
     for (i = 0; i < pu_u.n; i++) {
         const pb_undo_t *E = &pb_undo[(pu_u.top + PB_NUNDO - 1u - i) % PB_NUNDO];
-        if (E->keys[s].ty != PL_FREE || (E->kind && E->slot == s))
+        if (E->keys[s].ty != PL_FREE || (E->kind == 1u && E->slot == s))
             return 1;
     }
     return 0;
@@ -5059,7 +5076,7 @@ static void pb_undo_frame(void)
 static void pb_undo_loop(uint32_t s, uint16_t tag)
 {
     pb_undo_t *E = pb_undo_top();
-    if (!(E && E->kind && E->slot == s && tag == pu_u.last && fm1_ms - pu_u.t < 1500u)) {
+    if (!(E && E->kind == 1u && E->slot == s && tag == pu_u.last && fm1_ms - pu_u.t < 1500u)) {
         E = pb_undo_push(1);
         E->slot = (uint8_t)s;
         E->u.lp.km = pl.km[s];
@@ -5069,9 +5086,23 @@ static void pb_undo_loop(uint32_t s, uint16_t tag)
     pu_u.last = tag;
     pu_u.t = fm1_ms;
 }
+/* (0.61) antes de grabar o borrar una línea de bajo: cómo estaba (un paso) */
+static void pb_undo_line(uint32_t f, const pb_bfig *was)
+{
+    pb_undo_t *E = pb_undo_push(2);
+    E->slot = (uint8_t)(f % PB_NFIG);
+    E->u.line = *was;
+    pu_u.last = 0;
+    pu_u.t = fm1_ms;
+}
 static void pb_undo_do(void)
 {
     char t[32] = "deshecho (";
+    if (pb_bt.on) {                              /* (0.61) durante la toma de bajo: la cancela */
+        pb_bt_cancel();
+        pb_toast("toma cancelada");
+        return;
+    }
     if (!pu_u.n) {
         pb_toast("nada que deshacer");
         return;
@@ -5082,7 +5113,9 @@ static void pb_undo_do(void)
     {
         const pb_undo_t *E = &pb_undo[pu_u.top];
         memcpy(pl.key, E->keys, sizeof pl.key);  /* (Port 30) las llaves del loop, como estaban */
-        if (E->kind) {                           /* un gajo o una toma */
+        if (E->kind == 2u)                       /* (0.61) una línea de bajo */
+            pb_figs[E->slot % PB_NFIG] = E->u.line;
+        else if (E->kind) {                      /* un gajo o una toma */
             pl_set(E->slot, E->u.lp.notes, E->u.lp.n);
             pl.km[E->slot] = E->u.lp.km;
         } else
@@ -5100,7 +5133,7 @@ static void pb_undo_do(void)
     if (pb.csel > (int)pb.song.prog[pb.sprog].n)
         pb.csel = (int8_t)pb.song.prog[pb.sprog].n;
     song.g[G_BPM] = pb.song.bpm;
-    pu.kill = pu.ckill = pu.bdup = pu.bkill = 0;
+    pu.kill = pu.ckill = pu.bdup = pu.bkill = pu.lkill = 0;
     pb_num(pu_u.n, t + strlen(t));
     strcat(t, " más)");
     pb_toast(t);
@@ -5483,7 +5516,7 @@ static void pb_turn(uint32_t k, int32_t d)
         uint32_t n = pb_grp_count();
         if (n > 1u)
             pu.grps[pu.scr] = (uint8_t)((((int32_t)g + d) % (int32_t)n + (int32_t)n) % (int32_t)n);
-        pu.kill = pu.ckill = pu.bdup = pu.bkill = 0;
+        pu.kill = pu.ckill = pu.bdup = pu.bkill = pu.lkill = 0;
         pl_grp_reset();
         return;
     }
@@ -5655,6 +5688,19 @@ move:
 static void pb_oct(int d)
 {
     uint32_t nt = pb.song.npart;
+    if (pu.scr == PB_ARP && pu.apage == 2u) {     /* (0.61) ARP P3: OCT+ borra la línea elegida; OCT−, no */
+        uint32_t f = pu.brow % PB_NFIG;
+        if (pu.lkill && d > 0 && pb_figs[f].len && !pb_bt.on) {
+            char t[32] = "línea ";
+            pb_undo_line(f, &pb_figs[f]);
+            memset(&pb_figs[f], 0, sizeof pb_figs[f]);
+            pb_num(f + 1u, t + strlen(t));
+            strcat(t, " borrada");
+            pb_toast(t);
+        }
+        pu.lkill = 0;
+        return;
+    }
     if (pu.scr == PB_SEQ) {
         pb_seq_oct(d);
         return;
@@ -5758,6 +5804,7 @@ static void pb_page_btn(uint32_t b)
         pu.grps[PB_PAR] = pu.pgrp[pu.pfam][pu.ppage];
     }
     else if (b == B_ARP) {                        /* ARP: patrón → detalle → (0.60) líneas de bajo */
+        pu.lkill = 0;
         if (same)
             pu.apage = pb_wrap(pu.apage, 3u);
         else {
@@ -5967,6 +6014,8 @@ static void pibot_input(void)
     pu_u.tag = pu_u.ftag ? pu_u.ftag : 0xFFFFu;   /* (sin control: el teclado, REC) */
     if (pb_bt.res) {                             /* (0.60) cómo terminó la toma de la línea de bajo */
         char t[44] = "línea ";
+        if (pb_bt.res == 1u)                     /* (0.61) la toma es un paso del deshacer */
+            pb_undo_line(pb_bt.fig, &pb_bt.keep);
         pb_num(pb_bt.fig + 1u, t + strlen(t));
         strcat(t, pb_bt.res == 2u ? ": nada grabado" : !pb_way_roles(0, pb_bt.fig + 1u) ? " grabada · sin usar" : " grabada");
         pb_toast(t);

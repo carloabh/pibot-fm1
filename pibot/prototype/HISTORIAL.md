@@ -1554,3 +1554,19 @@ líneas de bajo, cada una propiedad del acorde. Así quedó.
   38e.
 - **Pendiente en el prototipo.**
 - Versión 0.60.
+
+## 0.61: borrar una línea de bajo, y deshacer las tomas
+Lo que quedó pendiente de la 0.60, con los gestos de siempre (acordado con Carlo).
+- **Borrar una línea:** en ARP P3 «líneas», K2 «Borrar» sí y OCT+ la borra (OCT− o mover K1, no). Antes de
+  confirmar dice «OCT+ borra la línea 2» y quién la usa («la usan: Verso, Coro», o «nadie la usa»). Se puede borrar
+  aunque esté en uso: las secciones y acordes conservan su número y, mientras la línea esté vacía, suenan con el bajo
+  sostenido de su manera; si se graba de nuevo en ella, la vuelven a tocar. Una línea vacía no se puede borrar
+  (K2 queda en gris).
+- **Deshacer:** SEL + REC deshace la última toma de bajo o el último borrado, cada uno un paso, como una toma de REC
+  TIEMPO. No gasta RAM: el paso va en el lugar que el deshacer ya reserva para una canción entera.
+- **SEL + REC durante la toma la cancela** («toma cancelada»): la línea queda como estaba.
+- Pruebas: K2 «Borrar» dice qué hace OCT+ y quién la usa; OCT+ la borra; SEL + REC la devuelve; REC en ARP P3 graba
+  en la línea elegida; SEL + REC durante la toma la cancela; otra toma graba y SEL + REC la deshace sin tocar la
+  otra línea. Captura 29d.
+- **Pendiente en el prototipo.**
+- Versión 0.61.
