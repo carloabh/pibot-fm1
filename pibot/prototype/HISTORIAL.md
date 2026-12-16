@@ -1724,6 +1724,28 @@ Paso 4 de las ideas de Carlo: una página con los canales en un eje y los efecto
   cambiaron por éstas; la de las barras de SELECT (0.57) usa FX filtro, que sigue con dos grupos. Captura 68.
 - Versión 0.68.
 
+## 0.70: LFO P3 «canales», la matriz
+Paso 6 de las ideas de Carlo, el último: una matriz para las LFO. Se pensó como «parámetros × LFO», pero Skiff da a
+cada pista sólo dos fuentes de LFO (mod.c: MS_PB1 y MS_PB2), una por LFO de πbot, y cada destino necesita su forma
+de mover el parámetro; una LFO con varios destinos a la vez pide cambiar el motor de modulación de Skiff. Se hizo
+**canales × LFO**: a qué canales va cada LFO, con su destino.
+- **LFO tiene tres páginas:** LFO 1, LFO 2 y **canales**. Filas: acordes, bajo, batería y melodía (la melodía
+  mueve también el loop, como antes). Columnas: LFO 1 y LFO 2. Cada casilla marcada dice el destino de esa LFO
+  («volumen», «corte»…), gris si su profundidad es 0; «·» si no va a ese canal.
+- **K1** la LFO, **K2** el canal, **OCT+** marca o quita (con un aviso: «LFO 1 → bajo: sí»), **K3 Prof.** y
+  **K4 Dest.** de la LFO elegida. Abajo, su forma y velocidad («seno a 1/4») o «apagada».
+- **El bajo tiene LFO** (antes no): si va aparte. Con el bajo sonando con los acordes la fila tiene candado («—»).
+- La batería con «afinación»: la casilla dice «sin afin.» en naranja y no la toca (como antes en P1/P2).
+- **SELECT 2 K2** en LFO 1 y 2 ahora se llama «Canales» y recorre acordes, melodía, batería, bajo y todos; otras
+  combinaciones se arman en la matriz y ahí dice «2 canales», «3 canales».
+- **Canciones guardadas:** formato 12. Las de la 11 (y 10) se leen: «todos» pasa a acordes + melodía + batería, sin
+  el bajo, que entonces no tenía LFO; suenan igual.
+- Pruebas: la página y su pie; OCT+ en el bajo (la LFO llega a su pista); la batería con afinación marcada pero sin
+  tocarla; quitar; una canción de la 11. La prueba de la mascota que compara la franja con la pantalla entera ahora
+  salta el borde del parpadeo (el último cuadro es de hasta 15 ms antes del reloj; en el aparato se ve un cuadro
+  después). Capturas 70 y 70b.
+- Versión 0.70.
+
 ## 0.69: GLO ajustes, una lista
 Paso 5 de las ideas de Carlo: GLO P1 y P2 unidas en una lista de una dimensión.
 - **GLO tiene cuatro páginas:** ajustes, primeros pasos, teclas y acerca de (antes cinco: tempo y tono, e

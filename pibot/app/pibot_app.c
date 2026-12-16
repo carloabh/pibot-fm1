@@ -1846,11 +1846,17 @@ static inline __attribute__((always_inline)) void pb_mst_px(int32_t *l, int32_t 
  * acorde, así que la señal se calcula aquí, una vez por bloque, y entra a cada pista por su matriz de modulación:
  * dos fuentes nuevas, PB1 y PB2 (mod.c, pb_msrc), en un lugar de la matriz que πbot pone y saca (pb_lfo_slots).
  * Corte, afinación y paneo suben y bajan; volumen, eco y espacio bajan desde el nivel puesto (el "uni" del prototipo) */
+/* tgt: (0.70) a qué canales va, uno por bit (PB_LT_*); antes 0 acordes, 1 melodía, 2 batería, 3 todos */
 typedef struct { uint8_t shape, rate, depth, dest, tgt, sync; } pb_lfoset;
+#define PB_LT_CHORD 1u
+#define PB_LT_MEL 2u                             /* (y el loop) */
+#define PB_LT_DRUM 4u
+#define PB_LT_BASS 8u
+#define PB_LT_ALL 15u
 enum { PB_LD_CUT, PB_LD_VOL, PB_LD_PIT, PB_LD_PAN, PB_LD_DLY, PB_LD_REV, PB_NLD };
 #define PB_NLRATE 15u
-static const pb_lfoset PB_LFO0[2] = {{0, 4, 0, 0, 0, 1}, {1, 8, 0, 1, 1, 1}};
-static pb_lfoset pb_lfo[2] = {{0, 4, 0, 0, 0, 1}, {1, 8, 0, 1, 1, 1}};
+static const pb_lfoset PB_LFO0[2] = {{0, 4, 0, 0, PB_LT_CHORD, 1}, {1, 8, 0, 1, PB_LT_MEL, 1}};
+static pb_lfoset pb_lfo[2] = {{0, 4, 0, 0, PB_LT_CHORD, 1}, {1, 8, 0, 1, PB_LT_MEL, 1}};
 /* el período en doceavos de negra; los de compases (0..4) por 16 semicorcheas: se escalan al compás de la métrica */
 static const uint16_t PB_LFO_T12[PB_NLRATE] = {768, 384, 192, 96, 48, 36, 24, 18, 12, 9, 8, 6, 4, 3, 2};
 /* por destino: el de la matriz y su AMT. Corte: AMT 36 = ±36 pasos de corte = ±3 octavas (CUTOFF_HZ, 12 por octava).
@@ -1867,10 +1873,11 @@ static struct {
 static int pb_lfo_on(uint32_t i, uint32_t ti)    /* la LFO i mueve la pista ti */
 {
     const pb_lfoset *L = &pb_lfo[i];
-    uint32_t d = ti == PB_CHORD_TRK ? 0u : ti == PB_MEL_TRK || ti == PB_LOOP_TRK ? 1u : 2u;   /* (Port 38) el loop: la melodía */
-    if (!L->depth || !(L->tgt == 3u || L->tgt == d))
+    uint32_t b = ti == PB_CHORD_TRK ? PB_LT_CHORD : ti == PB_MEL_TRK || ti == PB_LOOP_TRK ? PB_LT_MEL   /* (Port 38) el loop: la melodía */
+                 : ti == PB_BASS_TRK ? PB_LT_BASS : PB_LT_DRUM;
+    if (!L->depth || !(L->tgt & b) || (b == PB_LT_BASS && !pb_bsep))   /* (0.70) el bajo, si tiene su pista */
         return 0;
-    return !(d == 2u && L->dest == PB_LD_PIT);  /* la batería no tiene afinación */
+    return !(b == PB_LT_DRUM && L->dest == PB_LD_PIT);  /* la batería no tiene afinación */
 }
 static uint32_t pb_lfo_t12(const pb_lfoset *L)   /* el período, en doceavos de negra */
 {
@@ -1902,7 +1909,7 @@ static void pb_lfo_retrig(uint32_t mel)          /* fase "acorde": con cada acor
 {
     uint32_t i;
     for (i = 0; i < 2u; i++)
-        if (pb_lfo[i].sync == 2u && pb_lfo[i].depth && (pb_lfo[i].tgt == 1u) == (mel != 0u))
+        if (pb_lfo[i].sync == 2u && pb_lfo[i].depth && (pb_lfo[i].tgt == PB_LT_MEL) == (mel != 0u))
             pb_lfo_reset(i);
 }
 static void pb_lfo_play(void)                    /* fase "compás": desde PLAY */
@@ -1914,7 +1921,7 @@ static void pb_lfo_play(void)                    /* fase "compás": desde PLAY *
 }
 static void pb_lfo_block(uint32_t n)
 {
-    static const uint8_t T[4] = {PB_CHORD_TRK, PB_MEL_TRK, PB_DRUM_TRK, PB_LOOP_TRK};   /* (Port 38) y el loop */
+    static const uint8_t T[5] = {PB_CHORD_TRK, PB_MEL_TRK, PB_DRUM_TRK, PB_LOOP_TRK, PB_BASS_TRK};   /* (Port 38) y el loop; (0.70) y el bajo */
     uint32_t i, j;
     for (i = 0; i < 2u; i++) {
         uint64_t per = (uint64_t)pb_lfo_t12(&pb_lfo[i]) * beat_samples() / 12u;
@@ -1923,7 +1930,7 @@ static void pb_lfo_block(uint32_t n)
         if (pb_lf.ph[i] < o)
             pb_lf.cyc[i]++;
         pb_lf.v[i] = pb_lfo_val(i, pb_lf.ph[i], pb_lf.cyc[i]);
-        for (j = 0; j < 4u; j++) {
+        for (j = 0; j < 5u; j++) {
             const pb_lfoset *L = &pb_lfo[i];
             int32_t v = pb_lf.v[i], k = L->depth, x;
             if (!pb_lfo_on(i, T[j])) {
@@ -1951,9 +1958,9 @@ static void pb_lfo_block(uint32_t n)
 /* (fuera del audio) la matriz de cada pista: un lugar por LFO que la mueve, con su destino; si no la mueve, libre */
 static void pb_lfo_slots(void)
 {
-    static const uint8_t T[4] = {PB_CHORD_TRK, PB_MEL_TRK, PB_DRUM_TRK, PB_LOOP_TRK};
+    static const uint8_t T[5] = {PB_CHORD_TRK, PB_MEL_TRK, PB_DRUM_TRK, PB_LOOP_TRK, PB_BASS_TRK};
     uint32_t i, j, k;
-    for (j = 0; j < 4u; j++) {
+    for (j = 0; j < 5u; j++) {
         int16_t *p = trk[T[j]].p;
         for (i = 0; i < 2u; i++) {
             int16_t src = (int16_t)(MS_PB1 + i);

@@ -934,7 +934,7 @@ EXPORT void web_pb_lfo_set(uint32_t i, uint32_t depth, uint32_t dest, uint32_t t
 {
     pb_lfo[i & 1u].depth = (uint8_t)depth;
     pb_lfo[i & 1u].dest = (uint8_t)dest;
-    pb_lfo[i & 1u].tgt = (uint8_t)tgt;
+    pb_lfo[i & 1u].tgt = (uint8_t)(tgt < 4u ? (const uint8_t[]){PB_LT_CHORD, PB_LT_MEL, PB_LT_DRUM, PB_LT_ALL}[tgt] : tgt & PB_LT_ALL);   /* (0.70) 0..3 como antes */
 }
 /* (Port 29) lo que dice el pie para la perilla k (0..3): "rótulo=valor", como lo arma pb_footer */
 EXPORT int32_t web_pb_mac(uint32_t ti, uint32_t k) { return pb_mac_get(ti % NTRK, PB_MAC_ID[pb_mac_eng(ti % NTRK)][k & 3u]); }   /* (Port 36) */
@@ -969,6 +969,7 @@ EXPORT void web_pb_seen_redraw(void) { pb_seen_n = 0; pet.t = fm1_ms; pu.drawn =
 EXPORT char *web_pb_scratch(void) { static char b[PB_TRN]; return b; }
 EXPORT const char *web_pb_tag(void) { uint16_t c; const char *t = pb_head_tag(&c); return t ? t : ""; }   /* (Port 29) */
 EXPORT void web_pb_pet_off(uint32_t off) { pb_pet_off = (uint8_t)off; }   /* (Port 29) */
+EXPORT uint32_t web_pb_ms(void) { return fm1_ms; }   /* (πbot, 0.70) el reloj: las pruebas ven el borde del parpadeo */
 EXPORT void web_pb_redraw(void) { pet.t = fm1_ms; pu.drawn = 0; pibot_draw(); }   /* (Port 25, 28) la pantalla entera, ya (sin un paso más de la mascota) */
 EXPORT int32_t web_pb_pet(uint32_t f)
 {
@@ -1088,6 +1089,26 @@ EXPORT uint32_t web_pb_fig_store(uint32_t v8)   /* v8: escribe un registro de la
 /* (πbot 0.66) las pruebas: guarda la canción como registro de la versión 10 con la sección 0 en la manera B (cambiada:
  * arriba) y sus acordes siguiéndola, la 1 en A (de fábrica), y la lee. Devuelve las maneras de los acordes de la
  * sección 0, 4 bits cada uno (hasta 8) */
+EXPORT uint32_t web_pb_v11_lfo(void)   /* (πbot, 0.70) una canción de la 11: el destino de la LFO era 0..3 */
+{
+    pb_lfoset b[2];
+    uint32_t r;
+    memcpy(b, pb_lfo, sizeof b);
+    if (pb_store_put(PB_ST_AUTO))
+        return 0xFFFFFFFFu;
+    pb_strec.ver = 11;
+    pb_strec.lfo[0].tgt = 3;
+    pb_strec.lfo[1].tgt = 1;
+    if (st_save(PB_ST_AUTO, &pb_strec, sizeof pb_strec))
+        return 0xFFFFFFFEu;
+    if (!pb_store_get(PB_ST_AUTO))
+        return 0xFFFFFFFDu;
+    pb_store_use();
+    r = pb_lfo[0].tgt | (uint32_t)pb_lfo[1].tgt << 8;
+    memcpy(pb_lfo, b, sizeof b);
+    pb_auto.sig = 0;
+    return r;
+}
 EXPORT uint32_t web_pb_v10_way(void)
 {
     pb_arpset b = pb_arps[1];

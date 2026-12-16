@@ -159,6 +159,13 @@
   "Metrónomo": "Metronome",
   "Transponer": "Transpose",
   "Al terminar": "At the end",
+  "canales": "channels",
+  "Canales": "Channels",
+  "ninguno": "none",
+  "sin afin.": "no pitch",
+  "OCT+ marca o quita · K3 prof. · K4 destino": "OCT+ marks or clears · K3 depth · K4 target",
+  "SELECT canales y fase · LFO P3: la matriz": "SELECT channels and phase · LFO P3: the matrix",
+  " (no)": " (off)",
   "ajustes": "settings",
   "Fila": "Row",
   "K1 la fila · K2 el valor · GLO: más": "K1 the row · K2 the value · GLO: more",
@@ -1127,6 +1134,10 @@
   [
    "{} justo",
    "{} on beat"
+  ],
+  [
+   "{} canales",
+   "{} channels"
   ],
   [
    "línea {}",

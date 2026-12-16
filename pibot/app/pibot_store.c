@@ -8,14 +8,15 @@
  *   OBJ_PROJECT0 + 3  (Port 30) el LOOP del autoguardado
  * El registro: "PIB1", la versión, el tamaño de pv_song, la canción, los sonidos y el teclado. */
 #define PB_ST_MAGIC 0x31424950u                  /* "PIB1" */
-#define PB_ST_VER 11u                            /* 2: con el ARP (la 1 se lee sin él); 3: con las LFO; 4: los tipos de FX;
+#define PB_ST_VER 12u                            /* 2: con el ARP (la 1 se lee sin él); 3: con las LFO; 4: los tipos de FX;
                                                   * 5: el bajo; 6: el sonido del loop (Port 35); 7: el bajo en la mezcla
                                                   * (Port 41); 8: (0.49) la métrica y la manera de tocar de cada sección y
                                                   * acorde (pv_song más grande) y las 12 maneras del ARP con su ritmo;
                                                   * 9: (0.60) las líneas de bajo, al final (la 8 se lee sin ellas);
                                                   * 10: (0.63) la pista del bajo: su ENV y sus macros (la 9 se lee sin ella);
                                                   * 11: (0.66) igual; la manera es sólo de cada acorde (la 10 pasa la de
-                                                  * su sección a sus acordes al leerse) */
+                                                  * su sección a sus acordes al leerse); 12: (0.70) igual; el destino
+                                                  * de cada LFO es una máscara de canales (la 11 se pasa al leerse) */
 #define PB_ST_NARP 12u                           /* (0.60) las maneras en el registro (se usan PV_NARP) */
 _Static_assert(PV_NARP <= PB_ST_NARP, "las maneras caben en el registro");
 #define PB_ST_SAVED (OBJ_PROJECT0)
@@ -331,7 +332,7 @@ static int pb_store_get(uint32_t obj)
     } else if (pb_strec.ver < 10u) {               /* (0.66) la 10 es como la 11: abajo */
         if (!pb_store_old(n))
             return 0;
-    } else if (n != (int)sizeof pb_strec || (pb_strec.ver != PB_ST_VER && pb_strec.ver != 10u) ||
+    } else if (n != (int)sizeof pb_strec || (pb_strec.ver != PB_ST_VER && pb_strec.ver != 10u && pb_strec.ver != 11u) ||
                pb_strec.size != sizeof(pv_song))
         return 0;
     else
@@ -415,7 +416,12 @@ static void pb_store_use(void)                   /* lo leído pasa a ser la canc
             pb_lfo[i].rate %= PB_NLRATE;
             pb_lfo[i].depth = pb_lfo[i].depth > 100u ? 100u : pb_lfo[i].depth;
             pb_lfo[i].dest %= PB_NLD;
-            pb_lfo[i].tgt = (uint8_t)(pb_lfo[i].tgt % 5u == 4u ? 1u : pb_lfo[i].tgt % 5u);   /* (Port 38) el loop (4): la melodía */
+            if (pb_strec.ver >= 3u && pb_strec.ver < 12u) {   /* (0.70) 0 acordes, 1 melodía, 2 batería, 3 todos (sin el
+                                                               * bajo, que entonces no tenía LFO); (Port 38) 4 el loop */
+                static const uint8_t M[5] = {PB_LT_CHORD, PB_LT_MEL, PB_LT_DRUM, PB_LT_CHORD | PB_LT_MEL | PB_LT_DRUM, PB_LT_MEL};
+                pb_lfo[i].tgt = M[pb_lfo[i].tgt % 5u];
+            }
+            pb_lfo[i].tgt &= PB_LT_ALL;
             pb_lfo[i].sync %= 3u;
         }
     }

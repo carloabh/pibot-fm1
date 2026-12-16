@@ -58,6 +58,7 @@ static struct {
     uint8_t pgrp[3][5];                      /* el grupo de SELECT de cada una de sus páginas ((0.62) FX: cinco) */
     uint8_t sendi;                           /* (Port 34) FX, envíos: 0 acordes, 1 melodía (y loop), 2 batería */
     uint8_t mxc, mxr;                        /* (0.68) FX P6, la matriz de envíos: la columna (efecto) y la fila (canal) */
+    uint8_t lmxc;                            /* (0.70) LFO P3, la matriz: la LFO (columna); la fila es mxr */
     uint8_t filti;                           /* (0.62) FX P5, el filtro: 0 acordes, 1 melodía */
     uint8_t envi;                            /* (0.63) ENV: el instrumento, 0 acordes, 1 melodía, 2 bajo (SELECT 2, K2) */
     uint8_t ekb;                             /* (0.62) EDIT tomó prestado el teclado: el modo de antes + 1 (0: no) */
@@ -141,12 +142,13 @@ static const pb_ppage PB_PP_ENV[2] = {           /* (πbot) ENV se dibuja aparte
 };
 /* (πbot) las LFO de πbot: se dibujan aparte (pb_draw_lfo). (Hito 5) Las ocho casillas con rótulo "": una sin
  * inicializar es un puntero nulo, y leer su rótulo (pb_signature) en el FM-1 es un error de bus (la pantalla roja) */
-static const pb_ppage PB_PP_LFO[2] = {
+static const pb_ppage PB_PP_LFO[3] = {
     {"LFO 1", 2, {PB_PS_ROW, PB_PS_ROW}},
     {"LFO 2", 2, {PB_PS_ROW, PB_PS_ROW}},
+    {"canales", 1, {PB_PS_ROW, PB_PS_ROW}},      /* (0.70) la matriz canales × LFO (pb_draw_lfomx) */
 };
 static const pb_ppage *const PB_PF[PB_NPF] = {PB_PP_FX, PB_PP_ENV, PB_PP_LFO};
-static const uint8_t PB_PF_N[PB_NPF] = {6, 2, 2};
+static const uint8_t PB_PF_N[PB_NPF] = {6, 2, 3};
 static const char *const PB_PF_HEAD[PB_NPF] = {"FX", "ENV", "LFO"};
 
 static const pb_ppage *pb_pp(void) { return &PB_PF[pu.pfam][pu.ppage % PB_PF_N[pu.pfam]]; }
@@ -830,7 +832,8 @@ static const uint16_t PB_ICOL[6] = {PB_RGB(0x2F, 0x5F, 0x8A), PB_RGB(0x2E, 0x7D,
 static const char *pb_itag(uint32_t i, uint16_t *c) { *c = PB_ICOL[i]; return PB_INAME[i]; }
 static const char *pb_head_tag(uint16_t *c)
 {
-    static const uint8_t LT[4] = {PB_I_CHORD, PB_I_MEL, PB_I_DRUM, PB_I_ALL};   /* el destino de la LFO */
+    static const uint8_t LT[16] = {PB_I_ALL, PB_I_CHORD, PB_I_MEL, PB_I_ALL, PB_I_DRUM, PB_I_ALL, PB_I_ALL, PB_I_ALL,
+                                   PB_I_BASS, PB_I_ALL, PB_I_ALL, PB_I_ALL, PB_I_ALL, PB_I_ALL, PB_I_ALL, PB_I_ALL};   /* (0.70) a qué canales va la LFO */
     static const uint8_t ET[6] = {PB_I_CHORD, PB_I_MEL, PB_I_LOOP, PB_I_DRUM, PB_I_BASS, PB_I_ALL};  /* la página de EDIT */
     *c = PB_RGB(0x2E, 0x7D, 0x6B);
     if (pb_bt.on) {                                    /* (0.60) la toma de la figura de bajo */
@@ -842,7 +845,7 @@ static const char *pb_head_tag(uint16_t *c)
         return pu.scr != PB_SEQ ? "REC" : pb.rec == PB_REC_FIX ? "REC FIJO" : pb.rec == PB_REC_TIME ? "REC TIEMPO" : "REC";
     }
     if (pu.scr == PB_PAR && pu.pfam == PB_LFO)
-        return pb_itag(LT[pb_lfo[pu.ppage & 1u].tgt % 4u], c);
+        return pu.ppage == 2u ? 0 : pb_itag(LT[pb_lfo[pu.ppage & 1u].tgt & PB_LT_ALL], c);
     if (pu.scr == PB_EDIT)
         return pb_itag(ET[pb_ed()], c);
     if (pu.scr == PB_PAR && pu.pfam == PB_ENV)          /* (0.63) el instrumento de ENV (K2 en SELECT 2) */
@@ -858,7 +861,7 @@ static int pb_fam_pages(const char *const **nm, uint32_t *nn, uint32_t *cur)
 {
     static const char *const EDIT[PB_NEPAGE] = {"acordes", "bajo", "batería", "loop", "melodía"},   /* (0.62) los canales */
                              *const FX[6] = {"delay", "reverb", "mod.", "master", "filtro", "envíos"}, *const ENV[2] = {"amplitud", "filtro"},
-                             *const LFO[2] = {"LFO 1", "LFO 2"}, *const ARP[4] = {"patrón", "detalle", "líneas", "línea"},
+                             *const LFO[3] = {"LFO 1", "LFO 2", "canales"}, *const ARP[4] = {"patrón", "detalle", "líneas", "línea"},
                              *const GLO[4] = {"ajustes", "pasos", "teclas", "acerca de"};   /* (Port 37, 0.53) */
     if (pu.scr < PB_NSCR)
         *nm = PB_PAGE_NAME, *nn = PB_NSCR, *cur = pu.scr;
@@ -4011,15 +4014,100 @@ static const char *const PB_LDEST[PB_NLD] = {"corte", "volumen", "afinación", "
 /* (Port 27) en el motor VOICE el corte mueve la vocal: así se llama ahí (si la LFO va a un instrumento con VOICE) */
 static const char *pb_ldest_name(const pb_lfoset *L)
 {
-    if (L->dest == PB_LD_CUT && (((L->tgt == 0u || L->tgt == 3u) && trk[PB_CHORD_TRK].eng_req % NENGINES == PB_VOX) ||
-                                 ((L->tgt == 1u || L->tgt == 3u) && trk[PB_MEL_TRK].eng_req % NENGINES == PB_VOX)))
+    if (L->dest == PB_LD_CUT && (((L->tgt & PB_LT_CHORD) && trk[PB_CHORD_TRK].eng_req % NENGINES == PB_VOX) ||
+                                 ((L->tgt & PB_LT_MEL) && trk[PB_MEL_TRK].eng_req % NENGINES == PB_VOX)))
         return "vocal";
     return PB_LDEST[L->dest % PB_NLD];
 }
-static const char *const PB_LTGT[4] = {"acordes", "melodía", "batería", "todos"};   /* (Port 38) la melodía mueve también el loop */
+/* (0.70) a qué canales va: uno por nombre, todos, ninguno o «3 canales». SELECT 2 K2 recorre los de uno y todos; la
+ * matriz (LFO P3) arma cualquier combinación. (Port 38) La melodía mueve también el loop */
+static const uint8_t PB_LTGT_M[5] = {PB_LT_CHORD, PB_LT_MEL, PB_LT_DRUM, PB_LT_BASS, PB_LT_ALL};
+static const char *const PB_LTGT[5] = {"acordes", "melodía", "batería", "bajo", "todos"};
+static const char *pb_ltgt_name(uint32_t m)
+{
+    static char b[16];
+    uint32_t i, n = 0;
+    m &= PB_LT_ALL;
+    for (i = 0; i < 5u; i++)
+        if (PB_LTGT_M[i] == m)
+            return PB_LTGT[i];
+    if (!m)
+        return "ninguno";
+    for (i = 0; i < 4u; i++)
+        n += m >> i & 1u;
+    pb_num(n, b);
+    strcat(b, " canales");
+    return b;
+}
 static const char *const PB_LSYNC[3] = {"libre", "compás", "acorde"};
-static const char *pb_lsync_name(const pb_lfoset *L) { return L->sync == 2u && L->tgt == 1u ? "nota" : PB_LSYNC[L->sync % 3u]; }
+static const char *pb_lsync_name(const pb_lfoset *L) { return L->sync == 2u && L->tgt == PB_LT_MEL ? "nota" : PB_LSYNC[L->sync % 3u]; }
 
+/* (0.70) LFO P3, la matriz: filas los canales (acordes, bajo, batería, melodía), columnas las dos LFO. Marcada: esa LFO
+ * mueve ese canal (con su destino, que se lee en la casilla). K1 la LFO, K2 el canal, OCT+ marca o quita; K3 la
+ * profundidad y K4 el destino de la LFO elegida */
+static const uint8_t PB_LMX_BIT[4] = {PB_LT_CHORD, PB_LT_BASS, PB_LT_DRUM, PB_LT_MEL};
+static const char *const PB_LMX_RN[4] = {"acordes", "bajo", "batería", "melodía"};
+static int pb_lmx_lock(uint32_t r) { return r == 1u && !pb_bsep; }
+static void pb_draw_lfomx(void)
+{
+    uint32_t r, c, sr = pu.mxr % 4u, sc = pu.lmxc & 1u;
+    int32_t x0 = 84, cw = 74, y0 = 34, rh = 28;
+    char b[48];
+    pb_head("LFO", "canales", 0, PB_GRAY);
+    for (c = 0; c < 2u; c++) {
+        strcpy(b, c ? "LFO 2" : "LFO 1");
+        if (!pb_lfo[c].depth)
+            strcat(b, " (no)");
+        pb_text(x0 + (int32_t)c * cw + cw / 2, y0 + 10, &AF_S, b, c == sc ? PB_INK : PB_GRAY, PB_BG, 'c');
+    }
+    for (r = 0; r < 4u; r++) {
+        int32_t y = y0 + 16 + (int32_t)r * rh;
+        uint32_t lk = (uint32_t)pb_lmx_lock(r);
+        pb_text(8, y + 18, r == sr ? &AF_M : &AF_S, PB_LMX_RN[r], r == sr ? PB_INK : PB_GRAY, PB_BG, 'l');
+        for (c = 0; c < 2u; c++) {
+            const pb_lfoset *L = &pb_lfo[c];
+            int32_t x = x0 + (int32_t)c * cw, on = r == sr && c == sc;
+            uint32_t mk = (L->tgt & PB_LMX_BIT[r]) != 0u, bad = mk && PB_LMX_BIT[r] == PB_LT_DRUM && L->dest == PB_LD_PIT;
+            uint16_t bg = on ? PB_SELBG : PB_RGB(0x18, 0x18, 0x1a);
+            cv_rect(x + 2, y + 2, cw - 4, rh - 4, bg);
+            if (lk)
+                pb_text(x + cw / 2, y + 18, &AF_S, "—", PB_GRAY, bg, 'c');
+            else if (mk)
+                pb_text(x + cw / 2, y + 17, &AF_S, bad ? "sin afin." : pb_ldest_name(L),
+                        bad ? PB_ORNG : !L->depth ? PB_GRAY : on ? 0xFFFFu : PB_ACC, bg, 'c');
+            else
+                pb_text(x + cw / 2, y + 17, &AF_S, "·", PB_GRAY, bg, 'c');
+        }
+    }
+    if (pb_lfo[sc].depth) {                      /* lo que no está en la matriz ni en las perillas: forma y velocidad */
+        strcpy(b, PB_LSHAPE[pb_lfo[sc].shape % 5u]);
+        strcat(b, " a ");
+        strcat(b, PB_LRATE[pb_lfo[sc].rate % PB_NLRATE]);
+    } else
+        strcpy(b, "apagada (sube K3 Prof.)");
+    if (pb_lmx_lock(sr))
+        pb_clip(8, 180, &AF_S, "el bajo suena con los acordes", PB_GRAY, PB_BG, 224);
+    else if (PB_LMX_BIT[sr] == PB_LT_DRUM && pb_lfo[sc].dest == PB_LD_PIT)
+        pb_clip(8, 180, &AF_S, "la batería no tiene afinación", PB_ORNG, PB_BG, 224);
+    else
+        pb_clip(8, 180, &AF_S, b, PB_GRAY, PB_BG, 224);
+    pb_hint("OCT+ marca o quita · K3 prof. · K4 destino", PB_GRAY);
+}
+static void pb_lmx_toggle(void)
+{
+    uint32_t r = pu.mxr % 4u;
+    pb_lfoset *L = &pb_lfo[pu.lmxc & 1u];
+    char t[48];
+    if (pb_lmx_lock(r)) {
+        pb_toast("el bajo suena con los acordes");
+        return;
+    }
+    L->tgt ^= PB_LMX_BIT[r];
+    strcpy(t, (pu.lmxc & 1u) ? "LFO 2 → " : "LFO 1 → ");
+    strcat(t, PB_LMX_RN[r]);
+    strcat(t, (L->tgt & PB_LMX_BIT[r]) ? ": sí" : ": no");
+    pb_toast(t);
+}
 static void pb_draw_lfo(void)
 {
     uint32_t i = pu.ppage & 1u, T = pb_lfo_t12(&pb_lfo[i]), bar = (uint32_t)pv_meter_bar(pb_meter()) * 3u, win, nb, b2;
@@ -4030,6 +4118,10 @@ static void pb_draw_lfo(void)
     char b[48];
     uint16_t c;
     strcpy(b, i ? "LFO 2" : "LFO 1");            /* (Port 29) a qué se aplica: la etiqueta del encabezado (pb_head) */
+    if (pu.ppage == 2u) {
+        pb_draw_lfomx();
+        return;
+    }
     pb_head("LFO", b, 0, PB_GRAY);
     win = T > 96u ? T : 96u;                     /* 2 negras… : 2 compases, o un ciclo entero si es más largo */
     if (win / T > 32u)
@@ -4075,7 +4167,7 @@ static void pb_draw_lfo(void)
     } else
         strcpy(b, "apagada (sube K3 Prof.)");
     pb_text(8, 158, &AF_M, b, PB_INK, PB_BG, 'l');
-    if (L->depth && L->tgt == 2u && L->dest == PB_LD_PIT)
+    if (L->depth && L->tgt == PB_LT_DRUM && L->dest == PB_LD_PIT)
         pb_text(8, 176, &AF_S, "la batería no tiene afinación", PB_ORNG, PB_BG, 'l');
     else {
         strcpy(b, "fase: ");
@@ -4083,15 +4175,26 @@ static void pb_draw_lfo(void)
         strcat(b, L->sync == 1u ? " (alineada a la canción)" : L->sync == 2u ? (L->tgt == 1u ? " (con cada nota)" : " (con cada acorde)") : "");
         pb_text(8, 176, &AF_S, b, PB_GRAY, PB_BG, 'l');
     }
-    pb_hint("SELECT instrumento y fase", PB_GRAY);
+    pb_hint("SELECT canales y fase · LFO P3: la matriz", PB_GRAY);
 }
 static void pb_lfo_legend(uint32_t g, pb_slot *L)
 {
     static char dp[8];
-    const pb_lfoset *F = &pb_lfo[pu.ppage & 1u];
+    const pb_lfoset *F = &pb_lfo[pu.ppage == 2u ? pu.lmxc & 1u : pu.ppage & 1u];
+    if (pu.ppage == 2u) {                        /* (0.70) la matriz */
+        if (F->depth)
+            pb_num(F->depth, dp);
+        else
+            strcpy(dp, "no");
+        L[0] = (pb_slot){"LFO", (pu.lmxc & 1u) ? "LFO 2" : "LFO 1", 0};
+        L[1] = (pb_slot){"Canal", PB_LMX_RN[pu.mxr % 4u], 0};
+        L[2] = (pb_slot){"Prof.", dp, 0};
+        L[3] = (pb_slot){"Dest.", pb_ldest_name(F), 0};
+        return;
+    }
     L[0] = (pb_slot){"Forma", PB_LSHAPE[F->shape % 5u], 0};   /* (Port 34, v4.65) K1 fijo: la forma en los dos grupos */
     if (g) {
-        L[1] = (pb_slot){"Instr.", PB_LTGT[F->tgt % 4u], 0};
+        L[1] = (pb_slot){"Canales", pb_ltgt_name(F->tgt), 0};
         L[2] = (pb_slot){"Fase", pb_lsync_name(F), 0};
         L[3] = (pb_slot){"", "", 0};
         return;
@@ -4107,11 +4210,26 @@ static void pb_lfo_legend(uint32_t g, pb_slot *L)
 static uint8_t pb_wrapu(uint32_t v, int32_t d, uint32_t n) { return (uint8_t)((((int32_t)v + d) % (int32_t)n + (int32_t)n) % (int32_t)n); }
 static void pb_lfo_turn(uint32_t k, int32_t d, uint32_t g)
 {
-    pb_lfoset *F = &pb_lfo[pu.ppage & 1u];
+    pb_lfoset *F = &pb_lfo[pu.ppage == 2u ? pu.lmxc & 1u : pu.ppage & 1u];
     int32_t s = d > 0 ? 1 : -1;
+    if (pu.ppage == 2u) {                        /* (0.70) la matriz: K1 la LFO, K2 el canal, K3 prof., K4 destino */
+        if (k == 1u)
+            pu.lmxc = (uint8_t)clamp((int32_t)(pu.lmxc & 1u) + s, 0, 1);
+        else if (k == 2u)
+            pu.mxr = (uint8_t)clamp((int32_t)(pu.mxr % 4u) + s, 0, 3);
+        else if (k == 3u)
+            F->depth = (uint8_t)clamp((int32_t)F->depth + d * (pb_sel_held() ? 1 : 5), 0, 100);
+        else if (k == 4u)
+            F->dest = pb_wrapu(F->dest, s, PB_NLD);
+        return;
+    }
     if (g && k != 1u) {                          /* (v4.65) K1 sigue siendo la forma */
-        if (k == 2u)
-            F->tgt = pb_wrapu(F->tgt, s, 4u);
+        if (k == 2u) {                           /* (0.70) los de uno y todos, en loop (otras: en la matriz) */
+            uint32_t i = 0;
+            while (i < 5u && PB_LTGT_M[i] != (F->tgt & PB_LT_ALL))
+                i++;
+            F->tgt = PB_LTGT_M[i < 5u ? pb_wrapu(i, s, 5u) : 0u];
+        }
         else if (k == 3u)
             F->sync = pb_wrapu(F->sync, s, 3u);
         return;
@@ -5171,7 +5289,9 @@ static uint32_t pb_signature(void)
                     PB_MIX((uint16_t)*pb_ps_ref(&G->s[g2][k2], &dd));
         if (pu.pfam == PB_ENV)
             PB_MIX((uint16_t)pb_fenv_amt(pb_env_trk()) | (uint32_t)pu.envi << 8 | (uint32_t)pb_bas.fam << 10 | (uint32_t)pb_bas.var << 14);
-        if (pu.pfam == PB_LFO && pb_lfo[pu.ppage & 1u].depth)   /* el punto se mueve */
+        if (pu.pfam == PB_LFO)                    /* (0.70) la matriz: la casilla elegida y el candado del bajo */
+            PB_MIX(pu.lmxc | (uint32_t)pu.mxr << 1 | (uint32_t)pb_bsep << 4);
+        if (pu.pfam == PB_LFO && pu.ppage < 2u && pb_lfo[pu.ppage & 1u].depth)   /* el punto se mueve */
             PB_MIX((uint16_t)(pb_lf.ph[pu.ppage & 1u] >> 25) ^ (uint16_t)pb_lf.cyc[pu.ppage & 1u]);
     }
     if (pu.scr == PB_EDIT) {
@@ -5906,6 +6026,11 @@ static void pb_oct(int d)
     if (pu.scr == PB_PAR && pu.pfam == PB_FX && pu.ppage % 6u == 5u) {   /* (0.68) OCT+ prende o apaga el envío */
         if (d > 0)
             pb_smx_toggle();
+        return;
+    }
+    if (pu.scr == PB_PAR && pu.pfam == PB_LFO && pu.ppage == 2u) {   /* (0.70) OCT+ marca o quita */
+        if (d > 0)
+            pb_lmx_toggle();
         return;
     }
     if (pu.scr == PB_ARP && pu.apage == 2u) {     /* (0.61) ARP P3: OCT+ borra la línea elegida; OCT−, no */

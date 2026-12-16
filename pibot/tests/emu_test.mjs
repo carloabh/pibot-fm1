@@ -1171,7 +1171,7 @@ turn(EN.K4, 1);
 check("LFO K4: volumen → AMP con AMT −64", ex.web_pb_lfo(3) === 1 && ex.web_mslot(0, PB1) === (4 * 256 + (256 - 64)), `${ex.web_mslot(0, PB1)}`);
 turn(0, 1);
 turn(EN.K2, 1);
-check("LFO SELECT 2 K2: melodía; los acordes sueltan su lugar", ex.web_pb_lfo(4) === 1 && ex.web_mslot(0, PB1) === -1 && ex.web_mslot(1, PB1) === (4 * 256 + 192));
+check("LFO SELECT 2 K2: melodía; los acordes sueltan su lugar", ex.web_pb_lfo(4) === 2 && ex.web_mslot(0, PB1) === -1 && ex.web_mslot(1, PB1) === (4 * 256 + 192));
 turn(EN.K3, 1);
 check("LFO SELECT 2 K3: fase acorde (\"nota\" con la melodía)", ex.web_pb_lfo(5) === 2);
 png("35b-lfo-grupo2");
@@ -1179,6 +1179,22 @@ tap(LFOB);
 check("LFO otra vez: P2 LFO 2", ex.web_pb_lfo(8) === 1);
 png("35c-lfo2");
 tap(LFOB);
+{ // (0.70) LFO P3 «canales»: filas acordes, bajo, batería, melodía; columnas LFO 1 y 2. OCT+ marca o quita
+  const foot = (i) => cstr(ex.web_pb_foot(i));
+  render(60);
+  check("0.70: LFO P3 «canales»: K1 LFO · K2 Canal · K3 Prof. · K4 Dest.", ex.web_pb_lfo(8) === 2 && foot(0) === "LFO=LFO 1" && foot(1) === "Canal=acordes" && foot(2) === "Prof.=20", [0, 1, 2, 3].map(foot).join(" | "));
+  turn(EN.K2, 1);
+  tap(BB.OCTUP); render(60);
+  check("0.70: bajo: OCT+ lo marca; la LFO 1 mueve el volumen del bajo y de la melodía", ex.web_pb_lfo(4) === 10 && ex.web_mslot(2, PB1) === (4 * 256 + 192) && ex.web_mslot(1, PB1) === (4 * 256 + 192), `${ex.web_pb_lfo(4)} ${ex.web_mslot(2, PB1)}`);
+  png("70-lfo-canales");
+  turn(EN.K2, 1); turn(EN.K4, 1); tap(BB.OCTUP); render(60);
+  check("0.70: batería con afinación: marcada, pero no la toca", ex.web_pb_lfo(4) === 14 && ex.web_pb_lfo(3) === 2 && ex.web_mslot(3, PB1) === -1 && ex.web_mslot(2, PB1) !== -1, `${ex.web_pb_lfo(4)} ${ex.web_pb_lfo(3)} ${ex.web_mslot(3, PB1)}`);
+  png("70b-lfo-bateria-sin-afin");
+  tap(BB.OCTUP); turn(EN.K4, -1); turn(EN.K2, -1); tap(BB.OCTUP); turn(EN.K2, -1); render(60);
+  check("0.70: … y quitados, otra vez sólo la melodía", ex.web_pb_lfo(4) === 2 && ex.web_pb_lfo(3) === 1 && ex.web_mslot(2, PB1) === -1, `${ex.web_pb_lfo(4)} ${ex.web_pb_lfo(3)}`);
+}
+tap(LFOB);
+check("0.70: LFO otra vez: vuelve a P1", ex.web_pb_lfo(8) === 0);
 turn(0, -1);
 turn(EN.K3, -4); render(50);
 check("LFO a 0: apagada, la matriz libre", ex.web_pb_lfo(2) === 0 && ex.web_mslot(1, PB1) === -1);
@@ -1389,7 +1405,9 @@ render(4000);
   {
     const fb = () => Uint16Array.from(new Uint16Array(mem.buffer, ex.web_screen(), 240 * 240));
     let bad = 0;
-    for (let i = 0; i < 20; i++) { render(120); const a = fb(); ex.web_pb_redraw(); const b = fb(); for (let k = 0; k < a.length; k++) if (a[k] !== b[k]) { bad++; break; } }
+    // (0.70) el último cuadro es de hasta 15 ms antes: si el parpadeo cambió entremedio, el redibujo ya lo muestra
+    const blink = (ms) => (ms % 5300) < 140, edge = () => { const t = ex.web_pb_ms() >>> 0; return blink(t) !== blink(t - 15); };
+    for (let i = 0; i < 20; i++) { render(120); if (edge()) render(30); const a = fb(); ex.web_pb_redraw(); const b = fb(); for (let k = 0; k < a.length; k++) if (a[k] !== b[k]) { bad++; break; } }
     check("mascota: redibujar sólo la franja deja la pantalla como entera", bad === 0, `${bad}/20 distintas`);
   }
   render(30000);
@@ -2101,6 +2119,12 @@ render(4000);
   check("0.66: versión 10: la sección en B (cambiada) pasa B a sus acordes", ok0 && ex.web_pb_prog_arp(0) === 0, r.toString(16));
   check("0.66: … y la sección en A (de fábrica) deja sus acordes en «—» (suena igual)", ok1, `${n1}`);
   for (let p = 0; p < 2; p++) for (let i = 0; i < ex.web_pb_prog_n(p); i++) ex.web_pb_pc_arp_set(p, i, 0);
+}
+
+// ---- (0.70) una canción de la versión 11: «todos» en la LFO pasa a acordes + melodía + batería (sin el bajo: suena igual)
+{
+  const r = ex.web_pb_v11_lfo();
+  check("0.70: versión 11: LFO 1 «todos» → 7, LFO 2 «melodía» → 2", r === (7 | 2 << 8), r.toString(16));
 }
 
 if (process.env.PB_CUTS) { const c = []; for (let i = 0; ex.web_pb_clipped(i); i++) c.push(cstr(ex.web_pb_clipped(i))); console.log("CORTES\n" + c.join("\n")); }

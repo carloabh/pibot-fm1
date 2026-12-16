@@ -26,7 +26,9 @@ add({'Parte':'Part','Sección':'Section','Acorde':'Chord','Elige':'Pick','Gira':
 'Escala fija':'Scale lock','Canal acordes':'Chord channel','Canal melodía':'Melody channel','Octava melodía':'Melody octave','Octava de melodía':'Melody octave',
 'Arte al tocar':'Art while playing','Metrónomo':'Metronome','Transponer':'Transpose','Al terminar':'At the end'})
 # --- valores ---
-add({'ajustes':'settings','Fila':'Row','K1 la fila · K2 el valor · GLO: más':'K1 the row · K2 the value · GLO: more',
+add({'canales':'channels','Canales':'Channels','ninguno':'none','sin afin.':'no pitch','OCT+ marca o quita · K3 prof. · K4 destino':'OCT+ marks or clears · K3 depth · K4 target',
+'SELECT canales y fase · LFO P3: la matriz':'SELECT channels and phase · LFO P3: the matrix',' (no)':' (off)',
+'ajustes':'settings','Fila':'Row','K1 la fila · K2 el valor · GLO: más':'K1 the row · K2 the value · GLO: more',
 'Efecto':'Effect','Canal':'Channel','OCT+ prende o apaga · K3 cuánto':'OCT+ on or off · K3 how much','envíos: FX P6':'sends: FX P6',
 'envíos: FX P6 · SEL+FX congela':'sends: FX P6 · SEL+FX freezes',' (y el loop)':' (and the loop)','congelada':'frozen',
 'varias':'mixed','línea':'line','lin|Paso':'Step','lin|Largo':'Length','Alter.':'Accid.','silencio':'rest',
@@ -164,7 +166,7 @@ add({  # (Port 41) EDIT P5, la mezcla
 'SELECT la base · con SEL, fino':'SELECT backing · with SEL, fine'})
 add({  # (0.48-0.50) el acorde en el encabezado; el compás de cada sección; las 12 maneras del ARP
 'charleston':'charleston','tresillo':'tresillo','hemiola':'hemiola','contratiempo':'offbeat','2 y 4':'2 and 4','2 y 3':'2 and 3','2º pulso':'2nd pulse','bossa':'bossa','clave':'clave','campana':'bell','galope':'gallop','sincopado':'syncopated','Toque':'Style','Manera':'Way','una vez':'once','sin usar':'unused','secc. {}':'sect. {}','K1: la manera que editas':'K1: the way you edit'})
-T += [['línea {}','line {}'],['paso {}','step {}'],['desde el {}','from {}'],['secc. {}','sect. {}'],['{} · base {} por acorde','{} · base {} per chord']]
+T += [['{} canales','{} channels'],['línea {}','line {}'],['paso {}','step {}'],['desde el {}','from {}'],['secc. {}','sect. {}'],['{} · base {} por acorde','{} · base {} per chord']]
 add({  # (0.52) REC TIEMPO
 'REC TIEMPO':'REC TIME','blanca: acorde nuevo en su corchea':'white key: new chord on its eighth','PLAY: cuenta y graba a tiempo':'PLAY: counts in, records in time',
 'REC o STOP: termina':'REC or STOP: ends','cada acorde dura hasta el siguiente':'each chord lasts until the next'})
