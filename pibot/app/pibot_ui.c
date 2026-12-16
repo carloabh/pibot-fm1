@@ -60,6 +60,8 @@ static struct {
     uint8_t filti;                           /* (0.62) FX P5, el filtro: 0 acordes, 1 melodía */
     uint8_t envi;                            /* (0.63) ENV: el instrumento, 0 acordes, 1 melodía, 2 bajo (SELECT 2, K2) */
     uint8_t ekb;                             /* (0.62) EDIT tomó prestado el teclado: el modo de antes + 1 (0: no) */
+    uint8_t rdown, rdone;                    /* (0.64) REC apretado (desde rdown_t); rdone: ya eligió con una tecla */
+    uint32_t rdown_t;
     uint8_t epage;                           /* EDIT (0.62): el canal del mezclador (PB_MX_*: acordes, bajo, batería, loop,
                                               * melodía; pb_ed) */
     int16_t pet_x0;                          /* (Port 24) desde dónde puede caminar la mascota (pb_head) */
@@ -93,6 +95,7 @@ static void pl_legend(uint32_t g, pb_slot *L);
 static void pl_turn(uint32_t k, int32_t d, uint32_t g);
 static void pl_oct(int d);
 static void pl_rec_toggle(void);
+static void pl_rec_go(void);                    /* (0.64) a LOOP, grabando (pibot_loop_ui.c) */
 static void pl_frame(void);
 static void pl_snd_turn(uint32_t fam, int32_t d);
 static void pl_grp_reset(void);
@@ -4574,14 +4577,8 @@ static void pb_legend0(uint32_t g, pb_slot *L)
         }
     }
 }
-/* (0.55) con REC prendido en SEQ, K4 es su modo en todos los grupos (también en «+», que no tiene perillas) */
-static void pb_legend(uint32_t g, pb_slot *L)
-{
-    static const char *const M[3] = {"avanza", "fijo", "tiempo"};
-    pb_legend0(g, L);
-    if (pu.scr == PB_SEQ && pb.rec && !pb.seqnew)
-        L[3] = (pb_slot){"REC", M[(pb.rec - 1u) % 3u], 0};
-}
+/* (0.64) el modo de REC ya no va en K4: se elige manteniendo REC (pb_draw_recmenu) */
+static void pb_legend(uint32_t g, pb_slot *L) { pb_legend0(g, L); }
 static int pb_shift_view(void) { return pu.sel_down && fm1_ms - pu.sel_t > 260u; }
 /* SEL mantenido (shiftPanel del prototipo): qué hace SEL con cada botón; K1 "mover" donde mueve */
 static void pb_shift_panel(pb_slot *L)
@@ -4807,10 +4804,17 @@ static void pb_draw_boot(void)
         pb_boot_text(50, 226, (t * 5u / 2000u) % 2u ? "> listo_" : "> listo");
 }
 
+static int pb_rmenu_on(void);
+static void pb_draw_recmenu(void);
 static void pb_page(void)
 {
     if (pb_boot_live()) {
         pb_draw_boot();
+        return;
+    }
+    if (pb_rmenu_on()) {                          /* (0.64) REC mantenido: la lista */
+        pb_draw_recmenu();
+        pb_toast_draw();
         return;
     }
     if (pu.scr == PB_SEQ)
@@ -4845,6 +4849,29 @@ static void pb_page(void)
     /* (0.58) sin el borde de la melodía de la 0.54: Carlo lo encontró confuso (había que explicarlo) */
 }
 
+#define PB_RHOLD_MS 350u
+static const char *const PB_RPICK[5] = {"acordes · agrega", "acordes · fijo", "acordes · a tiempo", "melodía (en el loop)",
+                                        "línea de bajo"};
+static int pb_rmenu_on(void) { return pu.rdown && !pu.rdone && fm1_ms - pu.rdown_t >= PB_RHOLD_MS; }
+static void pb_draw_recmenu(void)                 /* (0.64) cinco teclas blancas, cada una con lo que graba */
+{
+    uint32_t i, cur = pb.rec && pu.scr == PB_SEQ ? pb.rec : pls.rec ? 4u : pb_bt.on ? 5u : 0u;   /* lo que ya graba */
+    char b[40], n[4];
+    pb_head("REC", "¿qué grabas?", 0, PB_GRAY);
+    for (i = 0; i < 5u; i++) {
+        int32_t y = 30 + (int32_t)i * 32;
+        cv_rect(12, y, 20, 28, 0xFFFFu);
+        pb_num(i + 1u, n);
+        pb_text(22, y + 20, &AF_M, n, PB_BG, 0xFFFFu, 'c');
+        strcpy(b, PB_RPICK[i]);
+        if (i == 4u) {
+            strcat(b, " ");
+            pb_num(pu.brow % PB_NFIG + 1u, b + strlen(b));
+        }
+        pb_text(44, y + 19, &AF_M, b, i + 1u == cur ? PB_ACC : PB_INK, PB_BG, 'l');
+    }
+    pb_hint("blanca: graba ahí · suelta REC: nada", PB_GRAY);
+}
 /* lo que se ve: si nada cambió, la pantalla queda como está */
 static uint32_t pb_signature(void)
 {
@@ -4923,7 +4950,7 @@ static uint32_t pb_signature(void)
     }
     PB_MIX(pu.epage | pb_snd[0].fam << 2 | pb_snd[0].var << 6 | pb_snd[1].fam << 9 | pb_snd[1].var << 13 |
            (uint32_t)pb_bas.fam << 16 | (uint32_t)pb_bas.var << 18);
-    PB_MIX(pb.mix | pb_frz.on << 2 | (uint32_t)pb_unsaved() << 3);
+    PB_MIX(pb.mix | pb_frz.on << 2 | (uint32_t)pb_unsaved() << 3 | (uint32_t)pb_rmenu_on() << 4);   /* (0.64) la lista de REC */
     PB_MIX(pb.mel | pb.lock << 2 | (uint32_t)(uint8_t)pb.oct << 3 | (uint32_t)pb_shift_view() << 11 |
            (uint32_t)(uint8_t)pb.boct << 12);
     PB_MIX(pu.spage | pu.scur << 2 | pu.tsel << 8 | (uint32_t)pb_has_saved << 16);
@@ -5127,7 +5154,7 @@ static void pb_row(uint32_t r)                    /* listRow del prototipo */
 
 static int pb_sel_held(void) { return (fm1_in.buttons >> panel.btn[B_SCL]) & 1u; }
 
-/* (0.55) REC en SEQ: un toque lo prende en el último modo y otro lo apaga; mientras está prendido, K4 elige el modo
+/* (0.55) REC en SEQ: un toque lo prende en el último modo y otro lo apaga; (0.64) el modo se elige manteniendo REC
  * (REC agrega y avanza · FIJO reemplaza y se queda · TIEMPO graba cuándo se toca cada acorde). REC escribe acordes: el
  * teclado vuelve a acordes */
 static void pb_rec_set(uint32_t m)
@@ -5172,10 +5199,6 @@ static void pb_seq_turn(uint32_t k, int32_t d, uint32_t g)
     if (pb.seqnew) {
         if (k == 2u)
             pu.addrole = (uint8_t)((((int32_t)pu.addrole + d) % PV_NROLES + PV_NROLES) % PV_NROLES);
-        return;
-    }
-    if (k == 4u && pb.rec) {                      /* (0.55) con REC prendido, K4 es su modo, en todos los grupos */
-        pb_rec_set((uint32_t)clamp((int32_t)pb.rec + (d > 0 ? 1 : -1), 1, PB_REC_TIME));
         return;
     }
     if (k == 1u && pb_sel_held() && c >= 0 && c < n) {
@@ -5838,6 +5861,61 @@ static void pb_page_btn(uint32_t b)
     }
     pu.flash_until = fm1_ms + 1400u;              /* los nombres de las páginas, al llegar */
 }
+static void pb_rec_tap(void)                      /* REC: escribir acordes con el teclado en la sección */
+{
+    if (pu.scr == PB_LOOP)                /* (Port 30) en LOOP: grabar la melodía encima */
+        pl_rec_toggle();
+    else if (pb_bt.on)                    /* (0.60) la toma de la línea de bajo: otra vez, termina */
+        pb_bt_end();
+    else if (pb.mel == PB_KB_BASS || (pu.scr == PB_ARP && pu.apage == 2u)) {   /* (0.60) graba la línea elegida
+                                                                               * en ARP P3, con el teclado en bajo */
+        char t[44] = "línea ";
+        if (pb.mel != PB_KB_BASS)
+            pb_set_mel(PB_KB_BASS);
+        pb_bt_arm(pu.brow);
+        pb_num(pu.brow % PB_NFIG + 1u, t + strlen(t));
+        strcat(t, pb_bt.own ? ": cuenta y graba 1 compás" : ": desde el próximo compás");
+        pb_toast(t);
+    }
+    else if (pu.scr == PB_SEQ && pb.seqnew)
+        pb_toast("primero crea la sección: OCT+");
+    else if (pu.scr == PB_SEQ)
+        pb_rec_set(pb.rec ? 0u : pb_rec_mode());   /* (0.55) un toque prende y apaga; (0.64) el modo, REC mantenido */
+    else
+        pb_seq_open(pb.song.part[pb.part].prog, 0, 1);
+}
+/* (0.64) REC mantenido: la lista de todo lo que se graba; la blanca 1..5 elige y empieza a grabar donde corresponde (el
+ * atajo para capturar una idea desde cualquier pantalla). Soltarlo sin tecla, nada; su toque corto, como siempre */
+static void pb_rec_pick(uint32_t i)
+{
+    static const uint8_t M[3] = {1u, PB_REC_FIX, PB_REC_TIME};
+    if (pb_bt.on)                                 /* lo que estaba grabando termina */
+        pb_bt_end();
+    if (i <= 3u) {                                /* los acordes: SEQ con REC en ese modo */
+        if (pu.scr != PB_SEQ)
+            pb_seq_open(pb.song.part[pb.part].prog, 0, 0);
+        if (pb.seqnew) {
+            pb_toast("primero crea la sección: OCT+");
+            return;
+        }
+        pb_rec_set(M[i - 1u]);
+    } else if (i == 4u) {                         /* la melodía: LOOP grabando */
+        pb.seq = pb.rec = 0;
+        pl_rec_go();
+    } else {                                      /* la línea de bajo elegida: ARP P3, la toma */
+        char t[44] = "línea ";
+        pb.seq = pb.rec = 0;
+        pu.scr = PB_ARP;
+        pu.apage = 2u;
+        pu.lkill = 0;
+        if (pb.mel != PB_KB_BASS)
+            pb_set_mel(PB_KB_BASS);
+        pb_bt_arm(pu.brow);
+        pb_num(pu.brow % PB_NFIG + 1u, t + strlen(t));
+        strcat(t, pb_bt.own ? ": cuenta y graba 1 compás" : ": desde el próximo compás");
+        pb_toast(t);
+    }
+}
 static void pibot_input(void)
 {
     static const char *const NAME[NB] = {"FX", "SEL", "ENV", "LFO", "EDIT", "GLO", "HOME", "SAVE", "ARP", "SEQ", "PLAY",
@@ -5961,27 +6039,12 @@ static void pibot_input(void)
         } else if (b == B_SEQ) {                  /* desde la canción: la sección de la parte elegida, en "+" */
             uint32_t p = pb.song.part[pb.part].prog;
             pb_seq_open(p, pb.song.prog[p].n, 0);
-        } else if (b == B_REC) {                  /* REC: escribir acordes con el teclado en la sección */
-            if (pu.scr == PB_LOOP)                /* (Port 30) en LOOP: grabar la melodía encima */
-                pl_rec_toggle();
-            else if (pb_bt.on)                    /* (0.60) la toma de la línea de bajo: otra vez, termina */
-                pb_bt_end();
-            else if (pb.mel == PB_KB_BASS || (pu.scr == PB_ARP && pu.apage == 2u)) {   /* (0.60) graba la línea elegida
-                                                                                       * en ARP P3, con el teclado en bajo */
-                char t[44] = "línea ";
-                if (pb.mel != PB_KB_BASS)
-                    pb_set_mel(PB_KB_BASS);
-                pb_bt_arm(pu.brow);
-                pb_num(pu.brow % PB_NFIG + 1u, t + strlen(t));
-                strcat(t, pb_bt.own ? ": cuenta y graba 1 compás" : ": desde el próximo compás");
-                pb_toast(t);
-            }
-            else if (pu.scr == PB_SEQ && pb.seqnew)
-                pb_toast("primero crea la sección: OCT+");
-            else if (pu.scr == PB_SEQ)
-                pb_rec_set(pb.rec ? 0u : pb_rec_mode());   /* (0.55) un toque prende y apaga; el modo, con K4 */
-            else
-                pb_seq_open(pb.song.part[pb.part].prog, 0, 1);
+        } else if (b == B_REC) {                  /* (0.64) REC: al soltarlo, su toque (pb_rec_tap); mantenido, la lista */
+            pu.rdown = 1;
+            pu.rdone = 0;
+            pu.rdown_t = fm1_ms;
+            pb.rpick = 0;
+            pb.rhold = 1;
         }
         else if (b != B_SCL) {                    /* (SEL: mantenido, con K1 mueve; su toque, más adelante) */
             char t[32];
@@ -5989,6 +6052,22 @@ static void pibot_input(void)
             memcpy(t, NAME[b], n);
             memcpy(t + n, ": sin uso todavía", sizeof ": sin uso todavía");
             pb_toast(t);
+        }
+    }
+    if (pu.rdown) {                               /* (0.64) REC apretado: una blanca elige y graba; suelto, su toque */
+        if (pb.rpick && !pu.rdone) {
+            uint32_t i = pb.rpick;
+            pu.rdone = 1;
+            pb.rhold = 0;
+            pb.rpick = 0;
+            pb_rec_pick(i);
+        }
+        if (!((fm1_in.buttons >> panel.btn[B_REC]) & 1u)) {
+            if (!pu.rdone && fm1_ms - pu.rdown_t < PB_RHOLD_MS)
+                pb_rec_tap();
+            pu.rdown = pu.rdone = 0;
+            pb.rhold = 0;
+            pb.rpick = 0;
         }
     }
     if (pb_gen.on && (pu.scr != PB_SAVE || pu.spage != PB_GEN))   /* fuera del generador, calla */

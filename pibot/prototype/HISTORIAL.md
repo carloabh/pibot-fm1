@@ -1623,3 +1623,23 @@ Acordado con Carlo: el prototipo de navegador no se pone al día con lo de la 0.
 doble. La referencia es el simulador del firmware (el mismo código que corre en el FM-1). Este historial sigue
 anotando cada cambio. Las notas «Pendiente en el prototipo» de las versiones anteriores ya no aplican. Lo próximo es
 instalar πbot en el FM-1 y probarlo ahí más seguido.
+
+## 0.64: REC mantenido, la lista de todo lo que se graba
+Idea de Carlo: elegir el modo de REC manteniéndolo apretado y tocando una de las primeras teclas blancas, con una
+pantalla que muestre los modos. Acordado: la lista tiene todo lo que se graba, y elegir empieza a grabar. Es también
+el atajo para capturar una idea que estaba pendiente.
+- **REC mantenido (más de un tercio de segundo):** la pantalla muestra cinco teclas blancas numeradas: 1 acordes ·
+  agrega, 2 acordes · fijo, 3 acordes · a tiempo, 4 melodía (en el loop), 5 línea de bajo (la elegida en ARP P3). Lo
+  que ya está grabando se ve en verde.
+- **La blanca elige y empieza a grabar donde corresponde:** 1–3 abren SEQ (la sección de la parte elegida, o la que ya
+  estaba abierta) con REC en ese modo; 4 va a LOOP grabando, con el teclado en melodía; 5 va a ARP P3 y arma la toma de
+  la línea de bajo con su cuenta. Funciona desde cualquier pantalla. Lo que estaba grabando termina.
+- **Las teclas apretadas con REC mantenido no suenan ni escriben**, tampoco al soltarlas después.
+- **Soltar REC sin tecla: nada.** Un toque corto de REC hace lo de siempre (ahora al soltarlo, no al apretarlo).
+  SEL + REC sigue siendo deshacer.
+- **Se quitó K4 «Modo» de REC en SEQ:** una sola forma de elegir. La etiqueta sigue diciendo el modo (REC FIJO, REC
+  TIEMPO).
+- Pruebas: la lista aparece; la blanca 2 elige FIJO sin sonar ni escribir (ni al soltar REC ni al soltar la tecla);
+  la 3 TIEMPO; la 1 avanza; soltar sin tecla no cambia nada; desde HOME, la 4 graba en LOOP y la 5 arma la toma del
+  bajo y apaga el REC del loop. Las pruebas de REC FIJO y REC TIEMPO usan la lista en vez de K4. Capturas 18a, 18c, 18d.
+- Versión 0.64.

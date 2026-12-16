@@ -327,6 +327,8 @@ check("HOME otra vez: vuelve a P1", ex.web_pb_scr() === 0);
 
 // ---- SEQ: la sección de la parte, sus acordes en el tiempo; REC escribe con el teclado
 const SEQB = 9, RECB = 11, SELMASK = 1 << BB.SEL;
+// (0.64) REC mantenido: la lista; la blanca i (1..5) elige y empieza a grabar
+const recPick = (i) => { ex.web_buttons(1 << RECB); render(420); keyDown(WHITE[i - 1]); render(60); keyUp(WHITE[i - 1]); render(60); ex.web_buttons(0); render(60); };
 while (ex.web_pb_row() !== 0) turn(EN.K1, 1);
 const sp = ex.web_pb_part_prog(0), sn = ex.web_pb_prog_n(sp);
 tap(SEQB);
@@ -345,10 +347,22 @@ turn(EN.K1, -2);
 const d0 = ex.web_pb_pc_deg(sp, sn - 1);
 keyDown(WHITE[1]); render(60); keyUp(WHITE[1]); render(60);
 check("REC + blanca sobre un acorde: lo reemplaza y pasa al siguiente", ex.web_pb_pc_deg(sp, sn - 1) === 1 && ex.web_pb_csel() === sn && ex.web_pb_prog_n(sp) === sn + 1, `grado ${d0} → ${ex.web_pb_pc_deg(sp, sn - 1)}`);
-// (Port 45) REC FIJO, reemplaza el acorde elegido y se queda en él; (0.55) se elige con K4 mientras REC está prendido
-check("0.55: REC prendido: K4 es su modo (avanza)", cstr(ex.web_pb_foot(3)) === "REC=avanza", cstr(ex.web_pb_foot(3)));
-turn(EN.K4, 1);
-check("Port 45, 0.55: REC + K4: REC FIJO (en el encabezado)", ex.web_pb_rec() === 2 && cstr(ex.web_pb_tag()) === "REC FIJO", `${ex.web_pb_rec()} ${cstr(ex.web_pb_tag())}`);
+// (Port 45) REC FIJO, reemplaza el acorde elegido y se queda en él; (0.64) se elige manteniendo REC (la blanca 2)
+check("0.64: REC prendido: K4 ya no es su modo", cstr(ex.web_pb_foot(3)) !== "REC=avanza", cstr(ex.web_pb_foot(3)));
+{
+  const k0 = ex.web_pb_pc_deg(sp, sn), n0 = ex.web_pb_prog_n(sp);
+  ex.web_buttons(1 << RECB); render(420);
+  check("0.64: REC mantenido: la lista de lo que se graba", seenTexts().includes("¿qué grabas?") && seenTexts().includes("acordes · fijo") && seenTexts().includes("línea de bajo 1"), seenTexts().slice(-8).join("|"));
+  png("18a-rec-lista");
+  const o0 = ex.web_pb_ons();
+  keyDown(WHITE[1]); render(60);
+  check("0.64: la blanca 2 elige REC FIJO y no suena ni escribe", ex.web_pb_rec() === 2 && ex.web_pb_prog_n(sp) === n0 && ex.web_pb_pc_deg(sp, sn) === k0 && ex.web_pb_ons() === o0, `${ex.web_pb_rec()} ons ${o0} → ${ex.web_pb_ons()}`);
+  ex.web_buttons(0); render(60);
+  check("0.64: soltar REC con la blanca apretada: sigue sin sonar", ex.web_pb_ons() === o0);
+  keyUp(WHITE[1]); render(60);
+  check("0.64: … ni al soltarla (y no escribe)", ex.web_pb_ons() === o0 && ex.web_pb_prog_n(sp) === n0 && ex.web_pb_pc_deg(sp, sn) === k0);
+}
+check("Port 45, 0.64: REC FIJO (en el encabezado); soltar REC no lo apaga", ex.web_pb_rec() === 2 && cstr(ex.web_pb_tag()) === "REC FIJO", `${ex.web_pb_rec()} ${cstr(ex.web_pb_tag())}`);
 keyDown(WHITE[2]); render(60); keyUp(WHITE[2]); render(60);
 check("Port 45: REC FIJO + blanca: reemplaza el acorde y se queda", ex.web_pb_pc_deg(sp, sn) === 2 && ex.web_pb_csel() === sn && ex.web_pb_prog_n(sp) === sn + 1, `grado ${ex.web_pb_pc_deg(sp, sn)}, cursor ${ex.web_pb_csel()}`);
 keyDown(WHITE[5]); render(60); keyUp(WHITE[5]); render(60);
@@ -358,17 +372,16 @@ check("Port 45: REC FIJO con negra: el «7» entra, y se queda", ex.web_pb_pc_de
 check("Port 45: REC FIJO dice qué hace la blanca", seenTexts().includes("blanca: reemplaza, se queda"));
 render(1600);
 png("18b-seq-rec-fijo");
-turn(EN.K4, 1);
-check("0.52, 0.55: K4 otra vez: REC TIEMPO", ex.web_pb_rec() === 3 && cstr(ex.web_pb_foot(3)) === "REC=tiempo", cstr(ex.web_pb_foot(3)));
+recPick(3);
+check("0.52, 0.64: REC mantenido + blanca 3: REC TIEMPO", ex.web_pb_rec() === 3 && cstr(ex.web_pb_tag()) === "REC TIEMPO", cstr(ex.web_pb_tag()));
 tap(RECB);
 check("0.55: REC otra vez, en cualquier modo: apaga la escritura", ex.web_pb_rec() === 0);
-check("0.55: … y K4 vuelve a lo suyo", cstr(ex.web_pb_foot(3)) !== "REC=tiempo", cstr(ex.web_pb_foot(3)));
 tap(RECB);
 check("0.55: REC: vuelve en el último modo (tiempo)", ex.web_pb_rec() === 3);
-turn(EN.K4, -2);
-check("0.55: K4 atrás: REC (avanza); no pasa de ahí", ex.web_pb_rec() === 1, `${ex.web_pb_rec()}`);
-turn(EN.K4, -1);
-check("0.55: … K4 más atrás no lo apaga", ex.web_pb_rec() === 1);
+recPick(1);
+check("0.64: blanca 1: REC (avanza)", ex.web_pb_rec() === 1, `${ex.web_pb_rec()}`);
+ex.web_buttons(1 << RECB); render(420); ex.web_buttons(0); render(60);
+check("0.64: REC mantenido y soltado sin tecla: nada cambia", ex.web_pb_rec() === 1 && ex.web_pb_scr() === 4, `${ex.web_pb_rec()}`);
 tap(RECB);
 check("REC otra vez: apaga la escritura", ex.web_pb_rec() === 0);
 keyDown(WHITE[2]); render(60); keyUp(WHITE[2]); render(60);
@@ -419,18 +432,29 @@ tap(BB.OCTUP);
 check("OCT+: crea la sección nueva", ex.web_pb_nprog() === np0 + 1 && ex.web_pb_sprog() === np0);
 tap(HOMEB);
 check("HOME en SEQ: vuelve a la canción", ex.web_pb_scr() === 0 && ex.web_pb_rec() === 0);
+{ // (0.64) REC mantenido desde HOME: la melodía (LOOP grabando) y la línea de bajo (ARP P3, la toma)
+  recPick(4);
+  check("0.64: blanca 4: LOOP, grabando la melodía; el teclado en melodía", ex.web_pb_scr() === 3 && (ex.web_pl(5) & 1) === 1 && ex.web_pb_mel() === 1, `${ex.web_pb_scr()} ${ex.web_pl(5)} ${ex.web_pb_mel()}`);
+  png("18c-rec-melodia");
+  recPick(5);
+  check("0.64: blanca 5: ARP P3, la toma de la línea de bajo; el REC del loop se apagó", ex.web_pb_scr() === 9 && (ex.web_pb_bt() & 1) === 1 && ex.web_pb_mel() === 2 && (ex.web_pl(5) & 1) === 0, `${ex.web_pb_scr()} ${ex.web_pb_bt().toString(16)} ${ex.web_pl(5)}`);
+  png("18d-rec-bajo");
+  tap(RECB); render(60);                                  // REC: termina la toma
+  check("0.64: REC termina la toma", (ex.web_pb_bt() & 1) === 0);
+  ex.web_pb_set_mel(0); tap(HOMEB); render(60);
+}
 tap(RECB);
 check("REC desde HOME: abre la sección escribiendo", ex.web_pb_scr() === 4 && ex.web_pb_rec() === 1 && ex.web_pb_csel() === 0);
 { // (Port 45) REC FIJO en «+»: agrega y queda elegido el acorde nuevo; la blanca siguiente lo reemplaza
   const sq = ex.web_pb_sprog(), n1 = ex.web_pb_prog_n(sq);
-  turn(EN.K4, 1);
+  recPick(2);
   for (let i = 0; i < 20 && ex.web_pb_csel() !== n1; i++) turn(EN.K1, 1);   // a «+»
   keyDown(WHITE[3]); render(60); keyUp(WHITE[3]); render(60);
   check("Port 45: REC FIJO en «+»: agrega y se queda en el acorde nuevo", ex.web_pb_prog_n(sq) === n1 + 1 && ex.web_pb_csel() === n1 && ex.web_pb_pc_deg(sq, n1) === 3, `${ex.web_pb_prog_n(sq)} acordes, cursor ${ex.web_pb_csel()}`);
   keyDown(WHITE[5]); render(60); keyUp(WHITE[5]); render(60);
   check("Port 45: … y la blanca siguiente lo reemplaza", ex.web_pb_prog_n(sq) === n1 + 1 && ex.web_pb_pc_deg(sq, n1) === 5);
-  turn(EN.K4, 1);
-  check("0.52, 0.55: K4: REC TIEMPO (en el encabezado)", ex.web_pb_rec() === 3 && cstr(ex.web_pb_tag()) === "REC TIEMPO", `${ex.web_pb_rec()} ${cstr(ex.web_pb_tag())}`);
+  recPick(3);
+  check("0.52, 0.64: REC mantenido + blanca 3: REC TIEMPO (en el encabezado)", ex.web_pb_rec() === 3 && cstr(ex.web_pb_tag()) === "REC TIEMPO", `${ex.web_pb_rec()} ${cstr(ex.web_pb_tag())}`);
   check("0.52: REC TIEMPO dice qué hace PLAY", seenTexts().includes("PLAY: vacía la sección, cuenta y graba"));
   const nA = ex.web_pb_prog_n(sq);
   keyDown(WHITE[2]); render(60); keyUp(WHITE[2]); render(60);

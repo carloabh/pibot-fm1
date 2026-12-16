@@ -744,7 +744,13 @@
   "después del sonido": "after the sound",
   "Cantidad": "Amount",
   "el bajo suena con los acordes": "the bass plays with the chords",
-  "PRESETS un bajo propio": "PRESETS a bass of its own"
+  "PRESETS un bajo propio": "PRESETS a bass of its own",
+  "¿qué grabas?": "record what?",
+  "agrega": "adds",
+  "a tiempo": "in time",
+  "melodía (en el loop)": "melody (in the loop)",
+  "blanca: graba ahí": "white key: records there",
+  "suelta REC: nada": "release REC: nothing"
  },
  "templates": [
   [
@@ -1142,6 +1148,10 @@
   [
    "OCT+ a la canción, tras parte {}",
    "OCT+ to the song, after part {}"
+  ],
+  [
+   "línea de bajo {}",
+   "bass line {}"
   ]
  ]
 }

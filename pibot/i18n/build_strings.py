@@ -177,6 +177,10 @@ add({  # (0.62) EDIT, el mezclador; FX P5, el filtro
 'Cantidad':'Amount'})
 add({  # (0.63) ENV: el instrumento
 'el bajo suena con los acordes':'the bass plays with the chords','PRESETS un bajo propio':'PRESETS a bass of its own'})
+add({  # (0.64) REC mantenido: qué grabar
+'¿qué grabas?':'record what?','agrega':'adds','fijo':'fixed','a tiempo':'in time','melodía (en el loop)':'melody (in the loop)',
+'blanca: graba ahí':'white key: records there','suelta REC: nada':'release REC: nothing'})
+T += [['línea de bajo {}','bass line {}']]
 json.dump({'_doc':'Textos de pantalla de πbot (prototipo y firmware). El código escribe en español; se traduce al dibujar. words: texto entero (o "pantalla|texto" cuando cambia según la pantalla). templates: [español, inglés], {} = parte variable, que a su vez se traduce.',
            'words':W,'templates':T}, open(os.path.join(os.path.dirname(__file__),'strings.json'),'w'), ensure_ascii=False, indent=1)
 print(len(W), len(T))

@@ -582,6 +582,16 @@ static void pl_enter(void)
     pu.grps[PB_LOOP] = F.hit ? 1u : 0u;
     lu.rot = lu.cur;
 }
+static void pl_rec_go(void)                  /* (0.64) REC mantenido › melodía: LOOP, grabando */
+{
+    if (pu.scr != PB_LOOP) {
+        pu.scr = PB_LOOP;
+        pl_enter();
+        lu.prev_scr = PB_LOOP;
+    }
+    if (!pls.rec)
+        pl_rec_toggle();
+}
 /* cada cuadro (pibot_input): las vueltas terminadas se guardan; el foco; al parar sobre una nota, K2–K4 la editan */
 static void pl_frame(void)
 {

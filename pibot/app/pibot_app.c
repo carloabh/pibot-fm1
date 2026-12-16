@@ -85,6 +85,9 @@ static struct {
     uint8_t melnote[27];                     /* la nota que suena por tecla (0: ninguna) */
     uint8_t seq, seqnew, sprog, rec, full;   /* full: REC no pudo agregar (máximo 16 acordes); rec: 0, 1 REC, 2 FIJO, 3 TIEMPO */
     uint8_t recm;                            /* (0.55) el último modo de REC (0 = REC), el que vuelve con su toque */
+    uint8_t rhold, rpick;                    /* (0.64) REC mantenido (lo pone pibot_ui.c): las blancas eligen qué grabar;
+                                              * rpick: la elegida, 1..5 (0: ninguna) */
+    uint32_t rmask;                          /* (0.64) las teclas apretadas con REC mantenido: no suenan hasta soltarlas */
     int8_t csel;                             /* -1 la sección, 0..n-1 un acorde, n "+" */
     uint32_t ord;                            /* las blancas apretadas, en orden */
     /* el metrónomo y la cuenta de entrada (GLO): los hace πbot con el clic de Skiff (click.c click_req), con los tiempos
@@ -1306,9 +1309,25 @@ static void pb_keys(void)
         pb.prev = cur;
         return;
     }
+    if (pb.rhold || pb.rmask) {              /* (0.64) con REC mantenido, las teclas eligen y no suenan (tampoco al soltarlas) */
+        uint32_t on = ch & cur, sw;
+        if (pb.rhold) {
+            for (k = 0; k < 27u && !pb.rpick; k++)
+                if (((on >> k) & 1u) && pb.kind[k] == 'w' && pb.idx[k] < 5)
+                    pb.rpick = (uint8_t)(pb.idx[k] + 1);
+            pb.rmask |= on;
+        }
+        sw = pb.rmask;
+        pb.rmask &= cur;
+        pb.prev = cur;
+        ch &= ~sw;
+        cur &= ~sw;
+        if (!ch)
+            return;
+    }
     if (pb.mel) {
         pb_mel_keys(cur, ch);
-        pb.prev = cur;
+        pb.prev = fm1_in.notes & ((1u << 27) - 1u);
         return;
     }
     for (k = 0; k < 27u; k++)                /* primero las negras: el modificador vale para la blanca del mismo bloque */
@@ -1317,7 +1336,7 @@ static void pb_keys(void)
     for (k = 0; k < 27u; k++)
         if (((ch >> k) & 1u) && pb.kind[k] == 'w')
             ((cur >> k) & 1u) ? pb_key_down(k, cur) : pb_key_up(k, cur);
-    pb.prev = cur;
+    pb.prev = fm1_in.notes & ((1u << 27) - 1u);
 }
 
 /* ------------------------------------------------------- el kit (EDIT P3) --- */
