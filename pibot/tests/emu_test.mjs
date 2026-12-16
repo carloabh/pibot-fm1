@@ -626,6 +626,8 @@ tap(BB.OCTUP);
 check("OCT+: aplica la plantilla", ex.web_pb_scr() === 0 && cstr(ex.web_pb_toast()).startsWith("plantilla "), `${nBefore} → ${ex.web_pb_npart()} partes · ${cstr(ex.web_pb_toast())}`);
 tap(SAVEB); tap(SAVEB); tap(SAVEB);
 check("(0.65) SAVE tiene 2 páginas: la tercera vuelta es canciones", ex.web_pb_spage() === 0, `${ex.web_pb_spage()}`);
+render(100);
+check("(0.67) el encabezado de SAVE dice P1/2", seenTexts().includes("P1/2"), seenTexts().slice(0, 4).join("|"));
 tap(HOMEB);
 const npg = ex.web_pb_npart();
 check("(0.65) una parte de prueba (I vi IV V) tras la elegida, en lugar de la del generador", ex.web_pb_test_part() >= 0 && ex.web_pb_npart() === npg + 1);
@@ -1202,7 +1204,7 @@ png("38-arp-cancion");
 tap(10); render(300);
 allWays(0);
 check("ARP arriba con la canción: el acorde de la canción se arpegia", songArp.size >= 3, [...songArp].join(" "));
-tap(ARPB); tap(ARPB);                                          // (0.60) detalle → líneas → patrón
+tap(ARPB); tap(ARPB); tap(ARPB);                                // (0.60) detalle → líneas → (0.67) línea → patrón
 turn(EN.K2, -2);
 check("ARP K2 atrás: bloque otra vez", ex.web_pb_arp(0) === 0);
 { // (0.50) las 12 maneras: K1 elige cuál se edita (y con cuál suena el teclado aquí); cada una es aparte
@@ -2045,6 +2047,43 @@ render(4000);
   const tx = seenTexts();
   check("0.65: ARP detalle (bloque): Acento y Swing, sin «Bajo»", ex.web_pb_arp(5) === 1 && tx.includes("Acento") && tx.includes("Swing") && !tx.includes("Bajo"), tx.slice(-10).join("|"));
   png("65-arp-detalle-sin-bajo");
+  tap(HOMEB);
+}
+
+// ---- (0.67) ARP P4 «línea»: editar la línea de bajo paso a paso
+{
+  const REC = 11, code = (d, a) => 2 + (d + 24) * 3 + (a + 1), fig = (k) => ex.web_pb_fig(7, k);
+  const selTap = (b) => { ex.web_buttons(1 << BB.SEL); render(60); ex.web_buttons(1 << BB.SEL | 1 << b); render(60); ex.web_buttons(1 << BB.SEL); render(60); ex.web_buttons(0); render(60); };
+  ex.web_pb_set_mel(0); tap(HOMEB); tap(ARPB);
+  for (let i = 0; i < 4 && ex.web_pb_arp(5) !== 2; i++) tap(ARPB);
+  turn(EN.K1, 8);                                                 // la línea 8 (vacía)
+  check("0.67: la línea 8 está vacía", fig(8) === 0 && (ex.web_pb_bt() >> 8 & 15) === 7, `${fig(8)}`);
+  tap(ARPB); turn(EN.K1, -8); render(100);
+  let tx = seenTexts();
+  check("0.67: ARP otra vez: P4 «línea» (P4/4), K1 Paso · K2 Nota · K3 Largo · K4 Alter.", ex.web_pb_arp(5) === 3 && tx.includes("línea") && tx.includes("P4/4") && tx.includes("Paso") && tx.includes("Nota") && tx.includes("Largo") && tx.includes("Alter."), tx.slice(0, 16).join("|"));
+  turn(EN.K2, 1);
+  check("0.67: K2 sobre un silencio: la fundamental (C2) en el paso 1; la línea, un compás de silencios", fig(0) === code(0, 0) && fig(8) >= 6 && fig(1) === 0, `${fig(0)} len ${fig(8)}`);
+  turn(EN.K2, 2); render(100);
+  check("0.67: K2 +2: E2 (dos grados arriba)", fig(0) === code(2, 0) && seenTexts().includes("E2"), `${fig(0)}`);
+  turn(EN.K3, 1); render(100);
+  check("0.67: K3 +1: dura 1/4 (el paso 2 la sigue)", fig(1) === 1 && seenTexts().includes("1/4"), `${fig(1)}`);
+  turn(EN.K1, 1); turn(EN.K4, -1); render(100);
+  check("0.67: en el paso 2 (dentro de la nota), K4 −1 la baja: Eb2", fig(0) === code(2, -1) && seenTexts().includes("Eb2"), `${fig(0)}`);
+  png("67-linea");
+  selTap(REC); render(100);
+  check("0.67: SEL + REC deshace la alteración", fig(0) === code(2, 0), `${fig(0)}`);
+  turn(EN.K1, 2); turn(EN.K3, 1);
+  check("0.67: paso 4, K3 +1 sobre un silencio: la fundamental", fig(3) === code(0, 0));
+  turn(EN.K3, -1);
+  check("0.67: K3 −1: otra vez silencio", fig(3) === 0);
+  turn(EN.K1, -3); turn(EN.K3, 2);
+  check("0.67: paso 1, K3 +2: dura 1/2 (pasos 2 a 4 la siguen)", fig(1) === 1 && fig(2) === 1 && fig(3) === 1 && fig(4) === 0);
+  turn(EN.K3, -2);
+  check("0.67: K3 −2: dura 1/4; los pasos 3 y 4, silencio", fig(1) === 1 && fig(2) === 0 && fig(3) === 0);
+  keyDown(WHITE[0]); let heard = 0; for (let i = 0; i < 60; i++) { render(10); if (ex.web_pb_fnote() & 255) heard++; } keyUp(WHITE[0]); render(200);
+  check("0.67: en P4 la blanca toca la línea que se edita", heard > 0 && ex.web_pb_al() === 8, `${heard} al ${ex.web_pb_al()}`);
+  tap(ARPB);
+  check("0.67: ARP otra vez: vuelve a patrón (cuatro páginas)", ex.web_pb_arp(5) === 0);
   tap(HOMEB);
 }
 

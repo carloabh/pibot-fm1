@@ -1686,3 +1686,22 @@ Paso 2 de las ideas de Carlo: sacar la manera de la sección.
   «varias», −3 vuelve todo a «—»; al tocar, los acordes sin manera suenan con «—»; una canción de la versión 10 con
   la sección en B (cambiada) pasa B a sus acordes, y en A (de fábrica) los deja en «—».
 - Versión 0.66.
+
+## 0.67: ARP P4, la línea de bajo paso a paso
+Paso 3 de las ideas de Carlo: una pantalla para editar en detalle una línea de bajo.
+- **ARP tiene cuatro páginas:** patrón, detalle, líneas y (nueva) **línea**: la elegida en P3, un compás en corcheas.
+  Cada nota es una barra a su altura (por grado, sobre C, con C1, C2 y C3 marcados) y tan larga como dura. En
+  cada acorde la línea se toca desde su fundamental, como siempre.
+- **K1 Paso** elige la corchea. **K2 Nota**, **K3 Largo** y **K4 Alter.** cambian la nota que suena en ella (aunque
+  haya empezado antes): K2 sube o baja por grados (C1 a D4 sobre C), K3 el largo (1/8 a 1; «—» la vuelve silencio),
+  K4 bemol o sostenido. Sobre un silencio, K2 o K3 ponen la fundamental. Una línea vacía o corta se completa con
+  silencios al editarla.
+- **La blanca toca la línea que se edita**, como en P3, y una flecha marca el paso que suena. REC graba en ella,
+  como en P3. **SEL + REC deshace**; girar la misma perilla en el mismo paso, seguido, es un solo paso.
+- **Arreglo:** el encabezado decía «P1/3» en SAVE (que desde la 0.65 tiene dos páginas). Ahora el número de páginas
+  sale de la misma lista que usa cada botón.
+- Pruebas: en la línea 8 vacía, K2 pone C2 y completa el compás; K2 +2 da E2; K3 +1 la alarga a 1/4; desde el paso 2,
+  K4 −1 la baja a Eb2 y SEL + REC lo deshace; K3 sobre un silencio pone la fundamental y −1 la quita; alargar y
+  acortar dejan silencios detrás; la blanca toca la línea 8; ARP da la vuelta en cuatro páginas; SAVE dice P1/2.
+  Captura 67.
+- Versión 0.67.

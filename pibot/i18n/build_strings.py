@@ -26,7 +26,9 @@ add({'Parte':'Part','Sección':'Section','Acorde':'Chord','Elige':'Pick','Gira':
 'Escala fija':'Scale lock','Canal acordes':'Chord channel','Canal melodía':'Melody channel','Octava melodía':'Melody octave','Octava de melodía':'Melody octave',
 'Arte al tocar':'Art while playing','Metrónomo':'Metronome','Transponer':'Transpose','Al terminar':'At the end'})
 # --- valores ---
-add({'varias':'mixed',
+add({'varias':'mixed','línea':'line','lin|Paso':'Step','lin|Largo':'Length','Alter.':'Accid.','silencio':'rest',
+'sobre C · en cada acorde, desde su fundamental':'over C · on each chord, from its root','vacía · K2 o K3 ponen una nota':'empty · K2 or K3 add a note',
+
 'el bajo va con su línea (SEQ Bajo, ARP P3)':'the bass follows its line (SEQ Bass, ARP P3)','secc. n.':'sect. n.',
 'sí':'yes','no':'no','off':'off','abierto':'open','cerrado':'closed','bajos':'low','altos':'high','banda':'band','pasa bajos':'low-pass','pasa altos':'high-pass',
 'pasa banda':'band-pass','mayor':'major','menor':'minor','dórico':'dorian','frigio':'phrygian','lidio':'lydian','mixol.':'mixol.','seno':'sine','triáng.':'tri.',
@@ -159,7 +161,7 @@ add({  # (Port 41) EDIT P5, la mezcla
 'SELECT la base · con SEL, fino':'SELECT backing · with SEL, fine'})
 add({  # (0.48-0.50) el acorde en el encabezado; el compás de cada sección; las 12 maneras del ARP
 'charleston':'charleston','tresillo':'tresillo','hemiola':'hemiola','contratiempo':'offbeat','2 y 4':'2 and 4','2 y 3':'2 and 3','2º pulso':'2nd pulse','bossa':'bossa','clave':'clave','campana':'bell','galope':'gallop','sincopado':'syncopated','Toque':'Style','Manera':'Way','una vez':'once','sin usar':'unused','secc. {}':'sect. {}','K1: la manera que editas':'K1: the way you edit'})
-T += [['secc. {}','sect. {}'],['{} · base {} por acorde','{} · base {} per chord']]
+T += [['línea {}','line {}'],['paso {}','step {}'],['desde el {}','from {}'],['secc. {}','sect. {}'],['{} · base {} por acorde','{} · base {} per chord']]
 add({  # (0.52) REC TIEMPO
 'REC TIEMPO':'REC TIME','blanca: acorde nuevo en su corchea':'white key: new chord on its eighth','PLAY: cuenta y graba a tiempo':'PLAY: counts in, records in time',
 'REC o STOP: termina':'REC or STOP: ends','cada acorde dura hasta el siguiente':'each chord lasts until the next'})
