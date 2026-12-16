@@ -324,12 +324,6 @@ tap(HOMEB);
 check("HOME otra vez: P4 loop", ex.web_pb_scr() === PB_LOOP_SCR, `pantalla ${ex.web_pb_scr()}`);
 tap(HOMEB);
 check("HOME otra vez: vuelve a P1", ex.web_pb_scr() === 0);
-ex.web_buttons(1 << HOMEB); render(600); ex.web_buttons(0); render(60);
-check("0.55: HOME mantenido en P1: la página anterior, P4 loop", ex.web_pb_scr() === PB_LOOP_SCR, `pantalla ${ex.web_pb_scr()}`);
-ex.web_buttons(1 << HOMEB); render(600); ex.web_buttons(0); render(60);
-check("0.55: HOME mantenido otra vez: P3 batería", ex.web_pb_scr() === 2, `pantalla ${ex.web_pb_scr()}`);
-tap(HOMEB); tap(HOMEB);
-check("0.55: HOME tocado: avanza como siempre (P1)", ex.web_pb_scr() === 0, `pantalla ${ex.web_pb_scr()}`);
 
 // ---- SEQ: la sección de la parte, sus acordes en el tiempo; REC escribe con el teclado
 const SEQB = 9, RECB = 11, SELMASK = 1 << BB.SEL;
@@ -572,21 +566,6 @@ turn(0, 1);
 turn(0, 1); turn(EN.K2, -2); turn(EN.K3, 1);              // deja la canción como estaba
 tap(GLOB);
 check("GLO otra vez: interpretación", ex.web_pb_gpage() === 1);
-{ // (0.55) mantener el botón de la pantalla: la página anterior, sin esperar a soltarlo; el toque sigue avanzando al soltar
-  ex.web_buttons(1 << GLOB); render(300);
-  check("0.55: GLO apretado (poco): todavía no cambia de página", ex.web_pb_gpage() === 1);
-  render(300);
-  check("0.55: GLO mantenido medio segundo: la página anterior (canción), antes de soltar", ex.web_pb_gpage() === 0, `${ex.web_pb_gpage()}`);
-  render(600); ex.web_buttons(0); render(60);
-  check("0.55: … y al soltar no avanza, ni vuelve otra vez", ex.web_pb_gpage() === 0, `${ex.web_pb_gpage()}`);
-  ex.web_buttons(1 << GLOB); render(600); ex.web_buttons(0); render(60);
-  check("0.55: GLO mantenido en la primera: la última (acerca de)", ex.web_pb_gpage() === 4, `${ex.web_pb_gpage()}`);
-  check("0.55: la ayuda de GLO lo dice", seenTexts().includes("GLO: siguiente · mantenido: anterior") || ex.web_pb_gpage() === 4);
-  tap(GLOB);
-  check("0.55: GLO tocado: la siguiente, en loop (canción)", ex.web_pb_gpage() === 0, `${ex.web_pb_gpage()}`);
-  check("0.55: la ayuda de GLO dice que mantenido vuelve", seenTexts().includes("GLO: siguiente · mantenido: anterior"));
-  tap(GLOB);
-}
 const ck0 = ex.web_pb_click();
 turn(EN.K1, 1);
 check("GLO interpretación K1: el metrónomo", (ex.web_pb_click() & 1) !== (ck0 & 1), `click ${ck0} → ${ex.web_pb_click()}`);

@@ -66,8 +66,6 @@ static struct {
     uint8_t spage, scur, tsel;               /* SAVE: la página, la canción y la plantilla elegidas */
     uint8_t sel_down;                        /* SEL apretado: desde sel_t; al soltar sin usarlo, cambia el teclado */
     uint32_t sel_t;
-    uint8_t pgb, pgdone;                     /* (0.55) el botón de pantalla apretado en su pantalla (+1) y si ya volvió */
-    uint32_t pgt;                            /* desde cuándo (pb_page_hold) */
     uint8_t gpage;                           /* GLO: 0 canción, 1 interpretación, 2 primeros pasos (Port 37), 3 teclas (0.53), 4 acerca de */
     int8_t transp;                           /* GLO: cuánto se transpuso la canción (sólo para mostrarlo) */
     uint32_t flash_until;                    /* al cambiar de página, el encabezado muestra las páginas un momento */
@@ -1979,7 +1977,7 @@ static void pb_draw_keys(void)
         x = x < 8 ? 8 : x + w > 232 ? 232 - w : x;
         pb_text(x, y - (up ? 15 : 4), &AF_S, BN[i], on ? PB_ACC : PB_GRAY, PB_BG, 'l');
     }
-    pb_hint("GLO: siguiente · mantenido: anterior", PB_GRAY);
+    pb_hint("GLO otra vez: siguiente página", PB_GRAY);
 }
 static void pb_draw_glo(void)
 {
@@ -2006,7 +2004,7 @@ static void pb_draw_glo(void)
             pb_clip(26, y, &AF_S, STEP[i], PB_INK, PB_BG, 206);
             y += 19;
         }
-        pb_hint("GLO: siguiente · mantenido: anterior", PB_GRAY);
+        pb_hint("GLO otra vez: siguiente página", PB_GRAY);
         return;
     }
     if (pu.gpage == 3u) {                         /* (0.53) teclas */
@@ -2049,7 +2047,7 @@ static void pb_draw_glo(void)
         pb_text(232, y, &AF_S, inf ? kk : "·", hot ? PB_ACC : PB_GRAY, PB_BG, 'r');
         y += 17;
     }
-    pb_hint(help ? help : "GLO: siguiente · mantenido: anterior", help ? PB_INK : PB_GRAY);
+    pb_hint(help ? help : "GLO otra vez: siguiente página", help ? PB_INK : PB_GRAY);
 }
 
 /* ----------------------------------------------------------------- SAVE --- */
@@ -5606,8 +5604,8 @@ static void pb_leds(uint8_t *nl)
         led_put(nl, panel.btn[B_SCL], 1);
 }
 /* los botones de pantalla (FX · ENV · LFO · ARP · EDIT · SAVE · GLO · HOME): abren su pantalla; en ella, pasan a la página
- * siguiente (dir 1) o, mantenidos (0.55), a la anterior (dir -1), en loop */
-static uint8_t pb_wrap(uint32_t v, uint32_t n, int dir) { return (uint8_t)((v + n + (dir < 0 ? n - 1u : 1u)) % n); }
+ * siguiente, en loop */
+static uint8_t pb_wrap(uint32_t v, uint32_t n) { return (uint8_t)((v + 1u) % n); }
 static int pb_page_same(uint32_t b)
 {
     if (b == B_FX || b == B_ENV || b == B_LFO)
@@ -5615,7 +5613,7 @@ static int pb_page_same(uint32_t b)
     return b == B_ARP ? pu.scr == PB_ARP : b == B_EDIT ? pu.scr == PB_EDIT : b == B_SAVE ? pu.scr == PB_SAVE
          : b == B_GLO ? pu.scr == PB_GLO : b == B_HOME ? pu.scr < PB_NSCR : 0;
 }
-static void pb_page_btn(uint32_t b, int dir)
+static void pb_page_btn(uint32_t b)
 {
     uint32_t same = (uint32_t)pb_page_same(b);
     if (b == B_FX || b == B_ENV || b == B_LFO) {   /* FX (delay → reverb → modulación), ENV, LFO */
@@ -5623,7 +5621,7 @@ static void pb_page_btn(uint32_t b, int dir)
         if (pu.scr == PB_PAR)
             pu.pgrp[pu.pfam][pu.ppage] = pu.grps[PB_PAR];
         if (same)
-            pu.ppage = pb_wrap(pu.ppage, PB_PF_N[f], dir);
+            pu.ppage = pb_wrap(pu.ppage, PB_PF_N[f]);
         else {
             pb.seq = pb.rec = 0;
             pu.scr = PB_PAR;
@@ -5643,7 +5641,7 @@ static void pb_page_btn(uint32_t b, int dir)
     }
     else if (b == B_EDIT) {                       /* EDIT: acordes → melodía → batería → bajo; el teclado va con P1, P2 y P4 */
         if (same)
-            pu.epage = pb_wrap(pu.epage, PB_NEPAGE, dir);   /* (Port 38) acordes › melodía › batería › bajo; (Port 41)
+            pu.epage = pb_wrap(pu.epage, PB_NEPAGE);        /* (Port 38) acordes › melodía › batería › bajo; (Port 41)
                                                              * › mezcla (el teclado sigue como estaba) */
         else {
             pb.seq = pb.rec = 0;
@@ -5657,7 +5655,7 @@ static void pb_page_btn(uint32_t b, int dir)
     }
     else if (b == B_SAVE) {                       /* SAVE: canciones → plantillas → generador, en loop */
         if (same)
-            pu.spage = pb_wrap(pu.spage, 3u, dir);
+            pu.spage = pb_wrap(pu.spage, 3u);
         else {
             pb.seq = pb.rec = 0;
             pu.scr = PB_SAVE;
@@ -5670,7 +5668,7 @@ static void pb_page_btn(uint32_t b, int dir)
     }
     else if (b == B_GLO) {                        /* GLO: canción › interpretación › primeros pasos › teclas (0.53) › acerca de */
         if (same)
-            pu.gpage = pb_wrap(pu.gpage, 5u, dir);
+            pu.gpage = pb_wrap(pu.gpage, 5u);
         else {
             pb.seq = pb.rec = 0;
             pu.scr = PB_GLO;
@@ -5678,31 +5676,12 @@ static void pb_page_btn(uint32_t b, int dir)
         }
     }
     else if (b == B_HOME) {                       /* HOME: la página siguiente de HOME, en loop */
-        pu.scr = pb_wrap(pu.scr, PB_NSCR, dir);
+        pu.scr = pb_wrap(pu.scr, PB_NSCR);
         pu.kill = 0;
         if (pu.scr != PB_HOME)
             pu.row = pb.part;
     }
     pu.flash_until = fm1_ms + 1400u;              /* los nombres de las páginas, al llegar */
-}
-/* (0.55) el botón de pantalla que quedó apretado en su pantalla: mantenido PB_PG_HOLD ms, la página anterior (una vez,
- * sin esperar a soltarlo, para que se note); soltado antes, la siguiente */
-#define PB_PG_HOLD 500u
-static void pb_page_hold(void)
-{
-    uint32_t b = pu.pgb - 1u;
-    if (!pu.pgb)
-        return;
-    if ((fm1_in.buttons >> panel.btn[b]) & 1u) {
-        if (!pu.pgdone && fm1_ms - pu.pgt >= PB_PG_HOLD && pb_page_same(b)) {
-            pb_page_btn(b, -1);
-            pu.pgdone = 1;
-        }
-        return;
-    }
-    if (!pu.pgdone && pb_page_same(b))
-        pb_page_btn(b, 1);
-    pu.pgb = 0;
 }
 static void pibot_input(void)
 {
@@ -5744,8 +5723,6 @@ static void pibot_input(void)
         if (!((pressed >> panel.btn[b]) & 1u))
             continue;
         pu_u.ftag = (uint16_t)(0x100u + (fm1_ms & 0xFFu) * 16u + b);   /* cada toque de botón, un cambio aparte */
-        if (pu.pgb && b != pu.pgb - 1u)           /* (0.55) otro botón: el de pantalla que estaba apretado ya no cambia página */
-            pu.pgb = 0;
         if (held && b != B_SCL) {                 /* SEL + botón: la función secundaria */
             pb.shift_used = 1;
             if (b == B_PLAY) {
@@ -5806,14 +5783,9 @@ static void pibot_input(void)
                                  pu.scr == PB_PAR || pu.scr == PB_ARP))
             pb_seq_close();
         else if (b == B_FX || b == B_ENV || b == B_LFO || b == B_ARP || b == B_EDIT || b == B_SAVE || b == B_GLO ||
-                 b == B_HOME) {
-            if (pb_page_same(b)) {                /* (0.55) ya en su pantalla: al soltar, la siguiente; mantenido, la anterior */
-                pu.pgb = (uint8_t)(b + 1u);
-                pu.pgt = fm1_ms;
-                pu.pgdone = 0;
-            } else
-                pb_page_btn(b, 1);
-        } else if (b == B_SEQ && pu.scr == PB_SEQ) {   /* SEQ otra vez: la sección siguiente; tras la última, "+ nueva" */
+                 b == B_HOME)
+            pb_page_btn(b);
+        else if (b == B_SEQ && pu.scr == PB_SEQ) {   /* SEQ otra vez: la sección siguiente; tras la última, "+ nueva" */
             uint32_t np = pb.song.nprog, cur = pb.seqnew ? np : pb.sprog, nx = (cur + 1u) % (np + 1u);
             pb.seqnew = nx == np;
             if (!pb.seqnew)
@@ -5842,7 +5814,6 @@ static void pibot_input(void)
             pb_toast(t);
         }
     }
-    pb_page_hold();                               /* (0.55) */
     if (pb_gen.on && (pu.scr != PB_SAVE || pu.spage != PB_GEN))   /* fuera del generador, calla */
         pb_gen_stop();
     pb_autosave_tick();

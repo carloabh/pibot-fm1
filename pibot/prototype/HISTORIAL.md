@@ -1417,25 +1417,24 @@ que se puede arreglar sin cambiar ningún gesto. Carlo pidió empezarla.
 - **Pendiente en el prototipo.**
 - Versión 0.54.
 
-## 0.55: volver de página y REC de un toque (fase 2 del plan de mejora)
-Fase 2 del plan de mejora: dos gestos nuevos. Carlo eligió las opciones recomendadas: mantener el botón para volver,
-REC de un toque, SEL sin cambios y el camino corto de captura para más adelante. Se hacen en el simulador; Carlo
-instala en el FM-1 una sola vez, al final, cuando todo esté listo.
-- **Mantener = página anterior.** En su propia pantalla, los botones de pantalla (HOME en sus páginas, EDIT, FX, ENV,
-  LFO, ARP, GLO, SAVE) pasan a la página siguiente al soltarlos, como antes, y mantenidos medio segundo van a la
-  anterior, en loop. La página cambia al cumplirse el medio segundo, sin esperar a soltar, para que se note.
-  Fuera de su pantalla, el botón la abre al apretarlo, como siempre. Si se aprieta otro botón mientras tanto, el
-  botón mantenido ya no cambia de página. `pb_page_btn(b, dir)` junta lo que hacía cada botón; `pb_page_hold`
-  mira el botón apretado. La ayuda de GLO dice «GLO: siguiente · mantenido: anterior».
+## 0.55: REC de un toque (fase 2 del plan de mejora)
+Fase 2 del plan de mejora. Carlo eligió REC de un toque, SEL sin cambios y el camino corto de captura para más
+adelante. Se hace en el simulador; Carlo instala en el FM-1 una sola vez, al final, cuando todo esté listo.
 - **REC de un toque.** En SEQ, REC prende y apaga (antes: apagado → REC → FIJO → TIEMPO, hasta tres toques para
   apagarlo). Vuelve en el último modo usado (`pb.recm`), también al abrir SEQ con REC desde otra pantalla. Mientras
   REC está prendido, **K4 elige el modo**: avanza (REC) · fijo · tiempo, en todos los grupos y también en «+», que no
   tenía perillas. Mientras tanto K4 deja de ser Invers., Compás o Manera; con REC apagado vuelve a lo suyo. Elegir
   tiempo con la sección sonando la detiene, como antes (el PLAY siguiente cuenta y graba). `pb_rec_set`.
+  Carlo preguntó si el modo no se podía dejar configurado antes, en vez de elegirlo «mientras graba». Se aclaró que
+  REC prendido no graba: deja las blancas listas para escribir, y nada cambia hasta tocar una. Elegir el modo con K4
+  justo después de prender REC es, en la práctica, elegirlo antes. Un ajuste en GLO quedaría lejos de donde se usa,
+  y con REC apagado K4 ya tiene otro uso. Carlo lo dejó así.
+- **Mantener = página anterior: probado y sacado.** Se hizo que los botones de pantalla, mantenidos medio segundo en
+  su pantalla, fueran a la página anterior. Para distinguirlo del toque, la página tenía que cambiar al soltar y no
+  al apretar. Carlo no se convenció: las pantallas tienen de 2 a 5 páginas y pasarse cuesta poco. Se sacó; los
+  botones vuelven a cambiar de página al apretarlos, como en la 0.54. Queda `pb_page_btn`, que junta lo que hacía
+  cada botón.
 - Pruebas: las de REC FIJO y REC TIEMPO eligen el modo con K4; nuevas: REC apaga desde cualquier modo, vuelve en el
-  último, K4 no pasa de avanza ni lo apaga, el pie dice «REC avanza/fijo/tiempo»; GLO y HOME mantenidos vuelven una
-  página antes de soltar, al soltar no avanzan, desde la primera van a la última, el toque sigue avanzando.
-- **Por probar en el FM-1:** si medio segundo se siente bien para mantener (ni muy largo ni que salte al tocar
-  lento), y si avanzar al soltar (en vez de al apretar) se nota más lento.
+  último, K4 no pasa de avanza ni lo apaga, el pie dice «REC avanza/fijo/tiempo».
 - **Pendiente en el prototipo.**
 - Versión 0.55.
