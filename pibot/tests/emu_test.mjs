@@ -558,43 +558,39 @@ tap(HOMEB);
   check("Port 40: … y se borra como cualquier parte", ex.web_pb_npart() === np, `${ex.web_pb_npart()}`);
 }
 
-// ---- GLO: la canción (tempo, transponer, final; grupo 2: nombres, métrica) y la interpretación (metrónomo)
+// ---- GLO: (0.69) ajustes, una lista: K1 la fila, K2 su valor (tempo, transponer, final, cuenta, nombres, metrónomo,
+// escala fija, octava de la melodía, idioma)
 const GLOB = 5;
+const gloRow = (name) => { turn(EN.K1, -9); for (let i = 0; i < 9 && cstr(ex.web_pb_foot(0)) !== `Fila=${name}`; i++) turn(EN.K1, 1); return cstr(ex.web_pb_foot(0)) === `Fila=${name}`; };
 tap(GLOB);
-check("GLO: abre la página tempo y tono", ex.web_pb_scr() === 5 && ex.web_pb_gpage() === 0);
+render(100);
+check("GLO: abre ajustes, una lista de 9 filas (P1/4)", ex.web_pb_scr() === 5 && ex.web_pb_gpage() === 0 && seenTexts().includes("P1/4") && ["Tempo", "Transponer", "Al terminar", "Cuenta", "Nombres", "Metrónomo", "Escala fija", "Octava melodía", "Idioma de pantalla"].every((t) => seenTexts().includes(t)), seenTexts().slice(0, 24).join("|"));
 const bpm0 = ex.web_pb_bpm() & 255;
-turn(EN.K1, 3);
-check("GLO K1: el tempo de πbot y el de Skiff", (ex.web_pb_bpm() & 255) === bpm0 + 3 && (ex.web_pb_bpm() >> 8) === bpm0 + 3, `${bpm0} → ${ex.web_pb_bpm() & 255}`);
+gloRow("Tempo"); turn(EN.K2, 3);
+check("GLO Tempo, K2: el tempo de πbot y el de Skiff", (ex.web_pb_bpm() & 255) === bpm0 + 3 && (ex.web_pb_bpm() >> 8) === bpm0 + 3 && cstr(ex.web_pb_foot(1)).startsWith("Tempo="), `${bpm0} → ${ex.web_pb_bpm() & 255} ${cstr(ex.web_pb_foot(1))}`);
 const pt0 = ex.web_pb_part_tonic(1);
-turn(EN.K2, 2);
-check("GLO K2: transpone todas las partes", ex.web_pb_part_tonic(1) === (pt0 + 2) % 12);
+gloRow("Transp"); turn(EN.K2, 2);
+check("GLO Transponer, K2: transpone todas las partes", ex.web_pb_part_tonic(1) === (pt0 + 2) % 12);
 const es0 = ex.web_pb_end_stop();
-turn(EN.K3, 1);
-check("GLO K3: al terminar se detiene / repite", ex.web_pb_end_stop() !== es0);
-turn(EN.K3, -1);
-turn(EN.K4, 1);
-check("GLO K4: entrada de 1 compás", ((ex.web_pb_click() >> 1) & 3) === 1);
+gloRow("Final"); turn(EN.K2, 1);
+check("GLO Al terminar, K2: se detiene / repite", ex.web_pb_end_stop() !== es0);
+turn(EN.K2, -1);
+gloRow("Cuenta"); turn(EN.K2, 1); render(100);
+check("GLO Cuenta, K2: entrada de 1 compás; abajo, qué hace", ((ex.web_pb_click() >> 1) & 3) === 1 && seenTexts().includes("compases de cuenta antes de sonar"));
 png("21-glo");
 tap(10); render(300);
 check("PLAY con entrada: cuenta un compás antes de empezar", (ex.web_pb_click() & 8) && !(ex.web_pb_click() & 16) && cstr(ex.web_pb_toast()) === "cuenta: 1 compás", cstr(ex.web_pb_toast()));
 render(Math.round(240000 / (ex.web_pb_bpm() & 255)));
 check("… y después la canción", (ex.web_pb_click() & 16) && !(ex.web_pb_click() & 8));
 tap(10); render(200);
-turn(EN.K4, -1);
-turn(0, 1);
-{ const m0 = ex.web_pb_meter();
-  turn(EN.K3, 1);
-  check("0.49: GLO grupo 2 K3 ya no cambia el compás (es de cada sección)", ex.web_pb_meter() === m0 && !seenTexts().includes("Compás"), `${m0} → ${ex.web_pb_meter()}`);
-  png("22-glo-sin-metrica");
-  turn(EN.K3, -1); }
-turn(0, 1); turn(EN.K2, -2); turn(EN.K3, 1);              // deja la canción como estaba
-tap(GLOB);
-check("GLO otra vez: interpretación", ex.web_pb_gpage() === 1);
+turn(EN.K2, -1);
+gloRow("Transp"); turn(EN.K2, -2);                        // deja la canción como estaba
 const ck0 = ex.web_pb_click();
-turn(EN.K1, 1);
-check("GLO interpretación K1: el metrónomo", (ex.web_pb_click() & 1) !== (ck0 & 1), `click ${ck0} → ${ex.web_pb_click()}`);
+gloRow("Metro"); turn(EN.K2, 1);
+check("GLO Metrónomo, K2: el metrónomo", (ex.web_pb_click() & 1) !== (ck0 & 1), `click ${ck0} → ${ex.web_pb_click()}`);
 png("23-glo-interp");
-turn(EN.K1, 1);
+turn(EN.K2, 1);
+gloRow("Tempo");
 tap(HOMEB);
 check("HOME en GLO: vuelve a la canción", ex.web_pb_scr() === 0);
 
@@ -1802,10 +1798,10 @@ render(4000);
   const foot = (k) => cstr(ex.web_pb_foot(k)), footT = (k) => cstr(ex.web_pb_foot_tr(k));
   const grp = (g) => { for (let i = 0; i < 4 && ex.web_pb_grp() !== g; i++) { ex.web_enc(0, 1); render(80); } };
   const tr = (s) => { const b = Buffer.from(s + "\0", "utf8"), p = ex.web_pb_scratch(); new Uint8Array(mem.buffer, p, b.length).set(b); return cstr(ex.web_pb_tr(p)); };
-  tap(PB.HOME); tap(PB.GLO); tap(PB.GLO); grp(1); render(100);
-  const k4 = foot(3);
-  turn(EN.K4, 1); render(100);
-  check("v4.61: GLO P2, K4 Idioma: cambia a inglés", k4 === "Idioma=español" && ex.web_pb_lang() === 1 && footT(3) === "Lang.=English", `${k4} → ${footT(3)}`);
+  tap(PB.HOME); tap(PB.GLO); turn(EN.K1, 9); render(100);
+  const k4 = foot(1);
+  turn(EN.K2, 1); render(100);
+  check("v4.61: GLO, la fila Idioma, K2: cambia a inglés", k4 === "Idioma=español" && ex.web_pb_lang() === 1 && footT(1) === "Lang.=English", `${k4} → ${footT(1)}`);
   png("v461-glo-en");
   tap(PB.HOME); tap(PB.ENV); render(100);
   const env = [0, 1, 2, 3].map((k) => footT(k).split("=")[0]);
@@ -1830,8 +1826,8 @@ render(4000);
   new Uint8Array(e2.memory.buffer, e2.web_nor(), e2.web_nor_size()).set(nor);
   e2.web_boot();
   check("v4.61: al encender otra vez sigue en inglés (autoguardado)", e2.web_pb_lang() === 1, `${e2.web_pb_lang()}`);
-  tap(PB.GLO); tap(PB.GLO); grp(1); turn(EN.K4, 1); render(100);
-  check("v4.61: … y vuelve a español; en español no se traduce nada", ex.web_pb_lang() === 0 && tr("8 compases") === "8 compases" && footT(3) === "Idioma=español", footT(3));
+  tap(PB.GLO); turn(EN.K1, 9); turn(EN.K2, 1); render(100);
+  check("v4.61: … y vuelve a español; en español no se traduce nada", ex.web_pb_lang() === 0 && tr("8 compases") === "8 compases" && footT(1) === "Idioma=español", footT(1));
   tap(PB.HOME); render(100);
 }
 
@@ -1843,9 +1839,8 @@ render(4000);
   const grp = (g) => { for (let i = 0; i < 4 && ex.web_pb_grp() !== g; i++) { ex.web_enc(0, 1); render(80); } };
   tap(PB.HOME); tap(PB.GLO); render(100);
   const p = [ex.web_pb_gpage()]; png("glo-p1");
-  const t0 = foot(0); grp(1); const t1 = foot(0); png("glo-p1-g2"); grp(0);
-  tap(PB.GLO); p.push(ex.web_pb_gpage()); const m0 = foot(0); grp(1); const m1 = foot(0); turn(EN.K2, 1); render(60); png("glo-p2-ayuda"); turn(EN.K2, -1); grp(0);
-  tap(PB.GLO); p.push(ex.web_pb_gpage()); render(100); png("glo-p3-pasos");
+  turn(EN.K1, -9); const t0 = foot(0), g1 = ex.web_pb_grp(); turn(EN.K1, 5); const m0 = foot(0); turn(EN.K1, -5);
+  tap(PB.GLO); p.push(ex.web_pb_gpage()); render(100); png("glo-p2-pasos");
   const emptyP = [0, 1, 2, 3].every((k) => foot(k) === "=");
   tap(PB.GLO); p.push(ex.web_pb_gpage()); render(100); png("glo-p4-teclas");
   const emptyK = [0, 1, 2, 3].every((k) => foot(k) === "="), seenK = seenTexts();
@@ -1855,11 +1850,11 @@ render(4000);
   tap(PB.GLO); p.push(ex.web_pb_gpage()); render(100); png("glo-p5");
   const empty = [0, 1, 2, 3].every((k) => foot(k) === "=");
   tap(PB.GLO); p.push(ex.web_pb_gpage());
-  check("0.53, 0.55: GLO tempo y tono › interpretación › primeros pasos › teclas › acerca de › canción", p.join() === "0,1,2,3,4,0", p.join());
+  check("0.53, 0.55, 0.69: GLO ajustes › primeros pasos › teclas › acerca de › ajustes", p.join() === "0,1,2,3,0", p.join());
   check("0.53: teclas: grados en las blancas y la función de cada negra; sin perillas", emptyK && romK.length === 0, `faltan: ${romK.join(" ")}`);
   check("0.53: teclas: se puede tocar mirándola (V7 suena)", /7$/.test(lit), lit);
   check("Port 37: primeros pasos: sin perillas (sin pie)", emptyP);
-  check("v4.65: K1 fijo en la página: Tempo en P1 y Metro en P2, en los dos grupos", t0.startsWith("Tempo=") && t1 === t0 && m0.startsWith("Metro=") && m1 === m0, `${t0} ${t1} ${m0} ${m1}`);
+  check("0.69: K1 «Fila» recorre la lista: Tempo arriba, Metro la sexta; un solo grupo", t0 === "Fila=Tempo" && m0 === "Fila=Metro" && g1 === 0, `${t0} ${m0} ${g1}`);
   check("v4.65: GLO acerca de no tiene perillas (sin pie)", empty);
   tap(PB.HOME); render(100);
 }
@@ -1985,8 +1980,8 @@ render(4000);
   png("54b-sin-guardar");
   turn(EN.K4, -1); render(4000);
   check("0.54: quieto unos segundos: se guarda y el punto se va", ex.web_pb_unsaved() === 0);
-  tap(PB.GLO); tap(PB.GLO); tap(PB.GLO); tap(PB.GLO); render(100);
-  check("0.54: GLO teclas dice P4/5 (son cinco páginas)", seenTexts().includes("P4/5"), seenTexts().filter((t) => /^P\d/.test(t)).join("|"));
+  tap(PB.GLO); tap(PB.GLO); tap(PB.GLO); render(100);
+  check("0.54: GLO teclas dice P3/4 ((0.69) son cuatro páginas)", seenTexts().includes("P3/4"), seenTexts().filter((t) => /^P\d/.test(t)).join("|"));
   tap(PB.HOME); tap(PB.HOME); render(100);                      // HOME P2: pivote
   const piv = seenTexts().filter((t) => / en .+ y .+ en |: el V7 de |: el ii-V de |sin acorde puente|nota común sostiene/.test(t));
   check("0.54: pivote: debajo, el puente en palabras", ex.web_pb_scr() === 1 && piv.length > 0, piv.join("|"));

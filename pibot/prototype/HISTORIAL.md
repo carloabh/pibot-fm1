@@ -1723,3 +1723,17 @@ Paso 4 de las ideas de Carlo: una página con los canales en un eje y los efecto
   y el loop la sigue; bajo → reverb: OCT+ apaga y vuelve a lo que mandaba. Las del grupo de envíos de cada efecto se
   cambiaron por éstas; la de las barras de SELECT (0.57) usa FX filtro, que sigue con dos grupos. Captura 68.
 - Versión 0.68.
+
+## 0.69: GLO ajustes, una lista
+Paso 5 de las ideas de Carlo: GLO P1 y P2 unidas en una lista de una dimensión.
+- **GLO tiene cuatro páginas:** ajustes, primeros pasos, teclas y acerca de (antes cinco: tempo y tono, e
+  interpretación, iban aparte).
+- **Ajustes es una lista de 9 filas:** Tempo, Transponer, Al terminar, Cuenta, Nombres, Metrónomo, Escala fija,
+  Octava melodía e Idioma de pantalla. **K1 «Fila»** elige (resaltada) y **K2** cambia su valor (el pie dice el
+  nombre corto y el valor: «Cuenta 1 comp.»). Debajo, en una línea, qué hace la fila elegida. Un solo grupo.
+- Los valores y lo que hacen no cambiaron (los de sí/no cambian a cada paso; el tempo, de a 1). El mockup aprobado
+  decía «SEL fino»; no hizo falta: el tempo ya va de a 1 BPM.
+- Pruebas: la lista con sus 9 filas y P1/4; Tempo, Transponer, Al terminar, Cuenta (con su ayuda abajo) y
+  Metrónomo por K1 y K2; el idioma, en la última fila; GLO da la vuelta en cuatro páginas; teclas dice P3/4.
+  Captura 21.
+- Versión 0.69.
