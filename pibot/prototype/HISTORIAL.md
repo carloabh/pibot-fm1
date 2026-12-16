@@ -1570,3 +1570,29 @@ Lo que quedó pendiente de la 0.60, con los gestos de siempre (acordado con Carl
   otra línea. Captura 29d.
 - **Pendiente en el prototipo.**
 - Versión 0.61.
+
+## 0.62: EDIT es un mezclador; el filtro y el drive pasan a FX
+Idea de Carlo: en EDIT, el mezclador de la página 5, y con SELECT ir de canal en canal para editar con las perillas lo
+de cada uno, volumen incluido (acordado: sólo volumen y sonido, en una página; el teclado se presta; los cinco canales
+de hoy; el filtro y el drive a FX).
+- **EDIT, una página:** los cinco canales del mezclador (acordes, bajo, batería, loop, melodía) con su volumen; SELECT
+  elige uno (resaltado, y su nombre en la etiqueta). Arriba, su sonido (familia · variante, con * si está editado).
+  **K1 su volumen** (de a 1 dB; con SEL, de a 0,5); **K2–K4 su sonido:** las tres primeras macros; la batería: kit,
+  tono, caída; el loop, sólo el volumen (suena con el sonido de la melodía). PRESETS y ALGORITHM cambian el sonido del
+  canal elegido (en el loop, nada). EDIT otra vez: el canal siguiente.
+- **La cuarta macro sale de la pantalla** (no había lugar con el volumen en K1): Ruido (ANALOG), Grosor (FM6),
+  Volumen (SAMPLE: ya está en K1), Leslie (WHEEL), Grave (PHASE), Barrido (LOFI), Va hacia (VOICE), Posición (PHYS),
+  Resonan. (GLIDE LEAD), Golpe (Metales), Ondula (Metal FM). Quedan como las dejó el preset.
+- **El teclado se presta:** en acordes, bajo o melodía, el teclado toca ese canal; batería y loop lo dejan como está.
+  Al salir de EDIT vuelve el de antes, salvo que se haya cambiado a mano (soltar SEL) o que el botón que sacó de EDIT lo
+  cambie. Al entrar, EDIT abre en el canal que toca el teclado.
+- **FX P5 «filtro»** (después de master, así el orden de las otras no cambia): K1 Instr. (acordes o melodía), K2 Tipo,
+  K3 Corte, K4 Reson.; SELECT: K2 Drive. Es el mismo INSERT FILTR de Skiff que estaba en EDIT, con su curva.
+- Arreglo técnico: el grupo de SELECT de cada página de FX, ENV y LFO se guardaba en una tabla de 3 por familia y FX
+  ya tenía 4 páginas (la de master pisaba la de ENV P1, sin efecto porque ambas tienen un grupo). Ahora 5.
+- Pruebas: el bloque de EDIT reescrito (canales con SELECT, volumen en K1, macros en K2–K4, batería, loop, bajo con los
+  acordes con candado, el teclado prestado y devuelto, y cambiado a mano se queda); FX P5 (el corte lo enciende, la
+  melodía aparte, el drive, la variante lo conserva); las de GLIDE LEAD, VOX PAD, Metales y Metal FM con las macros en
+  su lugar nuevo. Capturas 39d–39h, 40, 41, 41b.
+- **Pendiente en el prototipo.**
+- Versión 0.62.

@@ -170,6 +170,11 @@ add({  # (0.54) pulido: avisos, la pantalla pivote en palabras
 T += [['{}: {} en {} y {} en {}','{}: {} in {} and {} in {}'],['{}: el V7 de {}','{}: the V7 of {}'],['{}: el ii-V de {}','{}: the ii-V of {}']]
 T += [['cuenta: {}','count-in: {}'],['grabando · compás {}','recording · bar {}']]
 T += [['filtro fijo de {}','fixed filter for {}'],['de fábrica: {}','factory: {}'],['OCT+ a la canción, tras parte {}','OCT+ to the song, after part {}']]
+add({  # (0.62) EDIT, el mezclador; FX P5, el filtro
+'LOOP':'LOOP','SELECT canal':'SELECT channel','PRESETS sonido':'PRESETS sound','PRESETS kit':'PRESETS kit','SEL+ALGORITHM fábrica':'SEL+ALGORITHM factory',
+'el loop, en LOOP':'the loop, in LOOP','el sonido de la melodía':"the melody's sound",'suena con los acordes':'plays with the chords',
+'la del estilo':"the style's",'después del sonido':'after the sound','SELECT drive':'SELECT drive','SELECT filtro':'SELECT filter','saturación':'saturation',
+'Cantidad':'Amount'})
 json.dump({'_doc':'Textos de pantalla de πbot (prototipo y firmware). El código escribe en español; se traduce al dibujar. words: texto entero (o "pantalla|texto" cuando cambia según la pantalla). templates: [español, inglés], {} = parte variable, que a su vez se traduce.',
            'words':W,'templates':T}, open(os.path.join(os.path.dirname(__file__),'strings.json'),'w'), ensure_ascii=False, indent=1)
 print(len(W), len(T))

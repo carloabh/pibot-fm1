@@ -734,7 +734,15 @@
   "PLAY: vacía la sección, cuenta y graba": "PLAY: clears the section, counts in, records",
   "cambia de tonalidad sin acorde puente": "changes key with no bridge chord",
   "la nota común sostiene el cambio": "the common note carries the change",
-  "½ tiempo": "½ beat"
+  "½ tiempo": "½ beat",
+  "SELECT canal": "SELECT channel",
+  "PRESETS sonido": "PRESETS sound",
+  "el loop, en LOOP": "the loop, in LOOP",
+  "el sonido de la melodía": "the melody's sound",
+  "suena con los acordes": "plays with the chords",
+  "la del estilo": "the style's",
+  "después del sonido": "after the sound",
+  "Cantidad": "Amount"
  },
  "templates": [
   [
