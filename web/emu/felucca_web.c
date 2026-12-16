@@ -1042,6 +1042,29 @@ EXPORT uint32_t web_pl_part_role(uint32_t i) { return pb.song.prog[pb.song.part[
 EXPORT uint32_t web_pb_arpn(void) { return pa.lastnote; }   /* (πbot) ARP: la última nota que encendió */
 EXPORT uint32_t web_pb_arp(uint32_t f) { const uint8_t *a = &PB_AE.mode; return f < 5u ? a[f] : pu.apage; }   /* (πbot) la manera que se edita */
 EXPORT uint32_t web_pb_way(uint32_t w, uint32_t f) { const uint8_t *a = &pb_arps[w % PV_NARP].mode; return a[f % 5u]; }   /* (πbot 0.50) */
+/* (πbot 0.60) las figuras de bajo: la toma (on, figura, manera, corcheas, clics), cada figura, el «Bajo» de una manera,
+ * la nota que toca la figura con la fundamental del acorde y la semicorchea del compás; guardar y leer */
+EXPORT uint32_t web_pb_bt(void) { return pb_bt.on | (uint32_t)pb_bt.fig << 4 | (uint32_t)pb_bt.way << 8 | (uint32_t)pb_bt.len << 12 | (uint32_t)pb_bt.clk << 16; }
+EXPORT uint32_t web_pb_fig(uint32_t f, uint32_t k) { return k < 8u ? pb_figs[f % PB_NFIG].st[k] : pb_figs[f % PB_NFIG].len; }
+EXPORT uint32_t web_pb_waybass(uint32_t w) { const pb_arpset *A = &pb_arps[w % PV_NARP]; return A->x[A->mode % 6u][1]; }
+EXPORT void web_pb_waybass_set(uint32_t w, uint32_t v) { pb_arpset *A = &pb_arps[w % PV_NARP]; A->x[A->mode % 6u][1] = (uint8_t)v; }
+EXPORT uint32_t web_pb_fnote(void) { return pa.fnote | (uint32_t)pa.cur[0] << 8 | (uint32_t)(pb.pl.lpos % (uint32_t)pv_meter_bar(pb_meter())) << 16 | (uint32_t)pa.bass << 24; }
+EXPORT uint32_t web_pb_key(void) { pv_key K = pb_key(); return K.tonic | (uint32_t)K.mode << 8; }
+EXPORT uint32_t web_pb_fig_store(uint32_t v8)   /* v8: escribe un registro de la versión 8 (sin figuras) */
+{
+    if (pb_store_put(PB_ST_AUTO))
+        return 0xFFFFFFFFu;
+    if (v8) {
+        pb_strec.ver = 8;
+        if (st_save(PB_ST_AUTO, &pb_strec, PB_ST8_SIZE))
+            return 0xFFFFFFFEu;
+    }
+    memset(&pb_strec, 0x55, sizeof pb_strec);
+    if (!pb_store_get(PB_ST_AUTO))
+        return 0xFFFFFFFDu;
+    pb_auto.sig = 0;                             /* (el autoguardado lo vuelve a escribir) */
+    return pb_strec.fig[0].len | (uint32_t)pb_strec.fig[0].st[0] << 8 | (uint32_t)pb_strec.fig[1].len << 16;
+}
 EXPORT uint32_t web_pb_arow(void) { return pb_arow(); }   /* (πbot 0.50) la manera que se edita */
 EXPORT uint32_t web_pb_rhy(void) { return PB_AE.rhy; }   /* (πbot 0.51) el ritmo de la manera que se edita */
 EXPORT uint32_t web_pb_aw(void) { return pb_aw; }         /* (πbot 0.50) la que suena */

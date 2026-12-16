@@ -307,6 +307,62 @@ static const pb_arpset PB_ARP0 = {0, 3, 0, 1, 60, {{0, 1, 0, 0}, {35, 0, 0, 10},
 static pb_arpset pb_arps[PV_NARP];
 static uint8_t pb_aw;
 #define pb_as (pb_arps[pb_aw])
+/* (0.60) las figuras de bajo de la canción: un compás en corcheas, grabado una vez (modo bajo + REC) y tocado en cada
+ * acorde por el detalle «Bajo» de su manera (x[m][1]: 0 no, 1 sí, 2 −8va, 3..10 la figura 1..8). Cada corchea: nada,
+ * sigue la anterior, o una nota por grado de la escala desde la fundamental del acorde (−24..+23) con su alteración
+ * (−1, 0, +1): en Am, una figura do-mi-sol grabada sobre C toca la-do-mi. len 0: vacía */
+#define PB_NFIG 8u
+#define PB_BF_REST 0u
+#define PB_BF_HOLD 1u
+#define PB_BF_X0 3u                          /* x[m][1] de la figura 1 */
+typedef struct { uint8_t len, st[8]; } pb_bfig;
+static pb_bfig pb_figs[PB_NFIG];
+static uint32_t pb_bf_code(int32_t d, int32_t a)
+{
+    d = d < -24 ? -24 : d > 23 ? 23 : d;
+    return 2u + (uint32_t)(d + 24) * 3u + (uint32_t)(a + 1);
+}
+/* la escala desde la fundamental del acorde que suena: su clase de altura y los 7 grados en semitonos */
+typedef struct { uint8_t pc, iv[7]; } pb_fkey;
+static pb_fkey pa_fk = {0, {0, 2, 4, 5, 7, 9, 11}};
+static void pb_fk_of(pv_key K, uint32_t deg, uint32_t root_pc, pb_fkey *f)
+{
+    const uint8_t *sc = pv_scale(K.mode);
+    uint32_t i, d = deg % 7u;
+    f->pc = (uint8_t)(root_pc % 12u);
+    for (i = 0; i < 7u; i++)
+        f->iv[i] = (uint8_t)(sc[(d + i) % 7u] + (d + i >= 7u ? 12u : 0u) - sc[d]);
+}
+static void pa_fk_set(pv_key K, const pv_chord *c)
+{
+    pv_resolved r;
+    pv_resolve(K, c, &r);
+    pb_fk_of(K, pv_chord_deg(c), r.root_pc, &pa_fk);
+}
+/* la fundamental donde la pone el bajo de siempre (pv_voice: A1..G#2) */
+static int32_t pb_bf_root(const pb_fkey *f) { return 36 + f->pc > 44 ? 24 + f->pc : 36 + f->pc; }
+/* la nota de una corchea de figura sobre esa escala */
+static uint32_t pb_bf_note(const pb_fkey *f, uint32_t c)
+{
+    int32_t d = (int32_t)((c - 2u) / 3u) - 24, a = (int32_t)((c - 2u) % 3u) - 1, o = (d + 70) / 7 - 10,
+            n = pb_bf_root(f) + 12 * o + f->iv[(d + 70) % 7] + a;
+    return (uint32_t)(n < 0 ? 0 : n > 127 ? 127 : n);
+}
+/* al revés, al grabar: la nota tocada como grado (y alteración) desde la fundamental */
+static uint32_t pb_bf_of(const pb_fkey *f, int32_t n)
+{
+    int32_t s = n - pb_bf_root(f), o = (s + 120) / 12 - 10, r = s - 12 * o, i;
+    for (i = 0; i < 7; i++)
+        if (f->iv[i] == r)
+            return pb_bf_code(7 * o + i, 0);
+    for (i = 6; i >= 0; i--)
+        if (f->iv[i] == r - 1)
+            return pb_bf_code(7 * o + i, 1);
+    for (i = 0; i < 7; i++)
+        if (f->iv[i] == r + 1)
+            return pb_bf_code(7 * o + i, -1);
+    return pb_bf_code(7 * o, 0);
+}
 static const uint8_t PB_ARP_DIV[6] = {1, 2, 3, 4, 6, 8};   /* 1/4 1/8 1/8T 1/16 1/16T 1/32: la negra en tantos */
 #define PB_AQ 64u
 #define PB_AQ_HOLD 1u                        /* sostenida hasta el próximo acorde */
@@ -329,6 +385,11 @@ static struct {
     uint16_t id, own[128];                   /* cada encendido, su número; la nota es del último que la encendió */
     uint32_t i, rnd;
     uint32_t rhits;                          /* (0.51) golpes del ritmo (el rasgueo alterna con ellos) */
+    uint32_t fi;                             /* (0.60) la figura de bajo: la próxima corchea (desde el compás) */
+    int32_t funtil;                          /* muestras hasta ella */
+    uint8_t flen, ffirst, fhalf, fnote, ftrk;   /* corcheas del compás; la primera del acorde; a media corchea; la nota
+                                              * que suena y su pista */
+    uint16_t fid;
     int32_t until;                           /* muestras hasta el próximo paso, desde el comienzo del bloque */
     struct { uint8_t note, vel, fl; uint16_t id; int32_t due; } q[PB_AQ];   /* vel 0: apagar */
     uint32_t nq;
@@ -492,10 +553,81 @@ static void pa_step(int32_t t0)              /* un paso del arpegio (arpRun) a t
         pa_hit(n, t, dur, vel, 0);
     }
 }
+/* (0.60) la toma de una figura de bajo (modo bajo + REC): sobre lo que suena, cuenta (o espera el compás) y graba un
+ * compás, cada nota en su corchea. Mientras, el ARP no toca el bajo */
+static struct {
+    uint8_t on;                              /* 0 no, 1 la cuenta o esperando el compás, 2 grabando */
+    uint8_t fig, way, len, own;              /* la figura, la manera que la tocará, sus corcheas; own: con su reloj
+                                              * (la canción detenida) */
+    uint8_t hk, any;                         /* la tecla que sostiene la última nota (27: ninguna); se tocó algo */
+    int8_t he;                               /* la corchea de esa nota */
+    int32_t t16;                             /* la semicorchea de ahora, desde el comienzo (negativas: la cuenta) */
+    uint32_t acc, s16;                       /* muestras desde ella; las de una */
+    uint8_t st[8];
+    uint8_t res;                             /* para el aviso (pibot_ui.c): 1 grabada, 2 nada, 3 sin lugar, 4 rasgueo */
+    uint16_t clk;                            /* los clics (pruebas) */
+} pb_bt;
+static const pb_bfig *pa_fig(void)           /* la figura que pide la manera que suena, o ninguna */
+{
+    uint32_t x = pb_as.x[pb_as.mode][1];
+    if (pb_as.mode == 1u || x < PB_BF_X0 || pb_bt.on)
+        return 0;
+    return pb_figs[(x - PB_BF_X0) % PB_NFIG].len ? &pb_figs[(x - PB_BF_X0) % PB_NFIG] : 0;
+}
+static void pa_fnote_off(void)
+{
+    if (pa.fnote && pa.own[pa.fnote] == pa.fid) {
+        trk_note_off(&trk[pa.ftrk], pa.fnote);
+        pa.own[pa.fnote] = 0;
+    }
+    pa.fnote = 0;
+}
+static void pa_fplay(uint32_t c)
+{
+    uint32_t n = pb_bf_note(&pa_fk, c), v = 99u * pb_dyn / 100u;
+    pa_fnote_off();
+    pa.fid = ++pa.id;
+    pa.own[n] = pa.fid;
+    pa.ftrk = (uint8_t)pb_btrk();
+    trk_note_on(&trk[pa.ftrk], n, v > 127u ? 127u : v);
+    pa.fnote = (uint8_t)n;
+    pa.lastnote = (uint8_t)n;
+    pb.ons++;
+}
+/* la corchea k de la figura; la que vale en ella (la nota que sigue sonando: la última que empezó antes), o nada */
+static uint32_t pa_fcode(const pb_bfig *F, uint32_t k, uint32_t back)
+{
+    uint32_t L = pa.flen ? pa.flen : 8u, c = k % L < F->len ? F->st[k % L] : PB_BF_REST, j;
+    for (j = 1; back && c == PB_BF_HOLD && j < L; j++)
+        c = (k + L - j) % L < F->len ? F->st[(k + L - j) % L] : PB_BF_REST;
+    return back && c == PB_BF_HOLD ? PB_BF_REST : c;
+}
+static void pa_fstep(const pb_bfig *F)       /* una corchea: la nota nueva corta la anterior; nada, la apaga */
+{
+    uint32_t c = pa_fcode(F, pa.fi++, pa.ffirst);
+    pa.ffirst = 0;
+    if (c == PB_BF_HOLD)
+        return;
+    if (c == PB_BF_REST)
+        pa_fnote_off();
+    else
+        pa_fplay(c);
+}
+/* el comienzo de un acorde a pos semicorcheas del compás: la figura sigue desde ahí (a media corchea: la nota que
+ * sonaría, y la próxima a la semicorchea) */
+static void pa_fig_sync(uint32_t pos)
+{
+    pa.flen = (uint8_t)(pv_meter_bar(pb_meter()) / 2);
+    pa.fi = pos / 2u;
+    pa.fhalf = (uint8_t)(pos & 1u);
+    pa.ffirst = 1;
+    pa.funtil = 0;
+}
 static void pa_bass(void)                    /* el bajo sostenido, el que pide el modo (no en rasgueo) */
 {
     uint32_t b = 0, x = pb_as.x[pb_as.mode][1];
-    if (pb_as.mode != 1u && pa.n && (x || pa.n == 1u))   /* (Port 40) N.C. sólo bajo: el bajo suena siempre */
+    /* (Port 40) N.C. sólo bajo: el bajo suena siempre. (0.60) Con figura (la toca pa_block) o en la toma: ninguno */
+    if (pb_as.mode != 1u && pa.n && (x || pa.n == 1u) && x < PB_BF_X0 && !pb_bt.on)
         b = pa.cur[0] - (x == 2u && pa.cur[0] >= 12u ? 12u : 0u);
     if (b == pa.bass)
         return;
@@ -526,6 +658,7 @@ static void pa_release(void)
         pa.own[pa.bass] = 0;
     }
     pa.bass = 0;
+    pa_fnote_off();                          /* (0.60) la nota de la figura */
 }
 static void pa_stop(void)
 {
@@ -549,6 +682,7 @@ static void pa_chord(const uint8_t *ns, uint32_t n, uint32_t live)
     pa.live = (uint8_t)live;
     pa.i = pa.rhits = 0;
     pa.until = 0;
+    pa_fig_sync(0);                          /* (0.60) la figura: desde su primera corchea (la canción la alinea al compás) */
     pa_bass();
     if (pb_arp_pulsed() || !n)
         return;
@@ -571,6 +705,12 @@ static void pa_live_set(const uint8_t *ns, uint32_t n)
     memcpy(pa.cur, ns, n);
     pa.n = (uint8_t)n;
     pa_bass();
+    if (pa.fnote) {                          /* (0.60) la nota de la figura que sigue, en el acorde nuevo */
+        const pb_bfig *F = pa_fig();
+        uint32_t c = F ? pa_fcode(F, pa.fi + (pa.flen ? pa.flen : 8u) - 1u, 1) : PB_BF_REST;
+        if (c >= 2u)
+            pa_fplay(c);
+    }
 }
 /* rasgueo sin repetir, al tocar: las notas de la tecla, de grave a aguda cada 35 ms (las apaga la tecla) */
 static void pa_key_strum(const uint8_t *ns, uint32_t n)
@@ -601,6 +741,19 @@ static void pa_block(uint32_t n)
         pa.until -= (int32_t)n;
     } else
         pa.until = 0;
+    {                                        /* (0.60) la figura de bajo, por corcheas */
+        const pb_bfig *F = pa.n ? pa_fig() : 0;
+        if (F) {
+            uint32_t st = beat_samples() / 2u;
+            while (pa.funtil < (int32_t)n) {
+                pa_fstep(F);
+                pa.funtil += (int32_t)(pa.fhalf ? st / 2u : st);
+                pa.fhalf = 0;
+            }
+            pa.funtil -= (int32_t)n;
+        } else if (pa.fnote)
+            pa_fnote_off();
+    }
     for (i = 0; i < pa.nq; i++) {
         if (pa.q[i].due >= (int32_t)n) {
             pa.q[i].due -= (int32_t)n;
@@ -698,6 +851,7 @@ static uint32_t pb_fit_chord(pv_key key, const pv_chord *c, uint8_t *ns, uint32_
 {
     pv_resolved r;
     pv_resolve(key, c, &r);
+    pb_fk_of(key, pv_chord_deg(c), r.root_pc, &pa_fk);   /* (0.60) la escala de la figura de bajo: la del último acorde */
     return pb_fit(ns, n, r.root_pc, pb_vcap());
 }
 
@@ -935,6 +1089,149 @@ static void pl_rec_off(uint32_t k);
  * medio), por la pista del bajo; la escala fija vale igual. El loop no lo graba */
 #define PB_KB_MEL 1u
 #define PB_KB_BASS 2u
+/* (0.60) la toma de la figura de bajo (pb_bt, arriba). Ahora en corcheas desde su comienzo, redondeado como REC TIEMPO;
+ * -1 en la cuenta. Con la canción, t16 es su semicorchea y pb.acc lo que pasó desde ella */
+static int32_t pb_bt_now8(void)
+{
+    int32_t s = (int32_t)pb_bt.s16, ps = pb_bt.t16 * s + (int32_t)(pb_bt.own ? pb_bt.acc : pb.acc);
+    return ps < -s ? -1 : (ps + s) / (2 * s);
+}
+static void pb_bt_fill(int32_t to)           /* la nota sostenida sigue hasta la corchea to */
+{
+    int32_t j;
+    for (j = pb_bt.he + 1; j < to && j < (int32_t)pb_bt.len; j++)
+        if (pb_bt.st[j] == PB_BF_REST)
+            pb_bt.st[j] = PB_BF_HOLD;
+}
+static void pb_bt_end(void)                  /* termina: si se tocó algo, la figura y su manera */
+{
+    pb_arpset *A = &pb_arps[pb_bt.way % PV_NARP];
+    if (!pb_bt.on)
+        return;
+    pb_bt.on = 0;
+    if (pb_bt.hk < 27u)
+        pb_bt_fill((int32_t)pb_bt.len);
+    pb_bt.hk = 27;
+    pb_bt.res = 2;
+    if (pb_bt.any) {
+        pb_figs[pb_bt.fig].len = pb_bt.len;
+        memcpy(pb_figs[pb_bt.fig].st, pb_bt.st, sizeof pb_bt.st);
+        A->x[A->mode % 6u][1] = (uint8_t)(PB_BF_X0 + pb_bt.fig);
+        pb_bt.res = 1;
+    }
+    pa_bass();                               /* el bajo del ARP vuelve (la figura, desde su próxima corchea) */
+}
+/* REC con el teclado en bajo: la figura que ya usa la manera que suena (se regraba) o la primera que ninguna usa */
+static void pb_bt_arm(void)
+{
+    uint32_t w = (pb.playing ? pb_aw : pb_live_way()) % PV_NARP, x = pb_arps[w].x[pb_arps[w].mode % 6u][1], f, i, m,
+             used = 0, bar = (uint32_t)pv_meter_bar(pb_meter());
+    if (pb_arps[w].mode == 1u) {             /* el rasgueo no tiene bajo aparte */
+        pb_bt.res = 4;
+        return;
+    }
+    if (x >= PB_BF_X0)
+        f = (x - PB_BF_X0) % PB_NFIG;
+    else {
+        for (i = 0; i < PV_NARP; i++)
+            for (m = 0; m < 6u; m++)
+                if (m != 1u && pb_arps[i].x[m][1] >= PB_BF_X0)
+                    used |= 1u << ((pb_arps[i].x[m][1] - PB_BF_X0) % PB_NFIG);
+        for (f = 0; f < PB_NFIG && ((used >> f) & 1u); f++)
+            ;
+        if (f == PB_NFIG) {
+            pb_bt.res = 3;
+            return;
+        }
+    }
+    memset(&pb_bt, 0, sizeof pb_bt);
+    pb_bt.fig = (uint8_t)f;
+    pb_bt.way = (uint8_t)w;
+    pb_bt.len = (uint8_t)(bar / 2u > 8u ? 8u : bar / 2u);
+    pb_bt.hk = 27;
+    pb_bt.own = (uint8_t)!pb.playing;
+    pb_bt.s16 = beat_samples() / 4u;
+    if (pb_bt.own) {                         /* la cuenta, con su reloj: el primer clic ya */
+        pb_bt.t16 = -(int32_t)((pb.countin ? pb.countin : 1u) * bar) - 1;
+        pb_bt.acc = pb_bt.s16;
+    } else                                   /* con la canción: espera el próximo compás */
+        pb_bt.t16 = (int32_t)(pb.pl.lpos % bar) - (int32_t)bar;
+    pb_bt.on = 1;
+    pa_bass();                               /* el bajo del ARP calla durante la toma */
+}
+/* una semicorchea de la toma con la canción (pb_tick) */
+static void pb_bt_songtick(void)
+{
+    uint32_t bar = 2u * pb_bt.len, pos = pb.pl.lpos % (uint32_t)pv_meter_bar(pb_meter());
+    if (pb_bt.on == 1u) {
+        pb_bt.t16 = (int32_t)pos - (int32_t)pv_meter_bar(pb_meter());
+        if (pos == 0u) {
+            pb_bt.t16 = 0;
+            pb_bt.on = 2;
+        }
+    } else if (++pb_bt.t16 >= (int32_t)bar)
+        pb_bt_end();
+}
+/* cada bloque: con la canción detenida, su reloj y su metrónomo; la canción arrancó o paró: termina */
+static void pb_bt_block(uint32_t n, uint32_t s16)
+{
+    int32_t bar = 2 * (int32_t)pb_bt.len, cl = pb_meter() == PV_M68 ? 6 : 4;
+    if (!pb_bt.on)
+        return;
+    if (pb_bt.own ? song.playing : !pb.playing) {
+        pb_bt_end();
+        return;
+    }
+    if (!pb_bt.own)
+        return;
+    pb_bt.s16 = s16;
+    pb_bt.acc += n;
+    while (pb_bt.on && pb_bt.acc >= s16) {
+        int32_t t = ++pb_bt.t16, m = (t % bar + bar) % bar;
+        pb_bt.acc -= s16;
+        if (t >= bar) {
+            pb_bt_end();
+            break;
+        }
+        if (m % cl == 0) {
+            click_req = m == 0 ? 2u : 1u;
+            pb_bt.clk++;
+        }
+        if (t >= 0)
+            pb_bt.on = 2;
+    }
+}
+/* una tecla del bajo durante la toma: su nota en su corchea, como grado desde el acorde que suena (sin acorde: desde la
+ * tónica); la nota sigue hasta que se suelta o empieza otra */
+static void pb_bt_key(uint32_t k, int32_t n, int down)
+{
+    int32_t e;
+    if (!pb_bt.on)
+        return;
+    e = pb_bt_now8();
+    if (!down) {
+        if (k == pb_bt.hk) {
+            pb_bt_fill(e);
+            pb_bt.hk = 27;
+        }
+        return;
+    }
+    if (e < 0 || e >= (int32_t)pb_bt.len)
+        return;
+    if (pb_bt.hk < 27u)
+        pb_bt_fill(e);
+    {
+        pb_fkey f = pa_fk;
+        if (!pa.n) {
+            pv_key K = pb_key();
+            pb_fk_of(K, 0, K.tonic, &f);
+        }
+        pb_bt.st[e] = (uint8_t)pb_bf_of(&f, n);
+    }
+    pb_bt.he = (int8_t)e;
+    pb_bt.hk = (uint8_t)k;
+    pb_bt.any = 1;
+}
 static uint32_t pb_mel_trk(void) { return pb.mel == PB_KB_BASS ? pb_btrk() : PB_MEL_TRK; }
 static void pb_mel_off(uint32_t k) { pb_off(pb_mel_trk(), pb.melnote[k]); }
 static void pb_mel_keys(uint32_t cur, uint32_t ch)
@@ -957,7 +1254,8 @@ static void pb_mel_keys(uint32_t cur, uint32_t ch)
             if (!bass) {
                 pl_rec_on(k, (uint32_t)n);
                 pb_lfo_retrig(1);
-            }
+            } else
+                pb_bt_key(k, n, 1);          /* (0.60) */
             pb.ons++;
             pb.last[0] = 1;
             pb.last[1] = (uint8_t)n;
@@ -966,6 +1264,8 @@ static void pb_mel_keys(uint32_t cur, uint32_t ch)
             pb.melnote[k] = 0;
             if (!bass)
                 pl_rec_off(k);
+            else
+                pb_bt_key(k, 0, 0);
         }
     }
 }
@@ -989,6 +1289,8 @@ static void pb_keys_off(void)
 }
 static void pb_set_mel(uint32_t on)
 {
+    if (on != PB_KB_BASS)
+        pb_bt_end();                         /* (0.60) la toma del bajo termina con el modo */
     pb_keys_off();
     pb.mel = (uint8_t)on;
 }
@@ -1060,9 +1362,11 @@ static void pb_tick(void)
     int ev = pv_player_tick(&pb.pl), m;
     /* el metrónomo: el primero del compás, más agudo. (0.49) Cuenta desde el comienzo de la vuelta de la sección que
      * suena, con su métrica: al pasar a una sección de otra métrica, el compás vuelve a empezar */
-    if (pb.metro && pb.pl.playing && pb.pl.lpos % pb_click_len() == 0u)
+    if ((pb.metro || pb_bt.on) && pb.pl.playing && pb.pl.lpos % pb_click_len() == 0u)   /* (0.60) y en la toma del bajo */
         click_req = pb.pl.lpos % (uint32_t)pv_meter_bar(pb_meter()) == 0u ? 2u : 1u;
     pb.tickn++;
+    if (pb_bt.on && !pb_bt.own)              /* (0.60) la toma del bajo, con la canción */
+        pb_bt_songtick();
     if (ev & PV_EV_STOP) {                   /* la canción terminó (FINAL: detiene): Skiff para también */
         pb_song_off();
         pb.playing = 0;
@@ -1081,6 +1385,7 @@ static void pb_tick(void)
         pa_chord(pb.up, pb.nup, 0);
         if (pb_arp_rhy(&pb_as))              /* (0.51) el ritmo sigue el compás de la sección, no el comienzo del acorde */
             pa.i = pb.pl.lpos;
+        pa_fig_sync(pb.pl.lpos % (uint32_t)pv_meter_bar(pb_meter()));   /* (0.60) la figura también */
         pb.last[0] = pb.nup;
         memcpy(pb.last + 1, pb.up, pb.nup);
         pb.chords++;
@@ -1151,6 +1456,7 @@ static void pb_transport(uint32_t n)
     uint32_t beat = s16 * pb_click_len(), per = (uint32_t)pv_meter_bar(pb_meter()) / pb_click_len();
     if (!song.playing)
         pb.nostart = pb.cin_run = 0;
+    pb_bt_block(n, s16);                     /* (0.60) */
     if (pb_tk_block(n, s16))
         return;
     if (song.playing && !pb.playing && !pb.nostart && pb.countin) {   /* la cuenta de entrada: 1 o 2 compases */
@@ -1384,6 +1690,7 @@ static void pb_gen_block(uint32_t n)
             pv_key K = pb.song.part[pb.part].key;
             pb_gen.nup = (uint8_t)pv_voice(K, &pb_gen.ch[pb_gen.i], &pb_gen.vs, pb_gen.up);
             pb_aw = (uint8_t)pb_live_way();  /* (0.50) */
+            pa_fk_set(K, &pb_gen.ch[pb_gen.i]);   /* (0.60) */
             pa_chord(pb_gen.up, pb_gen.nup, 0);
             pb.chords++;
         }

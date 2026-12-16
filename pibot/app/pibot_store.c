@@ -8,10 +8,11 @@
  *   OBJ_PROJECT0 + 3  (Port 30) el LOOP del autoguardado
  * El registro: "PIB1", la versión, el tamaño de pv_song, la canción, los sonidos y el teclado. */
 #define PB_ST_MAGIC 0x31424950u                  /* "PIB1" */
-#define PB_ST_VER 8u                             /* 2: con el ARP (la 1 se lee sin él); 3: con las LFO; 4: los tipos de FX;
+#define PB_ST_VER 9u                             /* 2: con el ARP (la 1 se lee sin él); 3: con las LFO; 4: los tipos de FX;
                                                   * 5: el bajo; 6: el sonido del loop (Port 35); 7: el bajo en la mezcla
                                                   * (Port 41); 8: (0.49) la métrica y la manera de tocar de cada sección y
-                                                  * acorde (pv_song más grande) y las 12 maneras del ARP con su ritmo */
+                                                  * acorde (pv_song más grande) y las 12 maneras del ARP con su ritmo;
+                                                  * 9: (0.60) las figuras de bajo, al final (la 8 se lee sin ellas) */
 #define PB_ST_SAVED (OBJ_PROJECT0)
 #define PB_ST_AUTO (OBJ_PROJECT0 + 1u)
 #define PB_ST_LOOP(obj) ((obj) + 2u)            /* (Port 30) el bloque del loop de cada canción */
@@ -35,7 +36,9 @@ typedef struct {
     int16_t tl[P_COUNT];                         /* (6) los parámetros de Skiff de la pista del loop: macros, envío, ENV */
     int8_t mxb;                                  /* (7) el bajo en la mezcla (EDIT P5; los demás van en su P_LEVEL o en el
                                                   * bloque del loop) */
+    pb_bfig fig[PB_NFIG];                        /* (9) las figuras de bajo */
 } pb_strec_t;
+#define PB_ST8_SIZE PB_ST_RSZ(offsetof(pb_strec_t, fig))   /* (0.60) el registro de la 8 terminaba ahí */
 
 /* (0.49) los registros de antes (versiones 1 a 7): la canción sin métrica ni manera por sección y acorde, un solo ARP
  * sin ritmo. Se leen a un búfer aparte y se pasan al registro de hoy (pb_store_old) */
@@ -145,6 +148,8 @@ static uint32_t pb_song_sig(void)                /* FNV de la canción y de los 
               (uint32_t)pb_bas.var << 20 | (uint32_t)(uint8_t)pb_mxb << 24)) * 16777619u;
     for (i = 0; i < sizeof pb_arps; i++)          /* (0.49) las 12 maneras */
         h = (h ^ ((const uint8_t *)pb_arps)[i]) * 16777619u;
+    for (i = 0; i < sizeof pb_figs; i++)          /* (0.60) las figuras de bajo */
+        h = (h ^ ((const uint8_t *)pb_figs)[i]) * 16777619u;
     for (i = 0; i < sizeof pb_lfo; i++)
         h = (h ^ ((const uint8_t *)pb_lfo)[i]) * 16777619u;
     for (i = 0; i < sizeof pb_mst; i++)
@@ -192,6 +197,7 @@ static int pb_store_put(uint32_t obj)
             pb_strec.gp[i] = song.g[PB_ST_G[i]];
     }
     memcpy(pb_strec.arp, pb_arps, sizeof pb_arps);
+    memcpy(pb_strec.fig, pb_figs, sizeof pb_figs);   /* (0.60) */
     memcpy(pb_strec.lfo, pb_lfo, sizeof pb_lfo);
     memcpy(pb_strec.mst, pb_mst, sizeof pb_mst);
     memcpy(pb_strec.fxt, pb_fxs, sizeof pb_fxs);
@@ -303,7 +309,12 @@ static int pb_store_get(uint32_t obj)
     n = st_load(obj, &pb_strec, sizeof pb_strec);
     if (n < 8 || pb_strec.magic != PB_ST_MAGIC)
         return 0;
-    if (pb_strec.ver < PB_ST_VER) {
+    if (pb_strec.ver == 8u) {                     /* (0.60) la 8: igual, sin las figuras de bajo */
+        if (n != (int)PB_ST8_SIZE || pb_strec.size != sizeof(pv_song))
+            return 0;
+        memset(pb_strec.fig, 0, sizeof pb_strec.fig);
+        pb_st_lh = pl_song_hash(&pb_strec.song);
+    } else if (pb_strec.ver < PB_ST_VER) {
         if (!pb_store_old(n))
             return 0;
     } else if (n != (int)sizeof pb_strec || pb_strec.ver != PB_ST_VER || pb_strec.size != sizeof(pv_song))
@@ -348,6 +359,14 @@ static void pb_store_use(void)                   /* lo leído pasa a ser la canc
         memcpy(pb_arps, pb_strec.arp, sizeof pb_arps);
         for (i = 0; i < PV_NARP; i++)
             pb_arp_fix(&pb_arps[i]);
+        memcpy(pb_figs, pb_strec.fig, sizeof pb_figs);   /* (0.60) las figuras, dentro de los rangos */
+        for (i = 0; i < PB_NFIG; i++) {
+            uint32_t k;
+            pb_figs[i].len = (uint8_t)(pb_figs[i].len > 8u ? 0u : pb_figs[i].len);
+            for (k = 0; k < 8u; k++)
+                if (pb_figs[i].st[k] > 2u + 47u * 3u + 2u)
+                    pb_figs[i].st[k] = PB_BF_REST;
+        }
     }
     {
         uint32_t i;

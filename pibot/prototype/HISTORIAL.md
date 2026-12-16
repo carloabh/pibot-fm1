@@ -1511,3 +1511,33 @@ paso del bajo con figuras (0.60): una figura grabada que se aplica a los acordes
   teclado en bajo. Captura 29b.
 - **Pendiente en el prototipo.**
 - Versión 0.59.
+
+## 0.60: figuras de bajo, como el ARP
+Carlo quería que el bajo funcionara «más como ARP»: una figura grabada que se aplica a los acordes y se mueve según el
+acorde que suena. Eligió guardarla por grados de la escala, elegirla en el «Bajo» de la manera del ARP y grabarla en
+modo bajo + REC sobre lo que suena.
+- **Grabar:** con el teclado en bajo (SEL), REC empieza la toma. Con la canción detenida, cuenta (la entrada de GLO,
+  al menos un compás) y graba un compás con el metrónomo. Con la canción sonando, espera al próximo compás. Cada nota
+  queda en su corchea (lo tocado un poco antes es de esa corchea) y dura hasta que se suelta o empieza otra. REC otra
+  vez termina antes; cambiar de modo de teclado también. Mientras dura, arriba dice REC BAJO en rojo y el ARP no
+  toca su bajo. Al terminar avisa «figura 1 → manera A» (o «REC bajo: nada grabado»).
+- **Por grados:** cada nota se guarda como grado (y alteración) desde la fundamental del acorde que suena en ese
+  momento. Sin acorde, desde la tónica. Una figura do-mi-sol grabada sobre C, en Am toca la-do-mi.
+- **Dónde va:** a la manera que suena (con la canción, la del acorde de ese momento; detenida, la de lo que se toca).
+  Si esa manera ya tenía una figura, se regraba. Si no, va a la primera de las 8 que ninguna manera usa. Si las 8
+  están en uso, lo avisa. En una manera de rasgueo no hay bajo aparte, así que tampoco figura (lo avisa).
+- **ARP detalle, «Bajo»:** no · sí · −8va · fig. 1 … fig. 8. La perilla salta las figuras vacías. La vista previa
+  dibuja la figura en violeta, corchea a corchea.
+- **Cómo suena:** en lugar del bajo sostenido, en la pista del bajo, en el mismo registro que el bajo de los acordes
+  (La1–Sol#2). Va alineada al compás de la sección. Un acorde que empieza a mitad del compás toma la figura desde
+  ahí; si en ese punto una nota seguía sonando, la vuelve a tocar en el acorde nuevo. En 3/4 y 6/8 la figura tiene
+  6 corcheas.
+- **Guardado:** las figuras se guardan con la canción (registro versión 9). Las canciones de la versión 8 se leen
+  igual, sin figuras.
+- La toma no es un paso del deshacer.
+- Pruebas: la toma cuenta y graba con el metrónomo; la figura queda por grados (tónica 2 corcheas, quinta, octava);
+  va a la manera A con su aviso; con la canción, en cada acorde que empieza con el compás suena su fundamental y en
+  la corchea 4 su quinta, sin el bajo sostenido; al parar calla; el detalle dice «fig. 1» y la perilla salta las
+  vacías; se guarda y se lee, y un registro de la versión 8 se lee sin figuras. Capturas 29c y 29d.
+- **Pendiente en el prototipo.**
+- Versión 0.60.

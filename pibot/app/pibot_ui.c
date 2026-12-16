@@ -812,6 +812,10 @@ static const char *pb_head_tag(uint16_t *c)
     static const uint8_t LT[4] = {PB_I_CHORD, PB_I_MEL, PB_I_DRUM, PB_I_ALL};   /* el destino de la LFO */
     static const uint8_t ET[6] = {PB_I_CHORD, PB_I_MEL, PB_I_LOOP, PB_I_DRUM, PB_I_BASS, PB_I_ALL};  /* la página de EDIT */
     *c = PB_RGB(0x2E, 0x7D, 0x6B);
+    if (pb_bt.on) {                                    /* (0.60) la toma de la figura de bajo */
+        *c = PB_RGB(0xE2, 0x4B, 0x4A);
+        return "REC BAJO";
+    }
     if (pb.rec || (pls.rec && pu.scr == PB_LOOP)) {    /* (Port 30) también REC del loop */
         *c = PB_RGB(0xE2, 0x4B, 0x4A);
         return pu.scr != PB_SEQ ? "REC" : pb.rec == PB_REC_FIX ? "REC FIJO" : pb.rec == PB_REC_TIME ? "REC TIEMPO" : "REC";
@@ -2878,7 +2882,7 @@ static const char *const PB_ARP_DESC[6] = {"todas juntas, como bloque", "una cue
 typedef struct { const char *l; uint8_t min, max, step, fmt; } pb_ax;
 enum { PB_AXF_PCT, PB_AXF_ACC, PB_AXF_BASS, PB_AXF_MS, PB_AXF_DIR, PB_AXF_HUM };
 #define PB_AX_ACC {"Acento", 0, 4, 1, PB_AXF_ACC}
-#define PB_AX_BASS {"Bajo", 0, 2, 1, PB_AXF_BASS}
+#define PB_AX_BASS {"Bajo", 0, PB_BF_X0 + PB_NFIG - 1u, 1, PB_AXF_BASS}   /* (0.60) y las figuras */
 #define PB_AX_SWG {"Swing", 0, 100, 10, PB_AXF_PCT}
 #define PB_AX_HUM {"Humano", 0, 100, 10, PB_AXF_HUM}
 static const pb_ax PB_AX[6][4] = {
@@ -2890,12 +2894,12 @@ static const pb_ax PB_AX[6][4] = {
     {{"Densid.", 10, 100, 10, PB_AXF_PCT}, PB_AX_BASS, PB_AX_SWG, PB_AX_HUM},
 };
 static const char *const PB_ARP_HELP[6][3] = {
-    {"Acento: qué golpes suenan más fuerte", "Bajo: la nota grave, sostenida", "Swing: retrasa los golpes pares"},
+    {"Acento: qué golpes suenan más fuerte", "Bajo: sostenido o una figura grabada", "Swing: retrasa los golpes pares"},
     {"Velocidad: tiempo entre cuerdas", "Dirección: abajo, arriba o alterna", "Swing: retrasa los golpes pares"},
-    {"Acento: qué notas suenan más fuerte", "Bajo: la nota grave, sostenida", "Swing: retrasa las notas pares"},
-    {"Acento: qué notas suenan más fuerte", "Bajo: la nota grave, sostenida", "Swing: retrasa las notas pares"},
-    {"Acento: qué notas suenan más fuerte", "Bajo: la nota grave, sostenida", "Swing: retrasa las notas pares"},
-    {"Densidad: cuántas notas suenan", "Bajo: la nota grave, sostenida", "Swing: retrasa las notas pares"},
+    {"Acento: qué notas suenan más fuerte", "Bajo: sostenido o una figura grabada", "Swing: retrasa las notas pares"},
+    {"Acento: qué notas suenan más fuerte", "Bajo: sostenido o una figura grabada", "Swing: retrasa las notas pares"},
+    {"Acento: qué notas suenan más fuerte", "Bajo: sostenido o una figura grabada", "Swing: retrasa las notas pares"},
+    {"Densidad: cuántas notas suenan", "Bajo: sostenido o una figura grabada", "Swing: retrasa las notas pares"},
 };
 static void pb_ax_text(const pb_arpset *A, uint32_t m, uint32_t k, char *b)
 {
@@ -2905,7 +2909,10 @@ static void pb_ax_text(const pb_arpset *A, uint32_t m, uint32_t k, char *b)
     uint32_t v = A->x[m][k], f = PB_AX[m][k].fmt;
     if (f == PB_AXF_ACC)
         strcpy(b, PB_ACCN[v % 5u]);
-    else if (f == PB_AXF_BASS)
+    else if (f == PB_AXF_BASS && v >= PB_BF_X0) {   /* (0.60) la figura N (vacía: no suena nada aparte) */
+        strcpy(b, "fig. ");
+        pb_num(v - PB_BF_X0 + 1u, b + 5);
+    } else if (f == PB_AXF_BASS)
         strcpy(b, PB_BASSN[v % 3u]);
     else if (f == PB_AXF_DIR)
         strcpy(b, PB_DIRN[v % 3u]);
@@ -2953,12 +2960,24 @@ static void pb_arp_preview(const pb_arpset *A, int32_t y0, int32_t h, uint32_t l
         for (j = 1; j < nb; j++)
             if (base[j] + 12u * o < 128u)
                 pool[L++] = (uint8_t)(base[j] + 12u * o);
-    if (m != 1u && A->x[m][1])
+    const pb_bfig *F = m != 1u && A->x[m][1] >= PB_BF_X0 && pb_figs[(A->x[m][1] - PB_BF_X0) % PB_NFIG].len
+                           ? &pb_figs[(A->x[m][1] - PB_BF_X0) % PB_NFIG] : 0;   /* (0.60) la figura de bajo */
+    pb_fkey fk = {0, {0, 2, 4, 5, 7, 9, 11}};    /* (sin acorde que suene: sobre C mayor) */
+    uint32_t flen = (uint32_t)pv_meter_bar(pb_meter()) / 2u;
+    if (live)
+        fk = pa_fk;
+    if (m != 1u && A->x[m][1] && A->x[m][1] < PB_BF_X0)
         bassN = (int32_t)base[0] - (A->x[m][1] == 2u ? 12 : 0);
     for (i = 0; i < L; i++) {
         lo = pool[i] < lo ? pool[i] : lo;
         hi = pool[i] > hi ? pool[i] : hi;
     }
+    for (i = 0; F && i < F->len; i++)
+        if (F->st[i] >= 2u) {
+            int32_t fn = (int32_t)pb_bf_note(&fk, F->st[i]);
+            lo = fn < lo ? fn : lo;
+            hi = fn > hi ? fn : hi;
+        }
     if (bassN >= 0)
         lo = bassN < lo ? bassN : lo;
     if (m == 1u)
@@ -2974,6 +2993,16 @@ static void pb_arp_preview(const pb_arpset *A, int32_t y0, int32_t h, uint32_t l
                 PB_RGB(0x2c, 0x2c, 0x2a));
     if (bassN >= 0)
         pb_arp_bar(lo, span, y0, h, (uint32_t)bassN, x0 + 1, w - 2, 60, PB_VIOL);
+    for (i = 0; F && i < (uint32_t)beats * 2u; i++) {   /* (0.60) la figura, corchea a corchea, desde el compás */
+        uint32_t k = i % (flen ? flen : 8u), c = k < F->len ? F->st[k] : PB_BF_REST, dd = 1;
+        if (c < 2u)
+            continue;
+        while (i + dd < (uint32_t)beats * 2u && (i + dd) % (flen ? flen : 8u) < F->len &&
+               F->st[(i + dd) % (flen ? flen : 8u)] == PB_BF_HOLD)
+            dd++;
+        pb_arp_bar(lo, span, y0, h, pb_bf_note(&fk, c), x0 + 1 + (int32_t)i * w / (beats * 2),
+                   (int32_t)dd * w / (beats * 2) - 2, 80, PB_VIOL);
+    }
     div = PB_ARP_DIV[(m >= 2u ? A->rate : A->rep ? A->rep - 1u : 0u) % 6u];
     if (R)
         div = 4u;
@@ -3225,7 +3254,19 @@ static void pb_arp_turn(uint32_t k, int32_t d, uint32_t g)
         if (x > 3u)
             return;
         X = &PB_AX[m][x];
-        A->x[m][x] = (uint8_t)clamp((int32_t)A->x[m][x] + d * X->step, X->min, X->max);
+        if (X->fmt == PB_AXF_BASS) {              /* (0.60) no, sí, −8va y las figuras grabadas (las vacías, no) */
+            int32_t v = A->x[m][x], s = d < 0 ? -1 : 1, n = d < 0 ? -d : d;
+            while (n--) {
+                int32_t w = v + s;
+                while (w >= (int32_t)PB_BF_X0 && w <= X->max && !pb_figs[w - PB_BF_X0].len)
+                    w += s;
+                if (w < X->min || w > X->max)
+                    break;
+                v = w;
+            }
+            A->x[m][x] = (uint8_t)v;
+        } else
+            A->x[m][x] = (uint8_t)clamp((int32_t)A->x[m][x] + d * X->step, X->min, X->max);
     } else if (g == 1u) {
         if (k == 2u)
             A->gate = (uint8_t)clamp((int32_t)A->gate + d * 10, 10, 100);
@@ -4770,6 +4811,9 @@ static uint32_t pb_signature(void)
     PB_MIX(pb_aw);
     for (i = 0; i < sizeof pb_arps; i++)                  /* (0.49) las 12 maneras */
         PB_MIX(((const uint8_t *)pb_arps)[i]);
+    for (i = 0; i < sizeof pb_figs; i++)                  /* (0.60) las figuras de bajo y su toma */
+        PB_MIX(((const uint8_t *)pb_figs)[i]);
+    PB_MIX(pb_bt.on);
     for (i = 0; i < sizeof pb_lfo; i++)
         PB_MIX(((const uint8_t *)pb_lfo)[i]);
     if (pu.scr == PB_ARP && (pb.playing || pb_gen.on))
@@ -5796,6 +5840,13 @@ static void pibot_input(void)
         } else if (b == B_REC) {                  /* REC: escribir acordes con el teclado en la sección */
             if (pu.scr == PB_LOOP)                /* (Port 30) en LOOP: grabar la melodía encima */
                 pl_rec_toggle();
+            else if (pb.mel == PB_KB_BASS && pb_bt.on)   /* (0.60) con el teclado en bajo: la figura; otra vez, termina */
+                pb_bt_end();
+            else if (pb.mel == PB_KB_BASS) {
+                pb_bt_arm();
+                if (pb_bt.on)
+                    pb_toast(pb_bt.own ? "REC bajo: cuenta y graba 1 compás" : "REC bajo: desde el próximo compás");
+            }
             else if (pu.scr == PB_SEQ && pb.seqnew)
                 pb_toast("primero crea la sección: OCT+");
             else if (pu.scr == PB_SEQ)
@@ -5815,6 +5866,20 @@ static void pibot_input(void)
         pb_gen_stop();
     pb_autosave_tick();
     pu_u.tag = pu_u.ftag ? pu_u.ftag : 0xFFFFu;   /* (sin control: el teclado, REC) */
+    if (pb_bt.res) {                             /* (0.60) cómo terminó la toma del bajo */
+        static const char *const R[5] = {"", "", "REC bajo: nada grabado", "las 8 figuras de bajo están en uso",
+                                         "esta manera rasguea: sin bajo aparte"};
+        if (pb_bt.res == 1u) {
+            char t[40] = "figura ";
+            pb_num(pb_bt.fig + 1u, t + strlen(t));
+            strcat(t, " → manera ");
+            t[strlen(t) + 1u] = 0;
+            t[strlen(t)] = (char)('A' + pb_bt.way % PV_NARP);
+            pb_toast(t);
+        } else
+            pb_toast(R[pb_bt.res % 5u]);
+        pb_bt.res = 0;
+    }
     if (pb.cin_toast) {
         pb.cin_toast = 0;
         pb_toast(pb.countin == 2u ? "cuenta: 2 compases" : "cuenta: 1 compás");   /* (0.54) como su perilla */
