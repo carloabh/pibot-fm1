@@ -45,7 +45,7 @@ static const char *const PB_MOD_SHORT[PV_NTR] = {"directa", "pivote", "domin.", 
 static const char *const PB_PLACE_SHORT[PV_NPL] = {"antes", "repart.", "después"};
 static const char *const PB_MSTYLE_SHORT[PV_NMS] = {"personal", "pop", "clásico", "jazz", "dream", "shoegaze", "cine"};
 static const char *const PB_DRUM_SHORT[] = {"no", "pop", "rock", "altern.", "shoegaze", "dream", "balada", "cine", "jazz",
-                                            "neo soul", "rap", "trap", "electro", "p.punk"};
+                                            "neo soul", "rap", "trap", "electro", "p.punk", "breaks"};   /* (0.74) breakbeat */
 static const char *const PB_ENERGY_NAME[3] = {"media", "suave", "fuerte"};
 static const uint8_t PB_ENERGY_ORDER[3] = {1, 0, 2};      /* la perilla va suave → media → fuerte */
 static const char *const PB_KITS[PV_NKIT] = {"Acústica", "808", "Lo-fi", "Cuarto", "Escobillas", "Electro", "Tambores"};   /* (v4.65) con mayúscula */
@@ -1661,7 +1661,7 @@ static void pb_seq_take(char *b, char *t)
     pb_clip(8, 128, &AF_M, b, pb_tk.on ? PB_RED : PB_INK, PB_BG, 224);
     pb_text(8, 146, &AF_S, pb_tk.on ? "blanca: acorde nuevo en su corchea" : "PLAY: vacía la sección, cuenta y graba", PB_RED, PB_BG,
             'l');
-    strcpy(t, pb_tk.on ? "REC o STOP: termina" : "cada acorde dura hasta el siguiente");
+    strcpy(t, pb_tk.on ? "REC o PLAY: termina" : "cada acorde dura hasta el siguiente");
     pb_text(8, 162, &AF_S, t, PB_GRAY, PB_BG, 'l');
 }
 /* (0.71) cómo toca el acorde elegido, a la derecha bajo «acorde 1/4»: su manera (A..H o «—») y su línea de bajo (la
@@ -2036,7 +2036,7 @@ static void pb_draw_keys_notes(void)
 }
 static void pb_draw_keys(void)
 {
-    static const char *const BN[11] = {"7", "9", "sus4", "inv1", "inv2", "6/9", "#11", "sus2", "abierto", "sostén",
+    static const char *const BN[11] = {"7", "9", "sus4", "inv1", "inv2", "6/9", "11/#11", "sus2", "abierto", "sostén",
                                        "prestado"};
     pv_key K = pb_key();
     uint32_t i, r;
@@ -2052,7 +2052,7 @@ static void pb_draw_keys(void)
             int32_t x = 8 + (int32_t)i * 28;
             pv_chord c;
             cv_rect(x, y, 27, 48, on ? PB_ACC : PB_INK);
-            pv_palette_chord((uint8_t)w, 0, 0, &c);
+            pv_palette_chord((uint8_t)w, (uint16_t)pb.mods, 0, K.mode, &c);   /* (0.74) con las negras apretadas: lo que dan */
             pb_croman(K, &c, b);
             {   /* maj7 → M7, para que quepa en la tecla (sin strstr: el FM-1 no la tiene) */
                 char *m;
@@ -2081,7 +2081,10 @@ static void pb_draw_keys(void)
         x = x < 8 ? 8 : x + w > 232 ? 232 - w : x;
         pb_text(x, y - (up ? 15 : 4), &AF_S, BN[i], on ? PB_ACC : PB_GRAY, PB_BG, 'l');
     }
-    pb_hint("GLO otra vez: siguiente página", PB_GRAY);
+    /* (0.74) qué hace una negra se ve apretándola: las blancas dicen qué dan con ella. «prestado», además, lo dice */
+    pb_hint(pb.mods & PV_MOD_PAR ? (pv_parallel_mode(K.mode) == PV_MINOR ? "prestado: los grados del modo menor"
+                                                                          : "prestado: los grados del modo mayor")
+            : pb.mods ? "GLO otra vez: siguiente página" : "mantén una negra: ves qué dan las blancas", PB_GRAY);
 }
 static void pb_draw_glo(void)
 {

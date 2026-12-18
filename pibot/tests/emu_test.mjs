@@ -187,6 +187,16 @@ check("FM6: un acorde 7 9 #11 abierto cabe en sus 6 voces (se eligen; el bajo en
 check("FM6: ninguna voz quitada al azar", ex.web_pb_voices(1) + ex.web_pb_voices(2) === k0, `${ex.web_pb_voices(1) + ex.web_pb_voices(2) - k0}`);
 keyUp(WHITE[0]); for (const b of [0, 1, 6, 8]) keyUp(BLACK[b]);
 render(2500);
+{ // (0.74) con pocas voces (VOX LEAD: VOICE, 4), la novena pedida no se quita: se van la quinta y las más agudas que no
+  // son colores (antes la novena se iba después de la fundamental)
+  ex.web_pb_snd_set(0, 9, 3); render(300);
+  for (const b of [0, 1, 5, 6]) keyDown(BLACK[b]);
+  keyDown(WHITE[0]); render(400);
+  const cv = last(), up = cv.slice(1).map((x) => x % 12);
+  check("0.74: 7 9 6/9 #11 con 4 voces: quedan la 9ª, la 6ª y la #11 (los colores pedidos)", up.length <= 4 && up.includes(2) && up.includes(9) && up.includes(6), JSON.stringify(cv));
+  keyUp(WHITE[0]); for (const b of [0, 1, 5, 6]) keyUp(BLACK[b]);
+  render(2500);
+}
 ex.web_pb_snd_set(0, 0, 0); render(300);
 
 // ---- (Port 22) las canciones de fábrica traen batería; la fuerza sigue la energía de la parte
@@ -1951,6 +1961,35 @@ render(4000);
     ex.web_pb_set_mel(0); render(100);
     check("0.71: GLO teclas en melodía: las notas (F3, F#3, C4…), no los grados", mel.includes("F3") && mel.includes("F#3") && mel.includes("C4") && !mel.includes("IM7"), mel.slice(0, 12).join(" "));
     check("0.71: … en bajo, dos octavas abajo (F1…); en acordes, los grados otra vez", bas.includes("F1") && bas.includes("C2") && seenTexts().includes("IM7"), bas.slice(0, 12).join(" "));
+  }
+  { // (0.74) con una negra apretada, las blancas dicen qué dan; «prestado» lo explica; la negra «11/#11»; en menor, las
+    // dos últimas blancas dan IV y V7 (la 5ª sigue en v)
+    const m0 = ex.web_pb_key() >> 8;
+    const idle = seenTexts();
+    keyDown(BLACK[10]); render(150);
+    const pr = seenTexts(); png("74-glo-teclas-prestado");
+    keyUp(BLACK[10]); render(300);
+    check("0.74: GLO teclas, sin negras: «11/#11» y la ayuda", idle.includes("11/#11") && idle.includes("mantén una negra: ves qué dan las blancas"), idle.slice(-4).join(" | "));
+    check("0.74: … con «prestado» (en mayor): bIII, iv, v, bVI, bVII y «los grados del modo menor»", m0 !== 0 || (["bIII", "iv", "v", "bVI", "bVII"].every((x) => pr.includes(x)) && pr.includes("prestado: los grados del modo menor")), `${m0} · ${pr.slice(0, 18).join(" ")}`);
+    tap(PB.HOME); const g0 = ex.web_pb_grp(); grp(1); turn(EN.K2, 1); render(100);
+    const mm = ex.web_pb_part_mode(ex.web_pb_row());
+    tap(PB.GLO); tap(PB.GLO); tap(PB.GLO); render(150);
+    const mi = seenTexts(); png("74-glo-teclas-menor");
+    check("0.74: en menor, GLO teclas: la 5ª blanca v, las dos últimas IV y V7", mm === 1 && mi.includes("v") && mi.includes("IV") && mi.includes("V7") && !mi.includes("bVI"), `${mm} · ${mi.slice(0, 18).join(" ")}`);
+    keyDown(WHITE[15]); render(300);
+    const g7 = cstr(ex.web_pb_now_chord()); keyUp(WHITE[15]); render(300);
+    check("0.74: … y la última blanca suena V7", /7$/.test(g7) && !/m/.test(g7), g7);
+    // tabla aprobada: dórico bVI · V7; frigio I mayor · V7; mixolidio iv · V7
+    const modeTo = (d) => { tap(PB.HOME); grp(1); turn(EN.K2, d); render(100); const m = ex.web_pb_part_mode(ex.web_pb_row()); tap(PB.GLO); tap(PB.GLO); tap(PB.GLO); render(150); return m; };
+    const sound = (w) => { keyDown(WHITE[w]); render(300); const s = cstr(ex.web_pb_now_chord()); keyUp(WHITE[w]); render(300); return s; };
+    const md = modeTo(1), dt = seenTexts(); png("74-glo-teclas-dorico");
+    check("0.74: en dórico, GLO teclas: las dos últimas bVI y V7", md === 2 && dt.includes("bVI") && dt.includes("V7"), `${md} · ${dt.slice(0, 18).join(" ")}`);
+    const mp = modeTo(1), p14 = sound(14), p0 = sound(0);
+    check("0.74: en frigio, la blanca 15 es el I mayor (la 1ª, el i menor)", mp === 3 && p14 + "m" === p0 && /7$/.test(sound(15)), `${mp} · ${p14} ${p0}`);
+    const mx = modeTo(2), xt = seenTexts();
+    check("0.74: en mixolidio, GLO teclas: las dos últimas iv y V7", mx === 5 && xt.includes("iv") && xt.includes("V7") && !xt.includes("bVI"), `${mx} · ${xt.slice(0, 18).join(" ")}`);
+    tap(PB.HOME); grp(1); turn(EN.K2, -5); grp(g0); render(100);   // (HOME como estaba: las pruebas que siguen lo usan)
+    tap(PB.GLO); tap(PB.GLO); tap(PB.GLO); render(100);
   }
   tap(PB.GLO); p.push(ex.web_pb_gpage()); render(100); png("glo-p5");
   const empty = [0, 1, 2, 3].every((k) => foot(k) === "=");

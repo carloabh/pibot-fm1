@@ -115,7 +115,7 @@ EXPORT int  w_prog_variant(int p) { return pv_prog_variant(&song, p); }
 EXPORT int  w_prog_delete(int p) { return pv_prog_delete(&song, p); }
 EXPORT int  w_rec_append(int p, int white, int mods, int inv) {
     if (!okp(p) || song.prog[p].n >= PV_MAX_CHORDS) return -1;
-    pv_palette_chord((uint8_t)white, (uint16_t)mods, (int8_t)inv, PC(p, song.prog[p].n));
+    pv_palette_chord((uint8_t)white, (uint16_t)mods, (int8_t)inv, PV_MAJOR, PC(p, song.prog[p].n));
     return song.prog[p].n++;
 }
 
@@ -123,7 +123,7 @@ EXPORT int  w_rec_append(int p, int white, int mods, int inv) {
 EXPORT void w_rec_replace(int p, int i, int white, int mods, int inv) {
     if (!okp(p) || i < 0 || i >= song.prog[p].n) return;
     uint8_t mul = PC(p, i)->mul;
-    pv_palette_chord((uint8_t)white, (uint16_t)mods, (int8_t)inv, PC(p, i));
+    pv_palette_chord((uint8_t)white, (uint16_t)mods, (int8_t)inv, PV_MAJOR, PC(p, i));
     PC(p, i)->mul = mul;
 }
 
@@ -199,15 +199,15 @@ EXPORT int  w_part_move(int i, int d) { return pv_part_move(&song, i, d); }
 static pv_chord pchord; static pv_key pkey;
 EXPORT int w_preview(int t, int m, int white, int mods, int inv) {
     pkey = K(t, m);
-    pv_palette_chord((uint8_t)white, (uint16_t)mods, (int8_t)inv, &pchord);
+    pv_palette_chord((uint8_t)white, (uint16_t)mods, (int8_t)inv, (uint8_t)m, &pchord);
     return pv_voice(pkey, &pchord, &pvs, prev_notes);
 }
 EXPORT uint8_t *w_preview_notes(void) { return prev_notes; }
 EXPORT const char *w_preview_name(void) { char *b = nb(); pv_chord_name(pkey, &pchord, b); return b; }
 EXPORT const char *w_preview_roman(void) { char *b = nb(); pv_roman(pkey, &pchord, b); return b; }
 EXPORT int w_preview_fn(void) { return pv_function(pkey, &pchord); }
-EXPORT const char *w_palette_roman(int t, int m, int white) { pv_chord c; pv_palette_chord((uint8_t)white, 0, 0, &c); char *b = nb(); pv_roman(K(t, m), &c, b); return b; }
-EXPORT const char *w_palette_name(int t, int m, int white) { pv_chord c; pv_palette_chord((uint8_t)white, 0, 0, &c); char *b = nb(); pv_chord_name(K(t, m), &c, b); return b; }
+EXPORT const char *w_palette_roman(int t, int m, int white) { pv_chord c; pv_palette_chord((uint8_t)white, 0, 0, (uint8_t)m, &c); char *b = nb(); pv_roman(K(t, m), &c, b); return b; }
+EXPORT const char *w_palette_name(int t, int m, int white) { pv_chord c; pv_palette_chord((uint8_t)white, 0, 0, (uint8_t)m, &c); char *b = nb(); pv_chord_name(K(t, m), &c, b); return b; }
 EXPORT int w_snap(int t, int m, int note) { return pv_snap(K(t, m), (uint8_t)note); }
 
 /* ---- destinos y pivotes ---- */

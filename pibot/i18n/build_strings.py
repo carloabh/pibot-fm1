@@ -176,7 +176,7 @@ add({  # (0.48-0.50) el acorde en el encabezado; el compás de cada sección; la
 T += [['OCT+ borra la nota {}','OCT+ deletes note {}'],['nota {}: {} · {} · {} · fuerza {}','note {}: {} · {} · {} · velocity {}'],['manera {}','way {}'],['bajo {}','bass {}'],['{} canales','{} channels'],['línea {}','line {}'],['paso {}','step {}'],['desde el {}','from {}'],['secc. {}','sect. {}'],['{} · base {} por acorde','{} · base {} per chord']]
 add({  # (0.52) REC TIEMPO
 'REC TIEMPO':'REC TIME','blanca: acorde nuevo en su corchea':'white key: new chord on its eighth','PLAY: cuenta y graba a tiempo':'PLAY: counts in, records in time',
-'REC o STOP: termina':'REC or STOP: ends','cada acorde dura hasta el siguiente':'each chord lasts until the next'})
+'REC o PLAY: termina':'REC or PLAY: ends','cada acorde dura hasta el siguiente':'each chord lasts until the next'})
 add({  # (0.53) GLO teclas: la ayuda memoria del teclado
 'teclas':'keys','sus4':'sus4','sus2':'sus2','inv1':'inv1','inv2':'inv2','prestado':'borrowed'})
 add({  # (0.54) pulido: avisos, la pantalla pivote en palabras
@@ -205,6 +205,9 @@ add({  # (0.73) SAVE: ocho lugares, la acción de K2, el nombre al azar
 'OCT+ la borra':'OCT+ deletes it','borrada':'deleted','no se pudo borrar':"couldn't delete",'no se pudo abrir':"couldn't open",
 'no hay lugar libre: SAVE':'no empty place: SAVE'})
 T += [['guardada en {}: {}','saved in {}: {}']]
+add({  # (0.74) GLO teclas: qué dan las blancas con una negra apretada
+'prestado: los grados del modo menor':'borrowed: the degrees of the minor mode','prestado: los grados del modo mayor':'borrowed: the degrees of the major mode',
+'mantén una negra: ves qué dan las blancas':'hold a black key: see what the whites play'})
 json.dump({'_doc':'Textos de pantalla de πbot (prototipo y firmware). El código escribe en español; se traduce al dibujar. words: texto entero (o "pantalla|texto" cuando cambia según la pantalla). templates: [español, inglés], {} = parte variable, que a su vez se traduce.',
            'words':W,'templates':T}, open(os.path.join(os.path.dirname(__file__),'strings.json'),'w'), ensure_ascii=False, indent=1)
 print(len(W), len(T))

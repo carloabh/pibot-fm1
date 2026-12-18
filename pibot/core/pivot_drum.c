@@ -18,7 +18,7 @@
  * Sin malloc ni libc: apto para el firmware. */
 #include "pivot_core.h"
 
-enum { POP = 1, ROCK, ALT, SHOE, DREAM, BALADA, CINE, JAZZ, NEOSOUL, RAP, TRAP, ELECTRO, POSTPUNK };
+enum { POP = 1, ROCK, ALT, SHOE, DREAM, BALADA, CINE, JAZZ, NEOSOUL, RAP, TRAP, ELECTRO, POSTPUNK, BREAK };
 #define K  PV_DV_KICK
 #define S  PV_DV_SNARE
 #define H  PV_DV_HAT
@@ -37,6 +37,7 @@ static const dstyle DS[] = {
     {"cine", PV_KIT_TOMS, 50, 1}, {"jazz", PV_KIT_BRUSH, 64, 0}, {"neo soul", PV_KIT_LOFI, 58, 0},
     {"rap", PV_KIT_LOFI, 56, 0}, {"trap", PV_KIT_808, 50, 1}, {"electro", PV_KIT_ELECTRO, 50, 1},
     {"post punk", PV_KIT_ROOM, 50, 1},          /* al final: los números de los estilos anteriores no cambian */
+    {"breakbeat", PV_KIT_LOFI, 50, 1},          /* (0.74) el break sampleado, recto, bajo pads (Schnauss temprano) */
 };
 #define NDS ((int)(sizeof DS / sizeof DS[0]))
 
@@ -123,6 +124,14 @@ static const dpat DP[] = {
 {POSTPUNK, PV_M44, 2, {[K]="X.......X.......", [TL]="X.x.x.x.X.x.x.x.", [TH]="......x.......x.", [S]="....m.......m..."}},
 {POSTPUNK, PV_M44, 3, {[K]="X.........X.....", [S]="........X.......", [H]="a.a.a.a.a.a.a.a.", [R]="f.f.f.f.f.f.f.f."}},
 {POSTPUNK, PV_M44, FILL, {[K]="X.......", [S]="xfxf....", [TL]="....x.xX"}},
+/* (0.74) breakbeat (IDM, Ulrich Schnauss temprano; sólo 4/4): A break clásico de dos compases, caja fantasma en media y
+   fuerte, semicorcheas de hi-hat en fuerte · B break con semicorcheas (en suave, corcheas) y abierto en fuerte · C medio
+   tiempo para pads, ride en fuerte · D picado de dos compases: bombo corrido, redoble de caja al final en fuerte */
+{BREAK, PV_M44, 0, {[K]="X.X.......Xm....X.X.......X.....", [S]="....X..h.h..X..h....X..h.h....x.", [H]="x.xqx.xqx.xqx.xq"}},
+{BREAK, PV_M44, 1, {[K]="X......mX.X.....", [S]="....X..g.g..X...", [H]="xhxhxhxhxhxhxhxh", [O]="..........f....."}},
+{BREAK, PV_M44, 2, {[K]="X.........m.X...", [S]="........X.....h.", [H]="xgxgxgxgxgxgxgxg", [R]="F...F...F...F..."}},
+{BREAK, PV_M44, 3, {[K]="X..X..X...X.....X..X......X.X...", [S]="....X..g.X..X.......X..g..g.XfXf", [H]="x.xmx.x.x.xmx.x."}},
+{BREAK, PV_M44, FILL, {[K]="X.....m.", [S]="..xgxfxX"}},
 
 /* ================= 3/4 ================= */
 {POP, PV_M34, 0, {[K]="X.......m...", [S]="....M...m...", [C]="....s...s...", [H]="x.x.x.x.x.x."}},

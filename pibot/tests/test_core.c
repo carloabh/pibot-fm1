@@ -106,12 +106,12 @@ int main(void) {
 
     /* --- paleta --- */
     pv_chord pc;
-    pv_palette_chord(4, 0, 0, &pc); name(C, pc, "G");
-    pv_palette_chord(11, 0, 0, &pc); name(C, pc, "G7");
-    pv_palette_chord(14, 0, 0, &pc); name(C, pc, "Fm");
-    pv_palette_chord(15, 0, 0, &pc); name(C, pc, "Ab");
-    pv_palette_chord(1, PV_MOD_NINE, 0, &pc); name(C, pc, "Dmadd9");
-    pv_palette_chord(4, PV_MOD_SUS, 0, &pc); name(C, pc, "Gsus4");
+    pv_palette_chord(4, 0, 0, PV_MAJOR, &pc); name(C, pc, "G");
+    pv_palette_chord(11, 0, 0, PV_MAJOR, &pc); name(C, pc, "G7");
+    pv_palette_chord(14, 0, 0, PV_MAJOR, &pc); name(C, pc, "Fm");
+    pv_palette_chord(15, 0, 0, PV_MAJOR, &pc); name(C, pc, "Ab");
+    pv_palette_chord(1, PV_MOD_NINE, 0, PV_MAJOR, &pc); name(C, pc, "Dmadd9");
+    pv_palette_chord(4, PV_MOD_SUS, 0, PV_MAJOR, &pc); name(C, pc, "Gsus4");
 
     /* --- tipo de acorde editable --- */
     pv_chord ty = {4,0,PV_Q_AUTO,0,0,4};
@@ -332,6 +332,11 @@ int main(void) {
     {
         uint8_t v1[PV_NDV], v2[PV_NDV]; int m1, m2, same = 1, diff = 0;
         CHECK(pv_drum_count() >= 10, "estilos de batería (%d)", pv_drum_count());
+        { int st = pv_drum_count(), g[3] = {0, 0, 0}; uint8_t a[PV_NDV];   /* (0.74) breakbeat, el último: sólo 4/4 */
+          CHECK(strcmp(pv_drum_name(st), "breakbeat") == 0 && pv_drum_avail(st, PV_M44) && !pv_drum_avail(st, PV_M34) && !pv_drum_avail(st, PV_M68),
+                "breakbeat: el estilo %d, sólo en 4/4 (%s)", st, pv_drum_name(st));
+          for (int e = 0; e < 3; e++) for (int i = 0; i < 32; i++) if (pv_drum_hits_e(st, 0, e, i, 64, 0, 0, a) & (1 << PV_DV_SNARE)) g[e]++;
+          CHECK(g[1] < g[0] && g[0] <= g[2], "breakbeat A: la caja fantasma entra en media (suave %d, media %d, fuerte %d)", g[1], g[0], g[2]); }
         for (int st = 1; st <= pv_drum_count(); st++) for (int i = 0; i < 32; i++) {
             m1 = pv_drum_hits(st, 7, i, 64, 0, 0, v1); m2 = pv_drum_hits(st, 7, i, 64, 0, 0, v2);
             if (m1 != m2 || memcmp(v1, v2, PV_NDV)) same = 0; }
@@ -455,15 +460,68 @@ int main(void) {
     /* teclas de color */
     {
         pv_key Cm = {0, PV_MAJOR}; pv_chord ch; char nm[24]; uint8_t nn[8]; pv_voice_state vs = {{0}, 0}; int k2;
-        pv_palette_chord(3, PV_MOD_SIX, 0, &ch); pv_chord_name(Cm, &ch, nm); CHECK(strcmp(nm, "F6/9") == 0, "6/9: %s", nm);
-        pv_palette_chord(0, PV_MOD_ELEV, 0, &ch); pv_chord_name(Cm, &ch, nm); CHECK(strcmp(nm, "C(#11)") == 0, "#11: %s", nm);
-        pv_palette_chord(1, PV_MOD_ELEV, 0, &ch); pv_chord_name(Cm, &ch, nm); CHECK(strcmp(nm, "Dm(11)") == 0, "11: %s", nm);
-        pv_palette_chord(0, PV_MOD_SUS2, 0, &ch); pv_chord_name(Cm, &ch, nm); CHECK(strcmp(nm, "Csus2") == 0, "sus2: %s", nm);
-        pv_palette_chord(3, PV_MOD_PAR, 0, &ch); pv_chord_name(Cm, &ch, nm); CHECK(strcmp(nm, "Fm") == 0, "prestado: %s", nm);
-        pv_palette_chord(3, PV_MOD_PED, 0, &ch); pv_chord_name(Cm, &ch, nm); k2 = pv_voice(Cm, &ch, &vs, nn);
+        pv_palette_chord(3, PV_MOD_SIX, 0, PV_MAJOR, &ch); pv_chord_name(Cm, &ch, nm); CHECK(strcmp(nm, "F6/9") == 0, "6/9: %s", nm);
+        pv_palette_chord(0, PV_MOD_ELEV, 0, PV_MAJOR, &ch); pv_chord_name(Cm, &ch, nm); CHECK(strcmp(nm, "C(#11)") == 0, "#11: %s", nm);
+        pv_palette_chord(1, PV_MOD_ELEV, 0, PV_MAJOR, &ch); pv_chord_name(Cm, &ch, nm); CHECK(strcmp(nm, "Dm(11)") == 0, "11: %s", nm);
+        pv_palette_chord(0, PV_MOD_SUS2, 0, PV_MAJOR, &ch); pv_chord_name(Cm, &ch, nm); CHECK(strcmp(nm, "Csus2") == 0, "sus2: %s", nm);
+        pv_palette_chord(3, PV_MOD_PAR, 0, PV_MAJOR, &ch); pv_chord_name(Cm, &ch, nm); CHECK(strcmp(nm, "Fm") == 0, "prestado: %s", nm);
+        pv_palette_chord(3, PV_MOD_PED, 0, PV_MAJOR, &ch); pv_chord_name(Cm, &ch, nm); k2 = pv_voice(Cm, &ch, &vs, nn);
         CHECK(strcmp(nm, "F/C") == 0 && nn[0] % 12 == 0, "pedal: %s bajo %d", nm, nn[0]);
-        vs.nup = 0; pv_palette_chord(0, PV_MOD_OPEN, 0, &ch); k2 = pv_voice(Cm, &ch, &vs, nn);
+        vs.nup = 0; pv_palette_chord(0, PV_MOD_OPEN, 0, PV_MAJOR, &ch); k2 = pv_voice(Cm, &ch, &vs, nn);
         CHECK(k2 == 4 && nn[3] - nn[1] > 12, "abierto: %d..%d", nn[1], nn[3]);
+    }
+
+    /* (0.74) en menor, las blancas 15 y 16 dan IV mayor (dórico) y V7 (menor armónico); la 5 sigue dando v menor */
+    {
+        pv_key Cmin = {0, PV_MINOR}, Clid = {0, PV_LYDIAN}; pv_chord ch;
+        pv_palette_chord(14, 0, 0, PV_MINOR, &ch); name(Cmin, ch, "F"); roman(Cmin, ch, "IV");
+        pv_palette_chord(15, 0, 0, PV_MINOR, &ch); name(Cmin, ch, "G7"); roman(Cmin, ch, "V7");
+        pv_palette_chord(4, 0, 0, PV_MINOR, &ch); name(Cmin, ch, "Gm");
+        pv_palette_chord(14, PV_MOD_SEV, 0, PV_MINOR, &ch); name(Cmin, ch, "F7");
+        pv_palette_chord(14, PV_MOD_SEV | PV_MOD_SUS, 0, PV_MINOR, &ch); name(Cmin, ch, "F7sus4");
+        pv_palette_chord(15, PV_MOD_SUS, 0, PV_MINOR, &ch); name(Cmin, ch, "G7sus4");
+        pv_palette_chord(15, PV_MOD_NINE, 0, PV_MINOR, &ch); name(Cmin, ch, "G7(9)");
+        pv_palette_chord(15, PV_MOD_PAR, 0, PV_MINOR, &ch); name(Cmin, ch, "G7");
+        pv_palette_chord(14, 0, 0, PV_LYDIAN, &ch); name(Clid, ch, "Fm");      /* mayor y lidio: como antes */
+        pv_palette_chord(15, 0, 0, PV_LYDIAN, &ch); name(Clid, ch, "G#");   /* (lidio de C: se deletrea con sostenidos) */
+        pv_palette_chord(14, 0, 0, PV_MAJOR, &ch); name(C, ch, "Fm");
+        pv_palette_chord(15, 0, 0, PV_MAJOR, &ch); name(C, ch, "Ab");
+        pv_palette_chord(14, PV_MOD_SEV, 0, PV_MAJOR, &ch); name(C, ch, "Fm7");
+        /* tabla aprobada: dórico bVI · V7; frigio I mayor · V7; mixolidio iv · V7 */
+        pv_key Cdor = {0, PV_DORIAN}, Cphr = {0, PV_PHRYGIAN}, Cmix = {0, PV_MIXOLYDIAN};
+        pv_palette_chord(14, 0, 0, PV_DORIAN, &ch); name(Cdor, ch, "Ab"); roman(Cdor, ch, "bVI");
+        pv_palette_chord(14, PV_MOD_SEV, 0, PV_DORIAN, &ch); name(Cdor, ch, "Abmaj7");
+        pv_palette_chord(15, 0, 0, PV_DORIAN, &ch); name(Cdor, ch, "G7"); roman(Cdor, ch, "V7");
+        pv_palette_chord(4, 0, 0, PV_DORIAN, &ch); name(Cdor, ch, "Gm");
+        pv_palette_chord(14, 0, 0, PV_PHRYGIAN, &ch); name(Cphr, ch, "C"); roman(Cphr, ch, "I");
+        pv_palette_chord(14, PV_MOD_SEV, 0, PV_PHRYGIAN, &ch); name(Cphr, ch, "C7");
+        pv_palette_chord(15, 0, 0, PV_PHRYGIAN, &ch); name(Cphr, ch, "G7"); roman(Cphr, ch, "V7");
+        pv_palette_chord(14, 0, 0, PV_MIXOLYDIAN, &ch); name(Cmix, ch, "Fm"); roman(Cmix, ch, "iv");
+        pv_palette_chord(15, 0, 0, PV_MIXOLYDIAN, &ch); name(Cmix, ch, "G7"); roman(Cmix, ch, "V7");
+        pv_palette_chord(15, PV_MOD_NINE, 0, PV_MIXOLYDIAN, &ch); name(Cmix, ch, "G7(9)");
+        pv_palette_chord(15, PV_MOD_SUS, 0, PV_MIXOLYDIAN, &ch); name(Cmix, ch, "G7sus4");
+        pv_palette_chord(4, 0, 0, PV_MIXOLYDIAN, &ch); name(Cmix, ch, "Gm");
+    }
+    /* (0.74) la negra «11/#11»: 11 sobre menores y semidisminuidos, #11 sobre mayores y dominantes */
+    {
+        pv_key Cmin = {0, PV_MINOR}; pv_chord ch;
+        pv_palette_chord(8, PV_MOD_ELEV, 0, PV_MAJOR, &ch); name(C, ch, "Dm7(11)");
+        pv_palette_chord(13, PV_MOD_ELEV, 0, PV_MAJOR, &ch); name(C, ch, "Bm7b5(11)");
+        pv_palette_chord(11, PV_MOD_ELEV, 0, PV_MAJOR, &ch); name(C, ch, "G7(#11)");
+        pv_palette_chord(7, PV_MOD_ELEV, 0, PV_MAJOR, &ch); name(C, ch, "Cmaj7(#11)");
+        pv_palette_chord(0, PV_MOD_ELEV, 0, PV_MINOR, &ch); name(Cmin, ch, "Cm(11)");
+        { pv_resolved r; pv_palette_chord(1, PV_MOD_ELEV, 0, PV_MAJOR, &ch); pv_resolve(C, &ch, &r);
+          CHECK(r.iv[r.n - 1] == 17, "11 natural sobre Dm: %d", r.iv[r.n - 1]); }
+    }
+    /* (0.74) sus2 + sus4: power chord, fundamental + quinta + octava, sin tercera */
+    {
+        pv_chord ch; uint8_t nn[8]; pv_voice_state vs = {{0}, 0}; int k;
+        pv_palette_chord(4, PV_MOD_SUS | PV_MOD_SUS2, 0, PV_MAJOR, &ch); name(C, ch, "G5");
+        k = pv_voice(C, &ch, &vs, nn);
+        CHECK(k == 4 && nn[0] % 12 == 7 && nn[1] % 12 == 7 && nn[2] - nn[1] == 7 && nn[3] - nn[1] == 12,
+              "G5: %d notas, %d %d %d %d", k, nn[0], nn[1], nn[2], nn[3]);
+        vs.nup = 0; pv_palette_chord(1, PV_MOD_SUS | PV_MOD_SUS2 | PV_MOD_SEV, 0, PV_MAJOR, &ch); k = pv_voice(C, &ch, &vs, nn);
+        CHECK(k == 4 && nn[2] - nn[1] == 7, "D5 con 7: sigue siendo power chord (%d notas)", k);
     }
 
     /* estilo de nombres: sólo decide la lista para secciones nuevas */

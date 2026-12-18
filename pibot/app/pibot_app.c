@@ -134,7 +134,7 @@ static pv_key pb_key(void)                   /* ctxKey del prototipo: sonando, l
 static void pb_chord(uint8_t white, pv_chord *c)
 {
     int nt;
-    pv_palette_chord(white, pb.mods, pb.inv, c);
+    pv_palette_chord(white, pb.mods, pb.inv, pb_key().mode, c);   /* (0.74) en menor, iv y bVI dan IV y V7 */
     nt = pv_chord_ntones(c);
     if (c->inv >= nt)
         c->inv = (int8_t)(nt - 1);
@@ -905,18 +905,19 @@ static uint32_t pb_vcap(void)
     return c < b ? c : b;
 }
 /* deja el acorde en cap notas, quitando lo que menos se oye que falta: primero la nota que dobla al bajo, después la
- * quinta justa, la fundamental arriba, la novena; si aún sobra, las de arriba. El bajo, la tercera, la séptima y los
- * colores pedidos quedan. root: la fundamental (0..11) */
-static uint32_t pb_fit(uint8_t *ns, uint32_t n, uint32_t root, uint32_t cap)
+ * quinta justa, la fundamental arriba; si aún sobra, las más agudas que no sean colores pedidos. (0.74) Los colores
+ * pedidos (9, 6, 11/#11: keep, un bit por intervalo) nunca se quitan; antes la novena se iba después de la fundamental.
+ * Sólo si no queda otra, las de arriba. root: la fundamental (0..11) */
+static uint32_t pb_fit(uint8_t *ns, uint32_t n, uint32_t root, uint32_t keep, uint32_t cap)
 {
-    static const int8_t DROP[4] = {-1, 7, 0, 2};
+    static const int8_t DROP[3] = {-1, 7, 0};
     uint32_t pass, i, j;
     for (pass = 0; n > cap && pass < 4u; pass++)
         for (i = n; i-- > 1u && n > cap;) {
             uint32_t iv = (ns[i] + 12u - root % 12u) % 12u;
             if (pass == 2u && ns[0] % 12u != root % 12u)
                 break;                       /* (Port 22) en una inversión la fundamental de arriba se queda */
-            if (pass ? iv == (uint32_t)DROP[pass] : ns[i] % 12u == ns[0] % 12u) {
+            if (pass == 3u ? !((keep >> iv) & 1u) : pass ? iv == (uint32_t)DROP[pass] : ns[i] % 12u == ns[0] % 12u) {
                 for (j = i; j + 1u < n; j++)
                     ns[j] = ns[j + 1u];
                 n--;
@@ -927,9 +928,12 @@ static uint32_t pb_fit(uint8_t *ns, uint32_t n, uint32_t root, uint32_t cap)
 static uint32_t pb_fit_chord(pv_key key, const pv_chord *c, uint8_t *ns, uint32_t n)
 {
     pv_resolved r;
+    uint32_t k, keep = 0;
     pv_resolve(key, c, &r);
     pb_fk_of(key, pv_chord_deg(c), r.root_pc, &pa_fk);   /* (0.60) la escala de la línea de bajo: la del último acorde */
-    return pb_fit(ns, n, r.root_pc, pb_vcap());
+    for (k = r.sev ? 4u : 3u; k < r.n; k++)       /* (0.74) los colores pedidos: lo que va después de la tríada y la 7ª */
+        keep |= 1u << (r.iv[k] % 12u);
+    return pb_fit(ns, n, r.root_pc, keep, pb_vcap());
 }
 
 /* el acorde de la blanca con los modificadores de ahora; sólo entran y salen las notas que cambian */

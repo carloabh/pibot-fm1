@@ -269,7 +269,7 @@ int pv_voice(pv_key key, const pv_chord *c, pv_voice_state *vs, uint8_t *notes) 
     for (int L = 52; L <= 64; L++) {
         int lpc = L % 12, ok = 0;
         for (int j = 0; j < m; j++) if (pcs[j] == lpc) ok = 1;
-        if (!ok) continue;
+        if (!ok || ((c->ext & PV_X_FIVE) && lpc != pcs[0])) continue;   /* (0.74) power chord: la fundamental abajo */
         int cand[PV_MAX_NOTES], k = 0;
         for (int step = 0; step < 12 && k < m; step++)
             for (int j = 0; j < m; j++)
@@ -290,6 +290,7 @@ int pv_voice(pv_key key, const pv_chord *c, pv_voice_state *vs, uint8_t *notes) 
             for (int i = 0; i < m; i++) best[i] = cand[i];
         }
     }
+    if ((c->ext & PV_X_FIVE) && m == 2) best[m++] = best[0] + 12;   /* (0.74) fundamental, quinta y octava */
     if (c->ext & PV_X_OPEN) {                                 /* abierto: una nota sí, una no, sube una octava */
         for (int i = 1; i < m; i += 2) best[i] += 12;
         for (int i = 1; i < m; i++) for (int j = i; j > 0 && best[j] < best[j - 1]; j--) { int t = best[j]; best[j] = best[j - 1]; best[j - 1] = t; }
@@ -661,16 +662,34 @@ int pv_template_apply(pv_song *s, int t, pv_key key) {
 
 /* ================= Paleta ================= */
 
-void pv_palette_chord(uint8_t w, uint16_t mods, int8_t inv, pv_chord *o) {
+/* (πbot 0.74) en menor, las dos últimas blancas dan IV mayor (préstamo dórico; con 7, IV7) y V7 (menor armónico; el v
+ * de la blanca 5 sigue menor). Dórico, frigio y mixolidio, según la tabla aprobada por Carlo; mayor y lidio como antes */
+void pv_palette_chord(uint8_t w, uint16_t mods, int8_t inv, uint8_t mode, pv_chord *o) {
+    /* (0.74) las dos últimas blancas, por modo: mayor/lidio iv · bVI; menor IV · V7; dórico bVI · V7;
+     * frigio I mayor · V7; mixolidio iv · V7. Con 7, el IV del menor, el I del frigio y el V del mixolidio son dominantes */
+    int dom = 0, v7 = mode == PV_MINOR || mode == PV_DORIAN || mode == PV_PHRYGIAN;
     o->alt = 0; o->qual = PV_Q_AUTO; o->ext = 0; o->inv = inv; o->mul = 4;
     if (w < 7) o->deg = w;
     else if (w < 14) { o->deg = (uint8_t)(w - 7); o->ext |= PV_X_SEV; }
-    else if (w == 14) { o->deg = 3; o->ext |= PV_X_PAR; }
+    else if (w == 14) {
+        o->deg = 3;
+        if (mode == PV_DORIAN) { o->deg = 5; o->alt = -1; o->qual = PV_Q_MAJ; }   /* bVI del eólico (maj7 con 7) */
+        else if (mode == PV_PHRYGIAN) { o->deg = 0; o->qual = PV_Q_MAJ; dom = 1; } /* frigio dominante */
+        else if (mode == PV_MINOR) { o->qual = PV_Q_MAJ; dom = 1; }                /* IV dórico */
+        else o->ext |= PV_X_PAR;                                                     /* iv del menor */
+    }
+    else if (v7) { o->deg = 4; o->ext |= PV_X_PAR | PV_X_SEV; }   /* el V del mayor paralelo, con su 7ª: V7 */
+    else if (mode == PV_MIXOLYDIAN) { o->deg = 4; o->qual = PV_Q_MAJ; o->ext |= PV_X_SEV; dom = 1; }
     else { o->deg = 5; o->ext |= PV_X_PAR; }
     if (mods & PV_MOD_SEV) o->ext |= PV_X_SEV;
     if (mods & PV_MOD_NINE) o->ext |= PV_X_NINE;
     if (mods & PV_MOD_SUS) o->qual = PV_Q_SUS4;
     if (mods & PV_MOD_SUS2) o->qual = PV_Q_SUS2;
+    if (dom && o->qual == PV_Q_MAJ && (o->ext & PV_X_SEV)) { o->qual = PV_Q_DOM7; o->ext &= (uint8_t)~PV_X_SEV; }
+    if ((mods & (PV_MOD_SUS | PV_MOD_SUS2)) == (PV_MOD_SUS | PV_MOD_SUS2)) {   /* (0.74) sus2 + sus4: power chord */
+        o->qual = PV_Q_AUTO;
+        o->ext |= PV_X_FIVE;
+    }
     if (mods & PV_MOD_SIX) o->ext |= PV_X_SIX | PV_X_NINE;
     if (mods & PV_MOD_ELEV) o->ext |= PV_X_ELEV;
     if (mods & PV_MOD_OPEN) o->ext |= PV_X_OPEN;

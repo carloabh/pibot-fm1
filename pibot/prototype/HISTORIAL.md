@@ -1724,6 +1724,36 @@ Paso 4 de las ideas de Carlo: una página con los canales en un eje y los efecto
   cambiaron por éstas; la de las barras de SELECT (0.57) usa FX filtro, que sigue con dos grupos. Captura 68.
 - Versión 0.68.
 
+## 0.74: el menor con dominante; 11/#11; power chord; la novena se queda; breakbeat
+Pedido de Carlo (2026-12-18), tras una revisión de la armonía.
+- **En menor, las blancas 15 y 16** dan **IV mayor** (préstamo dórico: F en Cm; con 7, F7) y **V7** (menor armónico:
+  G7 en Cm; con sus4, G7sus4). La blanca del v sigue dando v menor (es parte del estilo). En mayor y lidio, iv y bVI
+  como antes. Tabla aprobada por Carlo para los otros modos (criterio: si el v del modo es menor, una de las dos da V7):
+  **dórico** bVI (del eólico; con 7, bVImaj7) y V7; **frigio** I mayor (frigio dominante, cadencia andaluza; con 7, I7)
+  y V7; **mixolidio** iv y V7 (con 9, la 9ª del modo). `pv_palette_chord` recibe el modo (el prototipo congelado pasa
+  el suyo o mayor).
+- **REC TIEMPO:** la ayuda de la toma decía «REC o STOP: termina», pero el FM-1 no tiene STOP: ahora dice «REC o PLAY:
+  termina» (PLAY otra vez para el transporte y termina la toma).
+- **La negra «#11» se llama «11/#11».** El sonido ya era así (11 sobre menores y semidisminuidos, #11 sobre mayores y
+  dominantes; el nombre del acorde ya decía «(11)» o «(#11)»): cambió sólo el rótulo.
+- **El recorte de voces no quita los colores pedidos** (9, 6, 11/#11). Antes, en un sonido de pocas voces, la novena se
+  iba después de la fundamental de arriba. Ahora, tras la nota que dobla al bajo, la quinta y la fundamental de arriba,
+  se van las más agudas que no sean colores; sólo si no queda otra, las de arriba.
+- **sus2 + sus4 juntas: power chord** (fundamental, quinta y octava, sin tercera; «G5», romano «V5»).
+- **GLO › teclas:** con una negra apretada, las blancas dicen qué dan con ella (con 7, las séptimas; con prestado, los
+  acordes prestados). Con prestado, la ayuda dice «prestado: los grados del modo menor» (o mayor); sin negras, «mantén
+  una negra: ves qué dan las blancas».
+- **Batería: breakbeat** (el estilo 14, sólo 4/4; Ulrich Schnauss temprano): A break clásico de dos compases, B con
+  semicorcheas, C medio tiempo para pads, D picado de dos compases con redoble de caja en fuerte; kit Lo-fi, platillo al
+  entrar. Las canciones guardadas no cambian (va al final).
+- Documentos: COMO_FUNCIONA.md (límites al día, sin el generador, SEL en tres teclados, la pista del bajo, EDIT
+  mezclador), PLAN.md (sin el generador; pendientes: negra «tercera», nota fija arriba, 5/4 y 7/8, bajo independiente,
+  pedal de dominante, aproximación, dim7) y MANUAL.md (prestado en mayor y en menor, REC TIEMPO termina con REC o PLAY).
+- Pruebas: núcleo 246 (menor, dórico, frigio, mixolidio, 11/#11, power chord, breakbeat); simulador: la novena con 4 voces (VOX LEAD), GLO teclas
+  con prestado, en menor, dórico y mixolidio; la última blanca suena V7 en menor; en frigio la 15 es el I mayor.
+  Capturas 74.
+- Versión 0.74.
+
 ## 0.73: ocho canciones guardadas, en una grilla; nombre al azar
 Pedido de Carlo: guardar más de una canción (unas 8), como una grilla de lugares que muestre qué tiene cada uno; sin
 escribir nombres: al guardar, uno al azar (como una tragamonedas), que siempre empieza con un artículo.

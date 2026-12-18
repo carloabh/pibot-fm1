@@ -242,7 +242,8 @@ int  pv_bridge_ex(pv_key a, pv_key b, int8_t pick, int v7, pv_chord *ch, pv_key 
 #define PV_MOD_OPEN 64
 #define PV_MOD_PED  128
 #define PV_MOD_PAR  256
-void pv_palette_chord(uint8_t white_idx, uint16_t mods, int8_t inv, pv_chord *out);
+void pv_palette_chord(uint8_t white_idx, uint16_t mods, int8_t inv, uint8_t mode, pv_chord *out);   /* (0.74) mode: el
+                                                     * de la tonalidad (en menor, las blancas 15 y 16 dan IV y V7) */
 
 /* ---------- Reproductor (por semicorcheas) ---------- */
 #define PV_EV_CHORD   1
