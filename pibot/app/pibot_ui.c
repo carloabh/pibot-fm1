@@ -1834,6 +1834,8 @@ static void pb_draw_seq(void)
         pb_clip(8, 128, &AF_M, b, PB_INK, PB_BG, 220 - pb_w(&AF_S, t));
         pb_text(232, 128, &AF_S, t, PB_GRAY, PB_BG, 'r');
         pb_dur(pv_chord_steps(pv_pmeter(P), P, sel), b);
+        if (P->ch[sel].ext & PV_X_OPEN)          /* (0.75) el voicing abierto no está en el nombre: se dice aquí */
+            strcat(b, " · abierto");
         pb_text(8, 146, &AF_S, b, PB_FNC[fn], PB_BG, 'l');
         pb_seq_wl(P, &P->ch[sel], 146);
         pb_text(8, 162, &AF_S, pb.rec == PB_REC_FIX ? "blanca: reemplaza, se queda" : pb.rec ? "blanca: reemplaza y avanza"   /* (Port 45) */

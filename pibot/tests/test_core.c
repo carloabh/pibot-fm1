@@ -123,6 +123,18 @@ int main(void) {
     CHECK(ty.inv == 0, "inversión fuera de rango vuelve a 0");
     pv_chord par = {3,0,PV_Q_AUTO,PV_X_PAR,0,4};
     pv_chord_set_type(&par, 1); name(C, par, "Fm7");
+    /* (0.75) el tipo no borra los colores pedidos; el power chord sí se va */
+    pv_chord col = {0,0,PV_Q_AUTO,PV_X_OPEN | PV_X_PED | PV_X_ELEV | PV_X_SIX,0,4};
+    pv_chord_set_type(&col, 1);
+    CHECK((col.ext & (PV_X_OPEN | PV_X_PED | PV_X_ELEV | PV_X_SIX)) == (PV_X_OPEN | PV_X_PED | PV_X_ELEV | PV_X_SIX)
+          && (col.ext & PV_X_SEV), "Tipo 7ª conserva abierto, pedal, 11 y 6");
+    pv_chord_set_type(&col, 0);
+    CHECK((col.ext & PV_X_OPEN) && !(col.ext & PV_X_SEV), "Tipo diat. quita la 7ª y deja abierto");
+    pv_chord pw;
+    pv_palette_chord(4, PV_MOD_SUS | PV_MOD_SUS2, 0, PV_MAJOR, &pw);
+    CHECK(pw.ext & PV_X_FIVE, "sus2 + sus4: power chord");
+    pv_chord_set_type(&pw, 6);
+    CHECK(!(pw.ext & PV_X_FIVE), "Tipo mayor quita el power chord");
 
     /* --- tiempos estilo Scaler --- */
     pv_prog pr = {"x", PV_R_VERSO, 8, 0, {{0}}};

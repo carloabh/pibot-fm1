@@ -385,6 +385,17 @@ check("Port 45: REC FIJO con negra: el «7» entra, y se queda", ex.web_pb_pc_de
 check("Port 45: REC FIJO dice qué hace la blanca", seenTexts().includes("blanca: reemplaza, se queda"));
 render(1600);
 png("18b-seq-rec-fijo");
+{ // (0.75) «abierto» se graba, se ve en SEQ, y K3 Tipo ya no lo borra (ni a los otros colores)
+  keyDown(BLACK[8]); render(30); keyDown(WHITE[4]); render(80); keyUp(WHITE[4]); render(30); keyUp(BLACK[8]); render(60);
+  check("0.75: REC con «abierto»: queda en el acorde", (ex.web_pb_pc_ext(sp, sn) & 32) !== 0, `ext ${ex.web_pb_pc_ext(sp, sn)}`);
+  render(400);
+  check("0.75: SEQ dice «abierto» en el acorde elegido", seenTexts().some((t) => t.includes("abierto")), seenTexts().slice(-6).join("|"));
+  png("18e-seq-abierto");
+  while (ex.web_pb_grp() !== 0) turn(0, 1);
+  turn(EN.K3, 1); render(60);
+  check("0.75: K3 Tipo (7ª) no borra «abierto»", (ex.web_pb_pc_ext(sp, sn) & 32) !== 0 && (ex.web_pb_pc_ext(sp, sn) & 1) !== 0, `ext ${ex.web_pb_pc_ext(sp, sn)}`);
+  turn(EN.K3, -1); render(60);
+}
 recPick(3);
 check("0.52, 0.64: REC mantenido + blanca 3: REC TIEMPO", ex.web_pb_rec() === 3 && cstr(ex.web_pb_tag()) === "REC TIEMPO", cstr(ex.web_pb_tag()));
 tap(RECB);

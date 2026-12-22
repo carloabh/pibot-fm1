@@ -1724,6 +1724,18 @@ Paso 4 de las ideas de Carlo: una página con los canales en un eje y los efecto
   cambiaron por éstas; la de las barras de SELECT (0.57) usa FX filtro, que sigue con dos grupos. Captura 68.
 - Versión 0.68.
 
+## 0.75: «abierto» se ve y K3 Tipo no borra los colores
+Lista de dudas de Carlo (2026-12-22), punto 1: «SEQ: OPEN no se guarda en el acorde al grabar».
+- **El acorde sí se grababa con «abierto»**, pero no se veía en ninguna parte, y **K3 Tipo** (SEQ, el acorde) lo
+  borraba: `pv_chord_set_type` sólo conservaba «prestado». También borraba 6/9, 11/#11 y el pedal (SEL + sostén).
+  Ahora el tipo cambia la calidad, la 7ª y la 9ª, y conserva prestado, 6ª, 11/#11, abierto y pedal. El power chord sí
+  se va al elegir un tipo (el tipo devuelve la tercera).
+- **SEQ dice «abierto»** junto a la duración del acorde elegido («1 compás · abierto»). El pedal ya se veía en el
+  nombre («/C»).
+- Pruebas: núcleo 250 (el tipo conserva los colores; el power chord se va); simulador: REC con «abierto» lo graba, SEQ
+  lo dice, K3 Tipo no lo borra. Captura 18e-seq-abierto.
+- Versión 0.75.
+
 ## 0.74: el menor con dominante; 11/#11; power chord; la novena se queda; breakbeat
 Pedido de Carlo (2026-12-18), tras una revisión de la armonía.
 - **En menor, las blancas 15 y 16** dan **IV mayor** (préstamo dórico: F en Cm; con 7, F7) y **V7** (menor armónico:

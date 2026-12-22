@@ -694,6 +694,7 @@ EXPORT uint32_t web_pb_prog_n(uint32_t p) { return pb.song.prog[p].n; }
 EXPORT uint32_t web_pb_pc_deg(uint32_t p, uint32_t i) { return pb.song.prog[p].ch[i].deg; }
 EXPORT uint32_t web_pb_pc_mul(uint32_t p, uint32_t i) { return pb.song.prog[p].ch[i].mul; }
 EXPORT uint32_t web_pb_pc_ntones(uint32_t p, uint32_t i) { return (uint32_t)pv_chord_ntones(&pb.song.prog[p].ch[i]); }
+EXPORT uint32_t web_pb_pc_ext(uint32_t p, uint32_t i) { return pb.song.prog[p % PV_MAX_PROGS].ch[i % PV_MAX_CHORDS].ext; }   /* (πbot 0.75) */
 EXPORT int32_t web_pb_solo(void) { return pb.playing ? pb.pl.solo : -2; }
 EXPORT uint32_t web_pb_bpm(void) { return pb.song.bpm | (uint32_t)song.g[G_BPM] << 8; }   /* (πbot) GLO */
 EXPORT uint32_t web_pb_meter(void) { return (uint32_t)pb_meter(); }   /* (πbot 0.49) la de la sección que corresponde */

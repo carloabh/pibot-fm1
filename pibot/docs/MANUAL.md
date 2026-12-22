@@ -370,7 +370,8 @@ SEQ abre la sección de la parte elegida. **SEQ otra vez pasa a la sección sigu
 - Arriba, las pestañas de las secciones (la abierta, resaltada) y cuántas veces está en la canción.
 - Al medio, los acordes como bloques: el ancho es lo que dura, la línea de color arriba es su manera, «×1» su
   duración. El último bloque, punteado, es «+» (agregar al final).
-- Debajo, el acorde elegido: nombre, posición («acorde 4/4»), compases, la línea de bajo y la manera que usa.
+- Debajo, el acorde elegido: nombre, posición («acorde 4/4»), compases («· abierto» si se grabó con esa negra), la
+  línea de bajo y la manera que usa.
 - Abajo: tonalidad, compases y acordes de la sección.
 
 **PLAY** toca la sección sola, en loop («audición»), con su batería.
@@ -391,7 +392,7 @@ SEQ abre la sección de la parte elegida. **SEQ otra vez pasa a la sección sigu
 
 | Grupo | K2 | K3 | K4 |
 |---|---|---|---|
-| 1 | **Duración:** ½, ×1, ×2… (en REC TIEMPO, en tiempos) | **Tipo:** tríada, 7ª, 9ª, sus… | **Inversión:** fundamental, 1ª, 2ª, 3ª |
+| 1 | **Duración:** ½, ×1, ×2… (en REC TIEMPO, en tiempos) | **Tipo:** tríada, 7ª, 9ª, sus… (conserva los colores: 6, 11/#11, abierto, pedal, prestado) | **Inversión:** fundamental, 1ª, 2ª, 3ª |
 | 2 | **Grado:** I a VII | **Suena:** sí · solo bajo · N.C. (silencio) | **Manera:** «—» (bloque una vez) o A–H |
 | 3 | **Borrar:** «sí» y OCT+ lo borra | **Bajo:** la línea de su sección, nota, o una línea 1–8 | — |
 

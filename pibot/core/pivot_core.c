@@ -464,7 +464,9 @@ int pv_chord_type(const pv_chord *c) {
 void pv_chord_set_type(pv_chord *c, int t) {
     if (t < 0 || t >= PV_NTYPES) return;
     c->qual = TYPES[t].qual;
-    c->ext = (uint8_t)((c->ext & PV_X_PAR) | TYPES[t].ext);
+    /* (0.75) el tipo cambia la calidad, la 7ª y la 9ª; los colores pedidos (prestado, 6ª, 11/#11, abierto, pedal) se
+     * quedan. El power chord no: elegir un tipo devuelve la tercera */
+    c->ext = (uint8_t)((c->ext & (PV_X_PAR | PV_X_SIX | PV_X_ELEV | PV_X_OPEN | PV_X_PED)) | TYPES[t].ext);
     if (c->inv >= pv_chord_ntones(c)) c->inv = 0;
 }
 
