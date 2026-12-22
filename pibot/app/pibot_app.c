@@ -1305,6 +1305,34 @@ static void pb_bt_key(uint32_t k, int32_t n, int down)
     pb_bt.any = 1;
 }
 static uint32_t pb_mel_trk(void) { return pb.mel == PB_KB_BASS ? pb_btrk() : PB_MEL_TRK; }
+/* (0.79) la nota de la tecla k (0..26) en melodía o en bajo. «piano» (pb.lock 0): como un teclado, fa a sol. «scale»
+ * (pb.lock 1; antes de la 0.79 corría cada nota a la escala): las blancas, la escala de lo que suena (pb_key: sonando,
+ * la sección que suena; en SEQ, la de la sección), desde su tónica (la primera en o sobre el fa de abajo); las negras,
+ * de a cinco por octava, las cinco notas que quedan fuera, en orden. Así cualquier blanca va con la progresión */
+static int32_t pb_kb_note(uint32_t k)
+{
+    int32_t lo = pb.mel == PB_KB_BASS ? 29 + 12 * pb.boct : 53 + 12 * pb.oct, t0, i;
+    pv_key K;
+    const uint8_t *sc;
+    if (!pb.lock)
+        return lo + (int32_t)k;
+    K = pb_key();
+    sc = pv_scale(K.mode);
+    t0 = lo + ((int32_t)(K.tonic % 12u) - lo % 12 + 24) % 12;
+    i = pb.idx[k];
+    if (pb.kind[k] == 'w')
+        return t0 + 12 * (i / 7) + sc[i % 7];
+    {
+        int32_t r = i % 5, s, j, n = 0;
+        for (s = 1; s < 12; s++) {                /* la r-ésima nota fuera de la escala */
+            for (j = 0; j < 7 && sc[j] != s; j++)
+                ;
+            if (j == 7 && n++ == r)
+                break;
+        }
+        return t0 + 12 * (i / 5) + s;
+    }
+}
 static void pb_mel_off(uint32_t k) { pb_off(pb_mel_trk(), pb.melnote[k]); }
 static void pb_mel_keys(uint32_t cur, uint32_t ch)
 {
@@ -1313,9 +1341,8 @@ static void pb_mel_keys(uint32_t cur, uint32_t ch)
         if (!((ch >> k) & 1u))
             continue;
         if ((cur >> k) & 1u) {
-            int32_t n = bass ? 29 + (int32_t)k + 12 * pb.boct : 53 + (int32_t)k + 12 * pb.oct;
-            if (pb.lock)
-                n = pv_snap(pb_key(), (uint8_t)n);
+            int32_t n = pb_kb_note(k);
+            n = n < 0 ? 0 : n > 127 ? 127 : n;
             for (j = 0; j < 27u; j++)                /* (0.59) el bajo, de a una: la nueva corta a la anterior */
                 if (pb.melnote[j] && (j == k || bass)) {
                     pb_mel_off(j);

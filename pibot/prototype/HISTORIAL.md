@@ -1724,6 +1724,26 @@ Paso 4 de las ideas de Carlo: una página con los canales en un eje y los efecto
   cambiaron por éstas; la de las barras de SELECT (0.57) usa FX filtro, que sigue con dos grupos. Captura 68.
 - Versión 0.68.
 
+## 0.79: las teclas de la melodía siguen la escala
+Carlo, ya con la 0.78 en el FM-1 (2026-12-22): «la escala de la melodía no está acorde con la progresión de acordes
+que tengo grabada»; propuso que en las teclas de SEQ mantenido se pueda hacer que siga la escala de la sección. La causa:
+el teclado de la melodía era cromático (las blancas, siempre las notas de do mayor) y desde la 0.75 cambiar el tono de
+una parte es fácil (SEQ mantenido, K2 y K3), así que la progresión quedaba en otro tono y las blancas no.
+- **Keys: piano o scale** para la melodía y el bajo. En «scale» las blancas tocan la escala de lo que suena (pb_key:
+  sonando, la sección que suena; en SEQ, la de la sección) desde su tónica, la primera en o sobre el fa de abajo; las
+  negras, de a cinco por octava, las cinco notas fuera de la escala, en orden (en do mayor quedan como un piano que
+  empieza en do).
+- Se cambia con **K4 en GLO › teclas** (SEQ mantenido), que muestra cada nota, y en la fila de GLO ajustes, que pasa de
+  «Scale lock» a **«Melody keys»**. «Scale lock» (correr cada nota a la más cercana de la escala) se va: una canción
+  guardada con él puesto queda en «scale».
+- El mapa (GLO mantenido) explica las teclas según el modo.
+- Pendiente de lo que Carlo vio en el FM-1: algo queda sonando después de tocar la canción y las teclas, hasta tocar
+  otro acorde. No se repite en el simulador (canciones de fábrica, acordes, melodía, bajo, sostén; sólo quedan las
+  colas de los platillos): falta saber qué suena.
+- Pruebas: simulador 588 (piano de entrada; scale en D mayor y D menor, las negras, el bajo, sonando la tónica de la
+  sección que suena; K4 vuelve a piano).
+- Versión 0.79.
+
 ## 0.78: GLO mantenido, el mapa del FM-1
 Carlo (2026-12-22): «al dejar presionado GLO sale una imagen donde muestra el FM-1 y una explicación para todos sus
 botones». De tres formas de recorrerlas eligió «tocar para saber».

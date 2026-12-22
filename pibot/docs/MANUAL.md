@@ -180,7 +180,12 @@ menor, **V** (5) y **IV** (4). Con «prestado» apretado, GLO › teclas lo mues
 
 ### Melodía
 
-Cada tecla es su nota, cromática. Con **GLO › Escala fija: sí**, las notas se ajustan a la escala de la tonalidad.
+Las teclas tienen dos modos (**Keys**: K4 en GLO › teclas, o la fila **Melody keys** de GLO › ajustes):
+
+- **piano**: cada tecla es su nota, cromática, de fa a sol, como un teclado común.
+- **scale**: las blancas tocan la escala de la sección que suena (sonando, la que suena; en SEQ, la de la sección),
+  desde su tónica: la primera blanca es la tónica en o sobre el fa de abajo. Las negras dan, en orden, las cinco notas
+  que quedan fuera de la escala. Así cualquier blanca va con la progresión, en cualquier tono y modo.
 La octava se corre con **SEL + OCT+ / OCT−** (de −2 a +2) o en **GLO › Octava melodía**.
 
 ![GLO teclas, melodía](manual/50-glo-teclas-melodia.png)
@@ -670,7 +675,7 @@ Una lista: **K1 elige la fila, K2 cambia el valor.** Debajo, qué hace la fila e
 | **Cuenta** | Compases de cuenta antes de sonar: no, 1 o 2. |
 | **Nombres** | Cómo se llaman las secciones: pop (Verse, Chorus…) o clásico. |
 | **Metrónomo** | Clic en cada pulso. |
-| **Escala fija** | La melodía no sale de la escala. |
+| **Melody keys** | Las teclas de la melodía y el bajo: piano o scale (las blancas siguen la escala; ver la [sección 4](#4-el-teclado-acordes-melodía-y-bajo)). |
 | **Octava melodía** | Corre el teclado de la melodía (−2 a +2). |
 
 ### P2 primeros pasos
@@ -683,7 +688,11 @@ Ocho pasos para empezar, sin perillas.
 
 Qué toca cada tecla con el teclado actual (ver las capturas de la [sección 4](#4-el-teclado-acordes-melodía-y-bajo)).
 Las teclas se iluminan al apretarlas. **K2 Tono** y **K3 Modo** cambian la tonalidad de la parte elegida (la misma de
-HOME P1), y el teclado la toca en el acto. También se abre **manteniendo SEQ** desde cualquier pantalla.
+HOME P1), y el teclado la toca en el acto: es la tonalidad de verdad de esa parte (queda en la canción; SEL + REC lo
+deshace). **K4 Keys**: piano o scale, para la melodía y el bajo. También se abre **manteniendo SEQ** desde cualquier
+pantalla.
+
+![GLO teclas en scale](manual/79-teclas-escala.png)
 
 ### P4 acerca de
 

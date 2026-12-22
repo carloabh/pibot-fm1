@@ -1924,8 +1924,8 @@ static uint32_t pb_glo_rows(uint32_t page, pb_grow *R)
         strcpy(R[n].v, pb.metro ? "yes" : "no");
         strcpy(R[n].fv, R[n].v);
         n++;
-        PB_GROW("Scale lock", 2, 0, "Scale", "melody stays in the scale");
-        strcpy(R[n].v, pb.lock ? "yes" : "no");
+        PB_GROW("Melody keys", 2, 0, "Keys", "piano, or whites in the key's scale");   /* (0.79) */
+        strcpy(R[n].v, pb.lock ? "scale" : "piano");
         strcpy(R[n].fv, R[n].v);
         n++;
         PB_GROW("Melody octave", 2, 1, "Octave", "shifts the melody keyboard");
@@ -1949,6 +1949,8 @@ static void pb_glo_legend(uint32_t g, pb_slot *L)
         L[1] = (pb_slot){"Key", PB_NOTE[pt->key.tonic % 12u], lk};
         L[2] = (pb_slot){"Mode", PB_MSHORT[pt->key.mode % PV_NMODES], lk};
     }
+    if (pu.gpage == 2u)                           /* (0.79) las teclas de la melodía y el bajo: piano o la escala */
+        L[3] = (pb_slot){"Keys", pb.lock ? "scale" : "piano", 0};
     if (pu.gpage)
         return;
     L[0] = (pb_slot){"Row", R[r].fl, 0};
@@ -1999,9 +2001,7 @@ static uint32_t pb_meter_mute(uint32_t prog, char *b, uint32_t full)
 /* (0.71) el nombre de la nota de la tecla k (0..26) en melodía o en bajo, como la toca pb_mel_keys: «F3», «G#1» */
 static void pb_key_note(uint32_t k, char *b)
 {
-    int32_t n = pb.mel == PB_KB_BASS ? 29 + (int32_t)k + 12 * pb.boct : 53 + (int32_t)k + 12 * pb.oct;
-    if (pb.lock)
-        n = pv_snap(pb_key(), (uint8_t)n);
+    int32_t n = pb_kb_note(k);                    /* (0.79) piano o la escala */
     n = n < 0 ? 0 : n > 127 ? 127 : n;
     pv_note_name(pb_key(), (uint8_t)(n % 12), b);
     pb_num((uint32_t)(n / 12 - 1), b + strlen(b));
@@ -2034,7 +2034,7 @@ static void pb_draw_keys_notes(void)
         x = x < 8 ? 8 : x + w > 232 ? 232 - w : x;
         pb_text(x, y - (up ? 15 : 4), &AF_S, b, on ? PB_ACC : PB_GRAY, PB_BG, 'l');
     }
-    pb_hint(pb.lock ? "fixed scale: every key in the scale" : "GLO again: next page", PB_GRAY);
+    pb_hint(pb.lock ? "whites: the scale of the section" : "K4 Keys: scale \xC2\xB7 GLO again: next page", PB_GRAY);
 }
 static void pb_draw_keys(void)
 {
@@ -5554,7 +5554,8 @@ static void pb_draw_map(void)
         pb_map_box(36 + 12 + ((int32_t)PB_MAP_BAFTER[i] + 1) * pitch2 / 2 - 22, 342, 44, 108, c == PB_MAP_BK ? PB_ACC : PB_OFF);
     pb_text(8, 177, &AF_M, PB_MAP_NAME[c], c < PB_MAP_N ? PB_ACC : PB_INK, PB_BG, 'l');
     if ((c == PB_MAP_WK || c == PB_MAP_BK) && pb.mel) {   /* la melodía o el bajo: las teclas son notas */
-        strcpy(t, pb.mel == PB_KB_BASS ? "Bass: notes, as on any keyboard." : "Melody: notes, as on any keyboard.");
+        strcpy(t, pb.mel == PB_KB_BASS ? "Bass: " : "Melody: ");
+        strcat(t, !pb.lock ? "notes, as on any keyboard." : c == PB_MAP_WK ? "the scale, from the tonic." : "notes out of the scale.");
         pb_clip(8, 191, &AF_S, t, PB_INK, PB_BG, 224);
         pb_clip(8, 204, &AF_S, "SEL: chords \xE2\x86\x92 melody \xE2\x86\x92 bass.", PB_GRAY, PB_BG, 224);
         return;
@@ -6141,6 +6142,10 @@ static void pb_seq_oct(int d)
 static void pb_glo_turn(uint32_t k, int32_t d, uint32_t g)
 {
     (void)g;
+    if (pu.gpage == 2u && k == 4u) {              /* (0.79) teclas, K4: piano o la escala */
+        pb.lock = d > 0;
+        return;
+    }
     if (pu.gpage == 2u && (k == 2u || k == 3u) && pb.part < pb.song.npart) {   /* (0.75) teclas: K2 tono, K3 modo */
         pv_part *pt = &pb.song.part[pb.part];
         if (pb_locked(pb.part))
@@ -6185,7 +6190,7 @@ static void pb_glo_turn(uint32_t k, int32_t d, uint32_t g)
     case 5:                                       /* el metrónomo (pb_tick, con el clic de Skiff) */
         pb.metro = !pb.metro;
         break;
-    case 6:                                       /* escala fija: la melodía, a la escala de la tonalidad */
+    case 6:                                       /* (0.79) las teclas de la melodía y el bajo: piano o la escala */
         pb.lock = !pb.lock;
         break;
     case 7: {

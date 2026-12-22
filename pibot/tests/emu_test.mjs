@@ -585,7 +585,7 @@ const GLOB = 5;
 const gloRow = (name) => { turn(EN.K1, -9); for (let i = 0; i < 9 && cstr(ex.web_pb_foot(0)) !== `Row=${name}`; i++) turn(EN.K1, 1); return cstr(ex.web_pb_foot(0)) === `Row=${name}`; };
 tap(GLOB);
 render(100);
-check("GLO: abre ajustes, una lista de 8 filas (P1/4)", ex.web_pb_scr() === 5 && ex.web_pb_gpage() === 0 && seenTexts().includes("P1/4") && ["Tempo", "Transpose", "At the end", "Count", "Names", "Metronome", "Scale lock", "Melody octave"].every((t) => seenTexts().includes(t)), seenTexts().slice(0, 24).join("|"));
+check("GLO: abre ajustes, una lista de 8 filas (P1/4)", ex.web_pb_scr() === 5 && ex.web_pb_gpage() === 0 && seenTexts().includes("P1/4") && ["Tempo", "Transpose", "At the end", "Count", "Names", "Metronome", "Melody keys", "Melody octave"].every((t) => seenTexts().includes(t)), seenTexts().slice(0, 24).join("|"));
 const bpm0 = ex.web_pb_bpm() & 255;
 gloRow("Tempo"); turn(EN.K2, 3);
 check("GLO Tempo, K2: el tempo de πbot y el de Skiff", (ex.web_pb_bpm() & 255) === bpm0 + 3 && (ex.web_pb_bpm() >> 8) === bpm0 + 3 && cstr(ex.web_pb_foot(1)).startsWith("Tempo="), `${bpm0} → ${ex.web_pb_bpm() & 255} ${cstr(ex.web_pb_foot(1))}`);
@@ -1964,7 +1964,7 @@ render(4000);
   tap(PB.GLO); p.push(ex.web_pb_gpage()); render(100); png("glo-p2-pasos");
   const emptyP = [0, 1, 2, 3].every((k) => foot(k) === "=");
   tap(PB.GLO); p.push(ex.web_pb_gpage()); render(100); png("glo-p4-teclas");
-  const footK = [0, 1, 2, 3].map(foot), emptyK = footK[0] === "=" && footK[1].startsWith("Key=") && footK[2].startsWith("Mode=") && footK[3] === "=", seenK = seenTexts();
+  const footK = [0, 1, 2, 3].map(foot), emptyK = footK[0] === "=" && footK[1].startsWith("Key=") && footK[2].startsWith("Mode=") && footK[3] === "Keys=piano", seenK = seenTexts();
   const romK = ["I", "ii", "vii°", "IM7", "IVM7", "viiø7", "borrowed", "inv1", "sustain"].filter((x) => !seenK.includes(x));
   keyDown(WHITE[4]); keyDown(BLACK[0]); render(120); png("glo-p4-teclas-apretadas");
   const lit = cstr(ex.web_pb_now_chord()); keyUp(BLACK[0]); keyUp(WHITE[4]); render(300);
@@ -2010,7 +2010,7 @@ render(4000);
   const empty = [0, 1, 2, 3].every((k) => foot(k) === "=");
   tap(PB.GLO); p.push(ex.web_pb_gpage());
   check("0.53, 0.55, 0.69: GLO ajustes › primeros pasos › teclas › acerca de › ajustes", p.join() === "0,1,2,3,0", p.join());
-  check("0.53, 0.75: teclas: grados en las blancas y la función de cada negra; K2 Tono, K3 Modo", emptyK && romK.length === 0, `${footK.join(" ")} · faltan: ${romK.join(" ")}`);
+  check("0.53, 0.75, 0.79: teclas: grados en las blancas y la función de cada negra; K2 Tono, K3 Modo, K4 Keys", emptyK && romK.length === 0, `${footK.join(" ")} · faltan: ${romK.join(" ")}`);
   check("0.53: teclas: se puede tocar mirándola (V7 suena)", /7$/.test(lit), lit);
   check("Port 37: primeros pasos: sin perillas (sin pie)", emptyP);
   check("0.69: K1 «Fila» recorre la lista: Tempo arriba, Metro la sexta; un solo grupo", t0 === "Row=Tempo" && m0 === "Row=Metro" && g1 === 0, `${t0} ${m0} ${g1}`);
@@ -2108,6 +2108,51 @@ render(4000);
   check("0.78: GLO, un toque: abre GLO (como antes)", map() === 0 && ex.web_pb_scr() === 5 && ex.web_pb_gpage() === 0, `${ex.web_pb_scr()} ${ex.web_pb_gpage()}`);
   tap(PB.GLO); render(100);
   check("0.78: … y otro toque, la página siguiente", ex.web_pb_gpage() === 1, `${ex.web_pb_gpage()}`);
+  tap(PB.HOME); for (let i = 0; i < 5 && ex.web_pb_scr() !== 0; i++) tap(PB.HOME);
+  render(100);
+}
+
+// ---- (0.79) las teclas de la melodía y el bajo: «piano» o «scale» (las blancas, la escala de la sección desde su
+// tónica; las negras, las cinco notas fuera); K4 en GLO › teclas (SEQ mantenido) y la fila «Melody keys» de GLO ----
+{
+  const PB = { HOME: 6, SEQ: 9, PLAY: 10 }, SEL = 1, REC = 11;
+  const hold = (b, ms) => { ex.web_buttons(1 << b); render(ms); ex.web_buttons(0); render(60); };
+  const undo = () => { ex.web_buttons(1 << SEL); render(60); ex.web_buttons(1 << SEL | 1 << REC); render(60); ex.web_buttons(1 << SEL); render(60); ex.web_buttons(0); render(60); };
+  const note = (pos) => { keyDown(pos); render(120); const n = ex.web_pb_melnote(pos); keyUp(pos); render(80); return n; };
+  tap(PB.HOME); for (let i = 0; i < 5 && ex.web_pb_scr() !== 0; i++) tap(PB.HOME);
+  for (let i = 0; i < 30 && ex.web_pb_row() !== 0; i++) turn(EN.K1, -1);
+  render(100);
+  while (ex.web_pb_mel() !== 1) tap(SEL);
+  const k0 = ex.web_pb_key();
+  hold(PB.SEQ, 500);
+  const piano = [note(WHITE[0]), note(WHITE[1])];
+  check("0.79: teclas, de entrada «piano»: la 1ª blanca es fa (53), la 2ª sol", piano.join() === "53,55" && cstr(ex.web_pb_foot(3)) === "Keys=piano", `${piano} ${cstr(ex.web_pb_foot(3))}`);
+  turn(EN.K2, 2 - (k0 & 255)); turn(EN.K3, 0 - (k0 >> 8)); render(60);       // D mayor
+  turn(EN.K4, 1); render(100);
+  const W = WHITE.map(note), Bk = BLACK.slice(0, 5).map(note);
+  check("0.79: K4 «scale», en D mayor: las blancas, D E F# G A B C# D… desde el D sobre el fa", cstr(ex.web_pb_foot(3)) === "Keys=scale" &&
+    W.slice(0, 8).join() === "62,64,66,67,69,71,73,74" && W[14] === 86, `${cstr(ex.web_pb_foot(3))} · ${W.join(" ")}`);
+  check("0.79: … las negras, las cinco notas fuera de la escala (D# F G# A# C)", Bk.join() === "63,65,68,70,72", Bk.join(" "));
+  png("79-teclas-escala");
+  turn(EN.K3, 1); render(60);                                               // D menor
+  const Wm = WHITE.slice(0, 8).map(note);
+  check("0.79: en D menor, las blancas siguen el modo: D E F G A Bb C D", Wm.join() === "62,64,65,67,69,70,72,74", Wm.join(" "));
+  while (ex.web_pb_mel() !== 2) tap(SEL);
+  const bw = [note(WHITE[0]), note(WHITE[2])];
+  check("0.79: en el bajo también: la 1ª blanca, D sobre el fa de abajo", bw.join() === "38,41", bw.join(" "));
+  turn(EN.K4, -1); render(60);
+  check("0.79: K4 otra vez «piano»", cstr(ex.web_pb_foot(3)) === "Keys=piano" && note(WHITE[0]) === 29, cstr(ex.web_pb_foot(3)));
+  turn(EN.K4, 1); render(60);
+  tap(PB.HOME); for (let i = 0; i < 5 && ex.web_pb_scr() !== 0; i++) tap(PB.HOME);
+  while (ex.web_pb_mel() !== 1) tap(SEL);
+  ex.web_pb_factory(0); render(200);
+  tap(PB.PLAY); render(1200);
+  const pk = ex.web_pb_key(), n0 = note(WHITE[0]), t0 = pk & 255;
+  check("0.79: sonando, la 1ª blanca es la tónica de la sección que suena", (n0 - t0) % 12 === 0, `${pk} ${n0}`);
+  tap(PB.PLAY); render(300);
+  undo(); undo(); render(100);
+  hold(PB.SEQ, 500); turn(EN.K4, -1); render(60);
+  while (ex.web_pb_mel() !== 0) tap(SEL);
   tap(PB.HOME); for (let i = 0; i < 5 && ex.web_pb_scr() !== 0; i++) tap(PB.HOME);
   render(100);
 }
