@@ -1724,6 +1724,22 @@ Paso 4 de las ideas de Carlo: una página con los canales en un eje y los efecto
   cambiaron por éstas; la de las barras de SELECT (0.57) usa FX filtro, que sigue con dos grupos. Captura 68.
 - Versión 0.68.
 
+## 0.78: GLO mantenido, el mapa del FM-1
+Carlo (2026-12-22): «al dejar presionado GLO sale una imagen donde muestra el FM-1 y una explicación para todos sus
+botones». De tres formas de recorrerlas eligió «tocar para saber».
+- **GLO mantenido (350 ms, como SEQ y REC) abre el mapa**: el FM-1 dibujado con la disposición de Skiff
+  (web/panel.js, «wide», a 21/100): las cuatro perillas de la izquierda, OCT− y OCT+, la pantalla, K1–K4, los doce
+  botones (REC en rojo) y las dos filas de teclas.
+- **Lo que se aprieta o se gira se ilumina en verde y se explica abajo** (su nombre y dos líneas), sin hacer lo suyo:
+  SEQ no abre SEQ, PLAY no toca, SEL no cambia el teclado, ALGORITHM no cambia el sonido. **K1 recorre los 24
+  controles**; el pie dice «Control» y cuál. Las teclas siguen sonando y se explican según el teclado (acordes: grado
+  y colores; melodía o bajo: notas). Al abrir, la presentación: «Press or turn any control to see what it does».
+- **GLO cierra** el mapa; la pantalla queda donde estaba. El toque corto de GLO ahora actúa al soltarlo (si se
+  mantiene, es el mapa), igual que SEQ.
+- Pruebas: simulador 581 (abre sólo al mantener; SEQ, PLAY, SEL, ALGORITHM, K3 se explican sin actuar; K1 recorre los
+  24 y nada se corta; blanca y negra; GLO cierra; el toque corto, como antes). Manual: GLO mantenido, con captura.
+- Versión 0.78.
+
 ## 0.77: el firmware, sólo en inglés
 Carlo (2026-12-22): «Prefiero dejar solo inglés como el lenguaje del firmware»; de las dos formas (fijar el inglés y
 dejar el código en español, o reescribir el código en inglés y quitar el traductor) eligió la segunda, «mejor ahora».

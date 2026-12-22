@@ -66,6 +66,10 @@ static struct {
     uint32_t rdown_t;
     uint8_t qdown, qdone;                    /* (0.75) SEQ apretado (desde qdown_t); qdone: ya abrió las teclas */
     uint32_t qdown_t;
+    uint8_t gdown, gdone;                    /* (0.78) GLO apretado (desde gdown_t); gdone: ya abrió el mapa */
+    uint32_t gdown_t;
+    uint8_t map, mapc;                       /* (0.78) el mapa del FM-1 abierto; el control que explica (PB_MAP_*) */
+    uint32_t mapn;                           /* (0.78) las teclas apretadas, para ver cuál se aprieta */
     uint8_t epage;                           /* EDIT (0.62): el canal del mezclador (PB_MX_*: acordes, bajo, batería, loop,
                                               * melodía; pb_ed) */
     int16_t pet_x0;                          /* (Port 24) desde dónde puede caminar la mascota (pb_head) */
@@ -900,7 +904,8 @@ static void pb_head(const char *name, const char *ctx, const char *right, uint16
     int32_t chw = pb_now_chord(chn) ? pb_w(&AF_M, chn) + 8 : 0;   /* (0.48) el acorde que suena, antes de lo de la derecha */
     char pg[8] = "P1/3";
     int32_t w;
-    if (pu.scr != PB_SEQ && pu.scr != PB_EDIT) {         /* la página, sólo donde hay más de una ((0.62) EDIT: una) */
+    if (pu.scr != PB_SEQ && pu.scr != PB_EDIT && !pu.map) {   /* la página, sólo donde hay más de una ((0.62) EDIT: una;
+                                                          * (0.78) el mapa: ninguna) */
         pg[1] = (char)('1' + (pu.scr == PB_GLO ? pu.gpage : pu.scr == PB_SAVE ? pu.spage : pu.scr == PB_EDIT ? pu.epage
                               : pu.scr == PB_PAR ? pu.ppage : pu.scr == PB_ARP ? pu.apage : pu.scr));
         {                                                /* (0.67) cuántas: las de la lista de cada botón
@@ -939,7 +944,7 @@ static void pb_head(const char *name, const char *ctx, const char *right, uint16
     pu.pet_x0 = (int16_t)(x + 2);                       /* (la mascota camina de aquí a la derecha) */
     const char *const *nm = 0;
     uint32_t nn = 0, cur = 0;
-    if ((int32_t)(pu.flash_until - fm1_ms) > 0 && pb_fam_pages(&nm, &nn, &cur)) {   /* las páginas del botón */
+    if (!pu.map && (int32_t)(pu.flash_until - fm1_ms) > 0 && pb_fam_pages(&nm, &nn, &cur)) {   /* las páginas del botón */
         uint32_t i;
         int32_t tw = (int32_t)(nn - 1u) * pb_w(&AF_S, " · ");
         for (i = 0; i < nn; i++)
@@ -5257,8 +5262,17 @@ static void pb_shift_panel(pb_slot *L)
 }
 /* la leyenda del pie y cuántos grupos hay (SELECT). (0.57) Sin nombres de grupo: decían la primera perilla del grupo,
  * no qué era el grupo, y se leían como rótulos de K2–K4 */
+#define PB_MAP_N 24u                                      /* (0.78) el mapa: los controles (más abajo) */
+static const char *const PB_MAP_NAME[PB_MAP_N + 1u];
 static uint32_t pb_footer_legend(pb_slot *L)
 {
+    if (pu.map) {                                 /* (0.78) el mapa: K1 recorre los controles */
+        const char *v = pu.mapc == 3u ? "ALGO" : pu.mapc == 20u ? "PLAY" : pu.mapc == 22u ? "Whites"   /* (los que no caben) */
+                        : pu.mapc == 23u ? "Blacks" : pu.mapc < PB_MAP_N ? PB_MAP_NAME[pu.mapc] : "—";
+        L[0] = (pb_slot){"Control", v, 0};
+        L[1] = L[2] = L[3] = (pb_slot){"", "", 0};
+        return 1;
+    }
     pb_legend(pb_grp(), L);
     return pb_grp_count();
 }
@@ -5453,6 +5467,115 @@ static void pb_draw_boot(void)
         pb_boot_text(50, 226, (t * 5u / 2000u) % 2u ? "> ready_" : "> ready");
 }
 
+/* ------------------------------------------------------------ el mapa --- */
+/* (0.78) GLO mantenido: el FM-1 dibujado (la disposición «wide» de web/panel.js, a 21/100) y lo que hace cada control.
+ * El que se aprieta o se gira se ilumina y se explica abajo, en vez de hacer lo suyo; K1 los recorre todos; las teclas
+ * siguen sonando (se explican según el teclado); GLO cierra (Carlo, 2026-12-22: «tocar para saber») */
+/* PB_MAP_N (arriba): los controles; PB_MAP_N mismo, la presentación */
+#define PB_MAP_WK 22u
+#define PB_MAP_BK 23u
+#define PB_MS(v) ((int32_t)(v) * 21 / 100)
+#define PB_MX0 15
+#define PB_MY0 27
+static const char *const PB_MAP_NAME[PB_MAP_N + 1u] = {
+    "MASTER", "SELECT", "PRESETS", "ALGORITHM", "OCT\xE2\x88\x92", "OCT+", "K1", "K2", "K3", "K4",
+    "FX", "SEL", "ENV", "LFO", "EDIT", "GLO", "HOME", "SAVE", "ARP", "SEQ", "PLAY / STOP", "REC", "White keys", "Black keys",
+    "FM-1 map"};
+static const char *const PB_MAP_TXT[PB_MAP_N + 1u][2] = {
+    {"Master volume of the whole FM-1.", ""},
+    {"Changes the knob group (K2\xE2\x80\x93K4).", "In EDIT: picks the channel."},
+    {"The sound family of the instrument", "the keyboard plays (Piano, EP, Pad\xE2\x80\xA6)."},
+    {"The variant inside that sound family.", "SEL + ALGORITHM: back to factory."},
+    {"Cancels or goes back.", "SEL + OCT\xE2\x88\x92: melody (or bass) octave down."},
+    {"Does what the screen offers: add,", "delete, save\xE2\x80\xA6 SEL + OCT+: octave up."},
+    {"First knob: rows, parts, chords.", "SEL + K1 moves the chosen one."},
+    {"The footer shows what each knob does", "and its value \xC2\xB7 SEL + knob: fine steps."},
+    {"The footer shows what each knob does", "and its value \xC2\xB7 SELECT: next group."},
+    {"The footer shows what each knob does", "and its value \xC2\xB7 SEL + knob: fine steps."},
+    {"Effects: delay, reverb, chorus, filter.", "SEL + FX: freezes the reverb."},
+    {"Tap: keyboard chords \xE2\x86\x92 melody \xE2\x86\x92 bass.", "Hold: shortcuts with other buttons."},
+    {"Envelopes: attack, decay, sustain", "and release of each instrument."},
+    {"Modulations: two LFOs and the matrix", "of what they move."},
+    {"The mixer: chords, bass, drums, loop", "and melody \xC2\xB7 SELECT picks the channel."},
+    {"Settings, first steps, the keys, about.", "Hold: this map."},
+    {"The song: its parts in order. Again:", "pivots, drums and the loop."},
+    {"8 places for songs, and structure", "templates \xC2\xB7 SEL + SAVE: quick save."},
+    {"How chords are played (ways A\xE2\x80\x93G)", "and the bass lines (P3, P4)."},
+    {"Sections and their chords. Hold: the", "keys, to try another key or mode."},
+    {"Plays from the chosen part; in SEQ,", "the section alone \xC2\xB7 SEL + PLAY: panic."},
+    {"Tap: records where you are. Hold: pick", "what to record \xC2\xB7 SEL + REC: undo."},
+    {"Each white key: a chord of the key", "(I ii iii IV V vi vii, and on up)."},
+    {"With a white key: the chord's color", "(7, 9, sus4, inversions, sustain\xE2\x80\xA6)."},
+    {"Press or turn any control to see", "what it does \xC2\xB7 K1: all \xC2\xB7 GLO closes."}};
+static const int16_t PB_MAP_KNOB[8][3] = {{105, 100, 24}, {215, 100, 24}, {105, 205, 24}, {215, 205, 24},
+                                         {610, 100, 22}, {714, 100, 22}, {818, 100, 22}, {922, 100, 22}};
+static const uint8_t PB_MAP_BAFTER[11] = {0, 1, 2, 4, 5, 7, 8, 9, 11, 12, 14};   /* la blanca tras la que va cada negra */
+static void pb_disc(int32_t cx, int32_t cy, int32_t r, uint16_t c)
+{
+    int32_t dy, w;
+    for (dy = -r; dy <= r; dy++) {
+        for (w = r; w > 0 && w * w + dy * dy > r * r + r / 2; w--)
+            ;
+        cv_rect(cx - w, cy + dy, 2 * w + 1, 1, c);
+    }
+}
+static void pb_map_box(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)   /* en unidades de panel.js */
+{
+    int32_t X = PB_MX0 + PB_MS(x), Y = PB_MY0 + PB_MS(y), W = PB_MS(w), H = PB_MS(h);
+    cv_rect(X + 1, Y, W - 2, H, c);                       /* las esquinas, apenas redondas */
+    cv_rect(X, Y + 1, W, H - 2, c);
+}
+static void pb_draw_map(void)
+{
+    static const uint16_t TRAY = PB_RGB(0x1c, 0x1c, 0x1b);
+    uint32_t c = pu.mapc <= PB_MAP_N ? pu.mapc : PB_MAP_N, i;
+    int32_t pitch2 = (928 - 24) * 2 / 16;                 /* el paso de las teclas, en medias unidades */
+    char t[48];
+    pb_head("GLO", "FM-1 map", 0, PB_GRAY);
+    pb_map_box(0, 0, 1000, 624, PB_LINE);                 /* el cuerpo, las bandejas, la pantalla */
+    pb_map_box(50, 250, 220, 50, TRAY);
+    pb_map_box(568, 160, 400, 140, TRAY);
+    pb_map_box(36, 332, 928, 256, TRAY);
+    pb_map_box(292, 44, 256, 256, PB_BG);
+    pb_map_box(310, 62, 220, 22, PB_LINE);                /* (en la pantalla, el encabezado) */
+    for (i = 0; i < 8u; i++) {                            /* las perillas: MASTER SELECT PRESETS ALGORITHM, K1..K4 */
+        uint32_t id = i < 4u ? i : i + 2u;
+        pb_disc(PB_MX0 + PB_MS(PB_MAP_KNOB[i][0]), PB_MY0 + PB_MS(PB_MAP_KNOB[i][1]), PB_MS(PB_MAP_KNOB[i][2]),
+                c == id ? PB_ACC : PB_OFF);
+    }
+    pb_map_box(60, 258, 90, 34, c == 4u ? PB_ACC : PB_OFF);   /* OCT− OCT+ */
+    pb_map_box(170, 258, 90, 34, c == 5u ? PB_ACC : PB_OFF);
+    for (i = 0; i < 12u; i++)                             /* los botones: FX SEL ENV LFO EDIT GLO / HOME SAVE ARP SEQ PLAY REC */
+        pb_map_box(582 + (int32_t)(i % 6u) * 63, 174 + (int32_t)(i / 6u) * 62, 54, 48,
+                   c == 10u + i ? PB_ACC : i == 11u ? PB_RGB(0x6a, 0x2a, 0x26) : PB_OFF);
+    for (i = 0; i < 16u; i++)                             /* las blancas, abajo; las negras, arriba */
+        pb_map_box(36 + 12 + ((int32_t)i * 2 + 1) * pitch2 / 4 - 22, 470, 44, 108, c == PB_MAP_WK ? PB_ACC : PB_GRAY);
+    for (i = 0; i < 11u; i++)
+        pb_map_box(36 + 12 + ((int32_t)PB_MAP_BAFTER[i] + 1) * pitch2 / 2 - 22, 342, 44, 108, c == PB_MAP_BK ? PB_ACC : PB_OFF);
+    pb_text(8, 177, &AF_M, PB_MAP_NAME[c], c < PB_MAP_N ? PB_ACC : PB_INK, PB_BG, 'l');
+    if ((c == PB_MAP_WK || c == PB_MAP_BK) && pb.mel) {   /* la melodía o el bajo: las teclas son notas */
+        strcpy(t, pb.mel == PB_KB_BASS ? "Bass: notes, as on any keyboard." : "Melody: notes, as on any keyboard.");
+        pb_clip(8, 191, &AF_S, t, PB_INK, PB_BG, 224);
+        pb_clip(8, 204, &AF_S, "SEL: chords \xE2\x86\x92 melody \xE2\x86\x92 bass.", PB_GRAY, PB_BG, 224);
+        return;
+    }
+    pb_clip(8, 191, &AF_S, PB_MAP_TXT[c][0], PB_INK, PB_BG, 224);
+    if (PB_MAP_TXT[c][1][0])
+        pb_clip(8, 204, &AF_S, PB_MAP_TXT[c][1], PB_GRAY, PB_BG, 224);
+}
+static void pb_map_pick(uint32_t c) { pu.mapc = (uint8_t)c; }
+static void pb_map_browse(int32_t d)                      /* K1: todos, en loop (la presentación no) */
+{
+    int32_t c = (pu.mapc < PB_MAP_N ? (int32_t)pu.mapc : d > 0 ? -1 : 0) + d;
+    pu.mapc = (uint8_t)((c % (int32_t)PB_MAP_N + (int32_t)PB_MAP_N) % (int32_t)PB_MAP_N);
+}
+static void pb_map_open(void)
+{
+    pu.map = 1;
+    pu.mapc = PB_MAP_N;
+    pu.mapn = fm1_in.notes;
+}
+
 static int pb_rmenu_on(void);
 static void pb_draw_recmenu(void);
 static void pb_page(void)
@@ -5464,6 +5587,13 @@ static void pb_page(void)
     if (pb_rmenu_on()) {                          /* (0.64) REC mantenido: la lista */
         pb_draw_recmenu();
         pb_toast_draw();
+        return;
+    }
+    if (pu.map) {                                 /* (0.78) GLO mantenido: el mapa */
+        pb_draw_map();
+        pb_footer();
+        pb_toast_draw();
+        pb_pet_draw();
         return;
     }
     if (pu.scr == PB_SEQ)
@@ -5609,7 +5739,8 @@ static uint32_t pb_signature(void)
     }
     PB_MIX(pu.epage | pb_snd[0].fam << 2 | pb_snd[0].var << 6 | pb_snd[1].fam << 9 | pb_snd[1].var << 13 |
            (uint32_t)pb_bas.fam << 16 | (uint32_t)pb_bas.var << 18);
-    PB_MIX(pb.mix | pb_frz.on << 2 | (uint32_t)pb_unsaved() << 3 | (uint32_t)pb_rmenu_on() << 4);   /* (0.64) la lista de REC */
+    PB_MIX(pb.mix | pb_frz.on << 2 | (uint32_t)pb_unsaved() << 3 | (uint32_t)pb_rmenu_on() << 4 | (uint32_t)pu.map << 5 |
+           (uint32_t)pu.mapc << 6);   /* (0.64) la lista de REC; (0.78) el mapa */   /* (0.64) la lista de REC */
     PB_MIX(pb.mel | pb.lock << 2 | (uint32_t)(uint8_t)pb.oct << 3 | (uint32_t)pb_shift_view() << 11 |
            (uint32_t)(uint8_t)pb.boct << 12);
     PB_MIX(pu.spage | pu.scur << 2 | pu.tsel << 8 | (uint32_t)pu.sact << 16 | (uint32_t)pu.sarm << 18 | (uint32_t)pb_slot_cur << 20);
@@ -6702,6 +6833,16 @@ static void pibot_input(void)
     for (b = 0; b < NB; b++) {
         if (!((pressed >> panel.btn[b]) & 1u))
             continue;
+        if (pu.map) {                             /* (0.78) el mapa: el botón se explica; GLO cierra */
+            static const uint8_t ID[NB] = {10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 4, 5};
+            if (b == B_GLO)
+                pu.map = 0;
+            else
+                pb_map_pick(ID[b]);
+            if (b == B_SCL)
+                pb.shift_used = 1;                /* (soltarlo no cambia el teclado) */
+            continue;
+        }
         pu_u.ftag = (uint16_t)(0x100u + (fm1_ms & 0xFFu) * 16u + b);   /* cada toque de botón, un cambio aparte */
         if (held && b != B_SCL) {                 /* SEL + botón: la función secundaria */
             pb.shift_used = 1;
@@ -6776,9 +6917,13 @@ static void pibot_input(void)
         else if (b == B_HOME && (pu.scr == PB_SEQ || pu.scr == PB_GLO || pu.scr == PB_SAVE || pu.scr == PB_EDIT ||
                                  pu.scr == PB_PAR || pu.scr == PB_ARP))
             pb_seq_close();
-        else if (b == B_FX || b == B_ENV || b == B_LFO || b == B_ARP || b == B_EDIT || b == B_SAVE || b == B_GLO ||
-                 b == B_HOME)
+        else if (b == B_FX || b == B_ENV || b == B_LFO || b == B_ARP || b == B_EDIT || b == B_SAVE || b == B_HOME)
             pb_page_btn(b);
+        else if (b == B_GLO) {                    /* (0.78) GLO: al soltarlo, su página; mantenido, el mapa */
+            pu.gdown = 1;
+            pu.gdone = 0;
+            pu.gdown_t = fm1_ms;
+        }
         else if (b == B_SEQ) {                    /* (0.75) SEQ: al soltarlo, su toque (pb_seq_tap); mantenido, las teclas */
             pu.qdown = 1;
             pu.qdone = 0;
@@ -6825,6 +6970,24 @@ static void pibot_input(void)
             pu.qdown = pu.qdone = 0;
         }
     }
+    if (pu.gdown) {                               /* (0.78) GLO apretado: mantenido abre el mapa; suelto antes, su página */
+        if (!pu.gdone && fm1_ms - pu.gdown_t >= PB_RHOLD_MS) {
+            pu.gdone = 1;
+            pb_map_open();
+        }
+        if (!((fm1_in.buttons >> panel.btn[B_GLO]) & 1u)) {
+            if (!pu.gdone)
+                pb_page_btn(B_GLO);
+            pu.gdown = pu.gdone = 0;
+        }
+    }
+    if (pu.map) {                                 /* (0.78) el mapa: la tecla que se aprieta se explica (y suena) */
+        uint32_t n = fm1_in.notes & ((1u << 27) - 1u), nw = n & ~pu.mapn, k;
+        pu.mapn = n;
+        for (k = 0; k < 27u; k++)
+            if (nw >> k & 1u)
+                pb_map_pick((0x5AD5AD5u >> k & 1u) ? PB_MAP_WK : PB_MAP_BK);
+    }
     pb_autosave_tick();
     pu_u.tag = pu_u.ftag ? pu_u.ftag : 0xFFFFu;   /* (sin control: el teclado, REC) */
     if (pu.ekb && pu.scr != PB_EDIT) {           /* (0.62) fuera de EDIT, el teclado de antes (si nadie lo cambió) */
@@ -6848,6 +7011,18 @@ static void pibot_input(void)
     if (pb.full) {
         pb.full = 0;
         pb_toast("16 chords max");
+    }
+    if (pu.map) {                                 /* (0.78) el mapa: K1 recorre; las otras perillas se explican */
+        static const uint8_t EID[7] = {1, 3, 2, 6, 7, 8, 9};   /* EN_SELECT, EN_ALGO, EN_PRESET, EN_K1..EN_K4 */
+        int32_t d;
+        for (b = 0; b < 7u; b++)
+            if ((d = panel_enc(EN_SELECT + b)) != 0) {
+                if (b == 3u)
+                    pb_map_browse(d > 0 ? 1 : -1);
+                else
+                    pb_map_pick(EID[b]);
+            }
+        return;
     }
     pb_snd_turn(1, panel_enc(EN_PRESET));
     pb_snd_turn(0, panel_enc(EN_ALGO));

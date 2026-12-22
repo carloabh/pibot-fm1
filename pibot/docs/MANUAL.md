@@ -72,6 +72,7 @@ Encima de eso:
 | **REC** | Toque corto: graba donde corresponde. Mantenido: la lista de todo lo que se puede grabar. |
 | **OCT+ / OCT−** | **OCT+ ejecuta** lo que la pantalla propone (agregar, borrar, crear, guardar…). **OCT− cancela o vuelve.** |
 | **SEL** | Toque: cambia el teclado (acordes → melodía → bajo). Mantenido: atajos con otros botones, y K1 mueve. |
+| **GLO mantenido** | El mapa del FM-1: lo que se aprieta o se gira se explica (ver [GLO](#14-glo-ajustes-y-ayuda)). |
 
 Tres reglas valen en todo el firmware:
 
@@ -644,6 +645,16 @@ afinación, lo avisa en naranja.
 ## 14. GLO: ajustes y ayuda
 
 GLO tiene cuatro páginas: **ajustes → primeros pasos → teclas → acerca de**.
+
+### GLO mantenido: el mapa del FM-1
+
+![El mapa del FM-1](manual/78-glo-mapa.png)
+
+Mantener GLO un momento (un tercio de segundo) abre un dibujo del FM-1. **Apretar cualquier botón o girar cualquier
+perilla lo ilumina y explica abajo qué hace**, sin hacer su acción (SEQ no abre SEQ, PLAY no toca, SEL no cambia el
+teclado). **K1 recorre todos los controles** uno por uno. Las teclas siguen sonando y se explican según el teclado
+(acordes, melodía o bajo). **GLO lo cierra** y deja la pantalla donde estaba. El toque corto de GLO sigue pasando de
+página, al soltarlo.
 
 ### P1 ajustes
 

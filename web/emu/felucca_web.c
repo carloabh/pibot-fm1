@@ -764,6 +764,7 @@ EXPORT uint32_t web_pb_llen(void) { return pb.pl.llen; }   /* (πbot 0.49) el la
 EXPORT uint32_t web_pb_end_stop(void) { return pb.song.end_stop; }
 EXPORT uint32_t web_pb_click(void) { return pb.metro | pb.countin << 1 | pb.cin_run << 3 | pb.playing << 4; }   /* (πbot) GLO */
 EXPORT uint32_t web_pb_gpage(void) { return pu.gpage; }
+EXPORT uint32_t web_pb_map(void) { return pu.map | (uint32_t)pu.mapc << 8; }   /* (πbot, 0.78) GLO mantenido: el mapa */
 EXPORT uint32_t web_pb_spage(void) { return pu.spage; }   /* (πbot) SAVE */
 EXPORT const char *web_pb_song_name(void) { return pb.song.name; }
 EXPORT uint32_t web_pb_mel(void) { return pb.mel; }   /* (πbot) SEL */

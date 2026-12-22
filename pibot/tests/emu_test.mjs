@@ -2064,6 +2064,54 @@ render(4000);
   render(100);
 }
 
+// ---- (0.78) GLO mantenido: el mapa del FM-1; lo que se aprieta o se gira se explica (sin hacer lo suyo); K1 recorre;
+// las teclas suenan; GLO cierra; el toque corto de GLO, como antes ----
+{
+  const PB = { HOME: 6, GLO: 5, SEQ: 9, PLAY: 10 }, SEL = 1;
+  const map = () => ex.web_pb_map() & 255, mc = () => ex.web_pb_map() >> 8;
+  tap(PB.HOME); for (let i = 0; i < 5 && ex.web_pb_scr() !== 0; i++) tap(PB.HOME);
+  render(100);
+  const scr0 = ex.web_pb_scr(), mel0 = ex.web_pb_mel(), snd0 = ex.web_pb_snd(0), nc0 = (() => { let n = 0; while (ex.web_pb_clipped(n)) n++; return n; })();
+  ex.web_buttons(1 << PB.GLO); render(200);
+  check("0.78: GLO apretado un momento: todavía nada", map() === 0 && ex.web_pb_scr() === scr0);
+  render(300); ex.web_buttons(0); render(60);
+  check("0.78: GLO mantenido: el mapa del FM-1, con la presentación", map() === 1 && mc() === 24 && seenTexts().includes("FM-1 map") && ex.web_pb_scr() === scr0,
+    `${ex.web_pb_map()} ${ex.web_pb_scr()}`);
+  png("78a-mapa");
+  tap(PB.SEQ); render(100);
+  check("0.78: en el mapa, SEQ se explica y no se abre", map() === 1 && mc() === 19 && ex.web_pb_scr() === scr0 && seenTexts().some((t) => t.startsWith("Sections and their chords")),
+    `${ex.web_pb_map()} ${ex.web_pb_scr()}`);
+  png("78b-mapa-seq");
+  tap(PB.PLAY); render(200);
+  check("0.78: … PLAY se explica y no toca", mc() === 20 && !(ex.web_pb_click() & 16), `${mc()} ${ex.web_pb_click()}`);
+  tap(SEL); render(100);
+  check("0.78: … SEL se explica y no cambia el teclado", mc() === 11 && ex.web_pb_mel() === mel0, `${mc()} ${ex.web_pb_mel()}`);
+  turn(ALGO, 1); render(100);
+  check("0.78: … ALGORITHM se explica y no cambia el sonido", mc() === 3 && ex.web_pb_snd(0) === snd0, `${mc()} ${ex.web_pb_snd(0)}`);
+  turn(EN.K3, 1); render(100);
+  check("0.78: … K3 se explica", mc() === 8, `${mc()}`);
+  turn(EN.K1, 1); render(100);
+  check("0.78: … K1 pasa al siguiente (K4)", mc() === 9 && cstr(ex.web_pb_foot(0)) === "Control=K4", `${mc()} ${cstr(ex.web_pb_foot(0))}`);
+  keyDown(WHITE[2]); render(150); const l = last(); keyUp(WHITE[2]); render(200);
+  check("0.78: … una blanca suena y se explica", mc() === 22 && l.length >= 3, `${mc()} ${l}`);
+  png("78c-mapa-blancas");
+  keyDown(BLACK[0]); render(100); keyUp(BLACK[0]); render(100);
+  check("0.78: … una negra se explica", mc() === 23, `${mc()}`);
+  const seen = new Set();
+  for (let i = 0; i < 24; i++) { turn(EN.K1, 1); render(60); seen.add(mc()); }
+  let nc1 = 0; while (ex.web_pb_clipped(nc1)) nc1++;
+  const cut = []; for (let i = nc0; i < nc1; i++) cut.push(cstr(ex.web_pb_clipped(i)));
+  check("0.78: K1 recorre los 24 controles, y ninguna explicación se corta", seen.size === 24 && cut.length === 0, `${seen.size} · ${cut.join(" | ")}`);
+  tap(PB.GLO); render(100);
+  check("0.78: GLO cierra el mapa: la pantalla de antes", map() === 0 && ex.web_pb_scr() === scr0, `${ex.web_pb_map()} ${ex.web_pb_scr()}`);
+  tap(PB.GLO); render(100);
+  check("0.78: GLO, un toque: abre GLO (como antes)", map() === 0 && ex.web_pb_scr() === 5 && ex.web_pb_gpage() === 0, `${ex.web_pb_scr()} ${ex.web_pb_gpage()}`);
+  tap(PB.GLO); render(100);
+  check("0.78: … y otro toque, la página siguiente", ex.web_pb_gpage() === 1, `${ex.web_pb_gpage()}`);
+  tap(PB.HOME); for (let i = 0; i < 5 && ex.web_pb_scr() !== 0; i++) tap(PB.HOME);
+  render(100);
+}
+
 // ---- (Port 36, v4.62/v4.63) Metales y Metal FM: dos familias al final, con sus macros propias ----
 {
   const PB = { EDIT: 4, HOME: 6 };
