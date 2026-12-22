@@ -148,7 +148,8 @@ lo dice siempre, y la luz de SEL queda encendida en melodía y bajo.
 
 **GLO › teclas** muestra qué toca cada tecla en la tonalidad actual, y se iluminan al apretarlas. **Mantener una
 negra muestra lo que dan las blancas con ella**: con 7 apretada se ven las séptimas, con prestado los acordes
-prestados (y una línea lo explica).
+prestados (y una línea lo explica). Se abre rápido **manteniendo SEQ**, y ahí **K2 cambia el tono y K3 el modo** de la
+parte: el teclado toca en la tonalidad nueva en el acto, para probar antes de grabar (SEL + REC lo deshace).
 
 ![GLO teclas, acordes](manual/49-glo-teclas.png)
 
@@ -247,7 +248,8 @@ mientras se mantiene REC no suenan.
 ## 7. HOME: la canción
 
 HOME tiene cuatro páginas: **canción → pivote → batería → loop**. El botón HOME pasa de una a otra. En las cuatro,
-**K1 recorre las partes** y **SEL + K1 mueve la parte** (con la canción detenida).
+**K1 recorre las partes** y **SEL + K1 mueve la parte** (con la canción detenida; P1 lo recuerda abajo, «SEL + K1 la
+mueve»).
 
 ### P1 canción
 
@@ -363,7 +365,8 @@ el gajo** (se repite cada vez). **OCT− vuelve a la rueda.**
 ## 8. SEQ: las secciones y sus acordes
 
 SEQ abre la sección de la parte elegida. **SEQ otra vez pasa a la sección siguiente**; después de la última aparece
-«+ nueva sección». **HOME** vuelve a la canción.
+«+ nueva sección». **HOME** vuelve a la canción. **Mantener SEQ** abre las teclas (GLO › teclas) con el tono y el modo
+en K2 y K3.
 
 ![SEQ](manual/16-seq.png)
 
@@ -394,7 +397,7 @@ SEQ abre la sección de la parte elegida. **SEQ otra vez pasa a la sección sigu
 |---|---|---|---|
 | 1 | **Duración:** ½, ×1, ×2… (en REC TIEMPO, en tiempos) | **Tipo:** tríada, 7ª, 9ª, sus… (conserva los colores: 6, 11/#11, abierto, pedal, prestado) | **Inversión:** fundamental, 1ª, 2ª, 3ª |
 | 2 | **Grado:** I a VII | **Suena:** sí · solo bajo · N.C. (silencio) | **Manera:** «—» (bloque una vez) o A–H |
-| 3 | **Borrar:** «sí» y OCT+ lo borra | **Bajo:** la línea de su sección, nota, o una línea 1–8 | — |
+| 3 | **Borrar:** «sí» y OCT+ lo borra | **Bajo:** la línea de su sección, nota, o una línea 1–8 | **Abierto:** sí/no, el voicing abierto sin volver a grabar |
 
 ![SEQ, la manera del acorde](manual/18-seq-manera.png)
 
@@ -668,7 +671,8 @@ Ocho pasos para empezar, sin perillas.
 ### P3 teclas
 
 Qué toca cada tecla con el teclado actual (ver las capturas de la [sección 4](#4-el-teclado-acordes-melodía-y-bajo)).
-Las teclas se iluminan al apretarlas.
+Las teclas se iluminan al apretarlas. **K2 Tono** y **K3 Modo** cambian la tonalidad de la parte elegida (la misma de
+HOME P1), y el teclado la toca en el acto. También se abre **manteniendo SEQ** desde cualquier pantalla.
 
 ### P4 acerca de
 
@@ -757,7 +761,7 @@ Además:
 | Escuchar una sección sola | SEQ, PLAY. |
 | Escuchar la canción | HOME, elegir la parte con K1, PLAY. |
 | Agregar una parte | HOME P1, K1 hasta «+», K2 qué, OCT+. |
-| Cambiar la tonalidad de una parte | HOME P1, K3 Tono. |
+| Cambiar la tonalidad de una parte | HOME P1, K3 Tono; o mantener SEQ: K2 tono, K3 modo, y tocar. |
 | Elegir cómo se toca un acorde | SEQ, acorde, SELECT grupo 2, K4 Manera. Editar la manera en ARP. |
 | Poner batería | HOME P3, K2 Estilo; OCT+ para todas las partes. |
 | Cambiar un sonido | EDIT, SELECT el canal, PRESETS / ALGORITHM. |

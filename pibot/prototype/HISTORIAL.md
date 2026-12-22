@@ -1724,7 +1724,7 @@ Paso 4 de las ideas de Carlo: una página con los canales en un eje y los efecto
   cambiaron por éstas; la de las barras de SELECT (0.57) usa FX filtro, que sigue con dos grupos. Captura 68.
 - Versión 0.68.
 
-## 0.75: «abierto» se ve y K3 Tipo no borra los colores
+## 0.75: «abierto» se ve y se cambia en SEQ; SEQ mantenido: las teclas con tono y modo; HOME dice SEL + K1
 Lista de dudas de Carlo (2026-12-22), punto 1: «SEQ: OPEN no se guarda en el acorde al grabar».
 - **El acorde sí se grababa con «abierto»**, pero no se veía en ninguna parte, y **K3 Tipo** (SEQ, el acorde) lo
   borraba: `pv_chord_set_type` sólo conservaba «prestado». También borraba 6/9, 11/#11 y el pedal (SEL + sostén).
@@ -1732,8 +1732,19 @@ Lista de dudas de Carlo (2026-12-22), punto 1: «SEQ: OPEN no se guarda en el ac
   se va al elegir un tipo (el tipo devuelve la tercera).
 - **SEQ dice «abierto»** junto a la duración del acorde elegido («1 compás · abierto»). El pedal ya se veía en el
   nombre («/C»).
-- Pruebas: núcleo 250 (el tipo conserva los colores; el power chord se va); simulador: REC con «abierto» lo graba, SEQ
-  lo dice, K3 Tipo no lo borra. Captura 18e-seq-abierto.
+- **SEQ, el acorde, grupo 3, K4 «Abierto»** (sí/no): el voicing abierto sin volver a grabar el acorde (Carlo intentó
+  reescribir uno como abierto en SEQ y no había cómo).
+- **Mantener SEQ abre GLO › teclas**, y ahí **K2 Tono y K3 Modo** cambian la tonalidad de la parte elegida (la de HOME
+  P1; desde SEQ, la primera parte que usa la sección abierta). Carlo sólo tocaba en C: el teclado toca en la tonalidad
+  de la parte, pero cambiarla estaba en HOME, lejos de la vista de las teclas; ahora se prueba otra tonalidad y se oye
+  antes de grabar. SEL + REC lo deshace. SEQ hace su toque al soltarlo (como REC); mantenido (350 ms) abre las teclas,
+  que quedan abiertas para tocar con las dos manos. SEQ en «+» lo dice: «SEQ mantenido: las teclas».
+- **HOME P1 dice «SEL + K1 la mueve»** en lugar de «total» con una parte elegida y la canción detenida (Carlo no sabía
+  que SEL mantenido tiene atajos).
+- Pruebas: núcleo 250 (el tipo conserva los colores; el power chord se va); simulador 568: REC con «abierto» lo graba,
+  SEQ lo dice, K3 Tipo no lo borra; K4 Abierto; SEQ mantenido desde HOME y desde SEQ (sin pasar de sección); K2 y K3
+  en teclas, el teclado en el tono nuevo, SEL + REC deshace; los avisos de HOME y de SEQ. Capturas 18e-seq-abierto,
+  75-home-sel-k1, 75-teclas-tono-modo, 75-seq-abierto-k4.
 - Versión 0.75.
 
 ## 0.74: el menor con dominante; 11/#11; power chord; la novena se queda; breakbeat

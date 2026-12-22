@@ -64,6 +64,8 @@ static struct {
     uint8_t ekb;                             /* (0.62) EDIT tomó prestado el teclado: el modo de antes + 1 (0: no) */
     uint8_t rdown, rdone;                    /* (0.64) REC apretado (desde rdown_t); rdone: ya eligió con una tecla */
     uint32_t rdown_t;
+    uint8_t qdown, qdone;                    /* (0.75) SEQ apretado (desde qdown_t); qdone: ya abrió las teclas */
+    uint32_t qdown_t;
     uint8_t epage;                           /* EDIT (0.62): el canal del mezclador (PB_MX_*: acordes, bajo, batería, loop,
                                               * melodía; pb_ed) */
     int16_t pet_x0;                          /* (Port 24) desde dónde puede caminar la mascota (pb_head) */
@@ -1135,7 +1137,8 @@ static void pb_list(void)
         pb_clip(8, 197, &AF_S, "OCT+ borra la parte · OCT− no", PB_PINK, PB_BG, 224);
         return;
     }
-    pb_text(8, 197, &AF_S, "total", PB_GRAY, PB_BG, 'l');
+    /* (0.75) con una parte elegida y la canción detenida, cómo se mueve (Carlo no sabía de SEL + K1) */
+    pb_text(8, 197, &AF_S, pu.row < nt && !pb.playing ? "SEL + K1 la mueve" : "total", PB_GRAY, PB_BG, 'l');
     if (inf)
         pb_text(230, 197, &AF_M, "\xE2\x88\x9E", PB_INK, PB_BG, 'r');
     else {
@@ -1817,6 +1820,8 @@ static void pb_draw_seq(void)
         pb_text(8, 128, &AF_M, n ? "agregar al final" : "sección vacía", PB_INK, PB_BG, 'l');
         pb_text(8, 146, &AF_S, pb.rec ? "blanca: agrega" : "REC: escribir con el teclado", pb.rec ? PB_RED : PB_GRAY,
                 PB_BG, 'l');
+        if (!pb.rec)                              /* (0.75) */
+            pb_text(8, 162, &AF_S, "SEQ mantenido: las teclas", PB_GRAY, PB_BG, 'l');
     } else if (pu.ckill) {
         strcpy(b, "¿borrar ");
         pb_cname(K, &P->ch[sel], b + strlen(b));
@@ -1949,6 +1954,12 @@ static void pb_glo_legend(uint32_t g, pb_slot *L)
     static pb_grow R[PB_GLO_N];
     uint32_t n = pb_glo_rows(0, R), r = pu.grow % n;
     (void)g;
+    if (pu.gpage == 2u && pb.part < pb.song.npart) {   /* (0.75) teclas: el tono y el modo de la parte */
+        const pv_part *pt = &pb.song.part[pb.part];
+        uint8_t lk = (pt->flags & PV_PF_LOCK) != 0;
+        L[1] = (pb_slot){"Tono", PB_NOTE[pt->key.tonic % 12u], lk};
+        L[2] = (pb_slot){"Modo", PB_MSHORT[pt->key.mode % PV_NMODES], lk};
+    }
     if (pu.gpage)
         return;
     L[0] = (pb_slot){"Fila", R[r].fl, 0};
@@ -5133,6 +5144,7 @@ static void pb_legend0(uint32_t g, pb_slot *L)
             pb_seq_line_name(P, &P->ch[c], tl);
             L[1] = (pb_slot){"Borrar", pu.ckill ? "sí" : "no", 0};
             L[2] = (pb_slot){"Bajo", tl, 0};
+            L[3] = (pb_slot){"Abierto", P->ch[c].ext & PV_X_OPEN ? "sí" : "no", 0};   /* (0.75) */
         }
         else {
             int ty = pv_chord_type(&P->ch[c]);
@@ -5931,6 +5943,8 @@ static void pb_seq_turn(uint32_t k, int32_t d, uint32_t g)
             pu.ckill = d > 0;
         else if (g == 2u && k == 3u)              /* (0.60) su línea de bajo: la de su sección, ninguna o 1..8 */
             C->arp = (uint8_t)(PB_CW(C) | (uint32_t)clamp((int32_t)PB_CL(C) + d, 0, PB_NFIG + 1u) << 4);
+        else if (g == 2u && k == 4u)              /* (0.75) voicing abierto, sin volver a grabar el acorde */
+            C->ext = (uint8_t)(d > 0 ? C->ext | PV_X_OPEN : C->ext & ~PV_X_OPEN);
     }
 }
 
@@ -5989,7 +6003,17 @@ static void pb_seq_oct(int d)
 static void pb_glo_turn(uint32_t k, int32_t d, uint32_t g)
 {
     (void)g;
-    if (pu.gpage)                                 /* (v4.64) primeros pasos, teclas y acerca de: sin perillas */
+    if (pu.gpage == 2u && (k == 2u || k == 3u) && pb.part < pb.song.npart) {   /* (0.75) teclas: K2 tono, K3 modo */
+        pv_part *pt = &pb.song.part[pb.part];
+        if (pb_locked(pb.part))
+            pu.lock_until = fm1_ms + 900u;
+        else if (k == 2u)
+            pt->key.tonic = (uint8_t)((((int32_t)pt->key.tonic + d) % 12 + 12) % 12);
+        else
+            pt->key.mode = (uint8_t)((((int32_t)pt->key.mode + d) % PV_NMODES + PV_NMODES) % PV_NMODES);
+        return;
+    }
+    if (pu.gpage)                                 /* (v4.64) primeros pasos y acerca de: sin perillas */
         return;
     if (k == 1u) {
         pu.grow = (uint8_t)clamp((int32_t)(pu.grow % PB_GLO_N) + d, 0, PB_GLO_N - 1);
@@ -6451,6 +6475,38 @@ static int pb_page_same(uint32_t b)
     return b == B_ARP ? pu.scr == PB_ARP : b == B_EDIT ? pu.scr == PB_EDIT : b == B_SAVE ? pu.scr == PB_SAVE
          : b == B_GLO ? pu.scr == PB_GLO : b == B_HOME ? pu.scr < PB_NSCR : 0;
 }
+/* SEQ (un toque): en SEQ, la sección siguiente (tras la última, "+ nueva"); desde otra pantalla, la sección de la parte
+ * elegida, en "+" */
+static void pb_seq_tap(void)
+{
+    if (pu.scr == PB_SEQ) {
+        uint32_t np = pb.song.nprog, cur = pb.seqnew ? np : pb.sprog, nx = (cur + 1u) % (np + 1u);
+        pb.seqnew = nx == np;
+        if (!pb.seqnew)
+            pb.sprog = (uint8_t)nx;
+        pb.csel = -1;
+        pb.rec = 0;
+        pu.ckill = pu.bdup = pu.bkill = 0;
+    } else {
+        uint32_t p = pb.song.part[pb.part].prog;
+        pb_seq_open(p, pb.song.prog[p].n, 0);
+    }
+}
+/* (0.75) SEQ mantenido: GLO › teclas, donde K2 y K3 cambian el tono y el modo de la parte (se oye al tocar, antes de
+ * grabar). Desde SEQ, la parte es la primera que usa la sección abierta (la tonalidad con que SEQ la toca) */
+static void pb_keys_open(void)
+{
+    uint32_t i;
+    if (pu.scr == PB_SEQ && !pb.seqnew && pb.song.part[pb.part].prog != pb.sprog)
+        for (i = 0; i < pb.song.npart; i++)
+            if (pb.song.part[i].prog == pb.sprog) {
+                pb_row(i);
+                break;
+            }
+    pb.seq = pb.rec = 0;
+    pu.scr = PB_GLO;
+    pu.gpage = 2;
+}
 static void pb_page_btn(uint32_t b)
 {
     uint32_t same = (uint32_t)pb_page_same(b);
@@ -6703,17 +6759,10 @@ static void pibot_input(void)
         else if (b == B_FX || b == B_ENV || b == B_LFO || b == B_ARP || b == B_EDIT || b == B_SAVE || b == B_GLO ||
                  b == B_HOME)
             pb_page_btn(b);
-        else if (b == B_SEQ && pu.scr == PB_SEQ) {   /* SEQ otra vez: la sección siguiente; tras la última, "+ nueva" */
-            uint32_t np = pb.song.nprog, cur = pb.seqnew ? np : pb.sprog, nx = (cur + 1u) % (np + 1u);
-            pb.seqnew = nx == np;
-            if (!pb.seqnew)
-                pb.sprog = (uint8_t)nx;
-            pb.csel = -1;
-            pb.rec = 0;
-            pu.ckill = pu.bdup = pu.bkill = 0;
-        } else if (b == B_SEQ) {                  /* desde la canción: la sección de la parte elegida, en "+" */
-            uint32_t p = pb.song.part[pb.part].prog;
-            pb_seq_open(p, pb.song.prog[p].n, 0);
+        else if (b == B_SEQ) {                    /* (0.75) SEQ: al soltarlo, su toque (pb_seq_tap); mantenido, las teclas */
+            pu.qdown = 1;
+            pu.qdone = 0;
+            pu.qdown_t = fm1_ms;
         } else if (b == B_REC) {                  /* (0.64) REC: al soltarlo, su toque (pb_rec_tap); mantenido, la lista */
             pu.rdown = 1;
             pu.rdone = 0;
@@ -6743,6 +6792,17 @@ static void pibot_input(void)
             pu.rdown = pu.rdone = 0;
             pb.rhold = 0;
             pb.rpick = 0;
+        }
+    }
+    if (pu.qdown) {                               /* (0.75) SEQ apretado: mantenido abre las teclas; suelto antes, su toque */
+        if (!pu.qdone && fm1_ms - pu.qdown_t >= PB_RHOLD_MS) {
+            pu.qdone = 1;
+            pb_keys_open();
+        }
+        if (!((fm1_in.buttons >> panel.btn[B_SEQ]) & 1u)) {
+            if (!pu.qdone)
+                pb_seq_tap();
+            pu.qdown = pu.qdone = 0;
         }
     }
     pb_autosave_tick();

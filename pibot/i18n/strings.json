@@ -806,7 +806,10 @@
   "no hay lugar libre: SAVE": "no empty place: SAVE",
   "prestado: los grados del modo menor": "borrowed: the degrees of the minor mode",
   "prestado: los grados del modo mayor": "borrowed: the degrees of the major mode",
-  "mantén una negra: ves qué dan las blancas": "hold a black key: see what the whites play"
+  "mantén una negra: ves qué dan las blancas": "hold a black key: see what the whites play",
+  "Abierto": "Open",
+  "SEL + K1 la mueve": "SEL + K1 moves it",
+  "SEQ mantenido: las teclas": "hold SEQ: the keys"
  },
  "templates": [
   [

@@ -1960,7 +1960,7 @@ render(4000);
   tap(PB.GLO); p.push(ex.web_pb_gpage()); render(100); png("glo-p2-pasos");
   const emptyP = [0, 1, 2, 3].every((k) => foot(k) === "=");
   tap(PB.GLO); p.push(ex.web_pb_gpage()); render(100); png("glo-p4-teclas");
-  const emptyK = [0, 1, 2, 3].every((k) => foot(k) === "="), seenK = seenTexts();
+  const footK = [0, 1, 2, 3].map(foot), emptyK = footK[0] === "=" && footK[1].startsWith("Tono=") && footK[2].startsWith("Modo=") && footK[3] === "=", seenK = seenTexts();
   const romK = ["I", "ii", "vii°", "IM7", "IVM7", "viiø7", "prestado", "inv1", "sostén"].filter((x) => !seenK.includes(x));
   keyDown(WHITE[4]); keyDown(BLACK[0]); render(120); png("glo-p4-teclas-apretadas");
   const lit = cstr(ex.web_pb_now_chord()); keyUp(BLACK[0]); keyUp(WHITE[4]); render(300);
@@ -2006,12 +2006,58 @@ render(4000);
   const empty = [0, 1, 2, 3].every((k) => foot(k) === "=");
   tap(PB.GLO); p.push(ex.web_pb_gpage());
   check("0.53, 0.55, 0.69: GLO ajustes › primeros pasos › teclas › acerca de › ajustes", p.join() === "0,1,2,3,0", p.join());
-  check("0.53: teclas: grados en las blancas y la función de cada negra; sin perillas", emptyK && romK.length === 0, `faltan: ${romK.join(" ")}`);
+  check("0.53, 0.75: teclas: grados en las blancas y la función de cada negra; K2 Tono, K3 Modo", emptyK && romK.length === 0, `${footK.join(" ")} · faltan: ${romK.join(" ")}`);
   check("0.53: teclas: se puede tocar mirándola (V7 suena)", /7$/.test(lit), lit);
   check("Port 37: primeros pasos: sin perillas (sin pie)", emptyP);
   check("0.69: K1 «Fila» recorre la lista: Tempo arriba, Metro la sexta; un solo grupo", t0 === "Fila=Tempo" && m0 === "Fila=Metro" && g1 === 0, `${t0} ${m0} ${g1}`);
   check("v4.65: GLO acerca de no tiene perillas (sin pie)", empty);
   tap(PB.HOME); render(100);
+}
+
+// ---- (0.75) SEQ mantenido: GLO › teclas, con el tono y el modo de la parte (se oye antes de grabar); HOME dice
+// «SEL + K1 la mueve»; SEQ en «+» dice lo de SEQ mantenido; el acorde, grupo 3, K4 «Abierto» ----
+{
+  const PB = { HOME: 6, SEQ: 9 }, SEL = 1, REC = 11;
+  const hold = (b, ms) => { ex.web_buttons(1 << b); render(ms); ex.web_buttons(0); render(60); };
+  const grp = (g) => { for (let i = 0; i < 4 && ex.web_pb_grp() !== g; i++) { ex.web_enc(0, 1); render(80); } };
+  const undo = () => { ex.web_buttons(1 << SEL); render(60); ex.web_buttons(1 << SEL | 1 << REC); render(60); ex.web_buttons(1 << SEL); render(60); ex.web_buttons(0); render(60); };
+  tap(PB.HOME); for (let i = 0; i < 5 && ex.web_pb_scr() !== 0; i++) tap(PB.HOME);
+  render(100);
+  for (let i = 0; i < 30 && ex.web_pb_row() !== 0; i++) turn(EN.K1, -1);
+  render(100);
+  check("0.75: HOME P1, con una parte elegida y detenida: «SEL + K1 la mueve»", seenTexts().includes("SEL + K1 la mueve"), seenTexts().slice(-5).join("|"));
+  png("75-home-sel-k1");
+  const k0 = ex.web_pb_key(), t0 = k0 & 255, m0 = k0 >> 8;
+  hold(PB.SEQ, 500);
+  check("0.75: SEQ mantenido (desde HOME): GLO › teclas", ex.web_pb_scr() === 5 && ex.web_pb_gpage() === 2, `${ex.web_pb_scr()} ${ex.web_pb_gpage()}`);
+  turn(EN.K2, 2); render(100);
+  check("0.75: teclas, K2: el tono de la parte sube dos semitonos", (ex.web_pb_key() & 255) === (t0 + 2) % 12, `${t0} → ${ex.web_pb_key() & 255}`);
+  keyDown(WHITE[0]); render(150); const l = last(); keyUp(WHITE[0]); render(300);
+  check("0.75: … y la blanca 1 suena en el tono nuevo (antes de grabar)", l.length > 2 && l[0] % 12 === (t0 + 2) % 12, l.join(" "));
+  turn(EN.K3, 1); render(100);
+  check("0.75: teclas, K3: el modo de la parte", (ex.web_pb_key() >> 8) === (m0 + 1) % 6, `${m0} → ${ex.web_pb_key() >> 8}`);
+  png("75-teclas-tono-modo");
+  undo();
+  check("0.75: SEL + REC (una vez) deshace el tono y el modo", ex.web_pb_key() === k0, `${k0} → ${ex.web_pb_key()}`);
+  tap(PB.SEQ); render(100);
+  check("0.75: SEQ, un toque: abre SEQ (como antes)", ex.web_pb_scr() === 4, `${ex.web_pb_scr()}`);
+  check("0.75: SEQ en «+»: «SEQ mantenido: las teclas»", seenTexts().includes("SEQ mantenido: las teclas"), seenTexts().slice(-5).join("|"));
+  const sp = ex.web_pb_sprog(), n = ex.web_pb_prog_n(sp);
+  if (n > 0) {
+    turn(EN.K1, -1); grp(2); render(100);
+    const e0 = ex.web_pb_pc_ext(sp, n - 1) & 32;
+    turn(EN.K4, e0 ? -1 : 1); render(100);
+    const e1 = ex.web_pb_pc_ext(sp, n - 1) & 32, f4 = cstr(ex.web_pb_foot(3));
+    png("75-seq-abierto-k4");
+    turn(EN.K4, e0 ? 1 : -1); render(100);
+    check("0.75: SEQ, acorde, grupo 3, K4 «Abierto»: lo prende y lo apaga sin grabar", e1 !== e0 && (ex.web_pb_pc_ext(sp, n - 1) & 32) === e0 && f4.startsWith("Abierto="), `${e0} → ${e1} · ${f4}`);
+    grp(0);
+  }
+  const s0 = ex.web_pb_sprog();
+  hold(PB.SEQ, 500);
+  check("0.75: SEQ mantenido en SEQ: las teclas, sin pasar a la sección siguiente", ex.web_pb_scr() === 5 && ex.web_pb_gpage() === 2 && ex.web_pb_sprog() === s0, `${ex.web_pb_scr()} ${ex.web_pb_sprog()}`);
+  tap(PB.HOME); for (let i = 0; i < 5 && ex.web_pb_scr() !== 0; i++) tap(PB.HOME);
+  render(100);
 }
 
 // ---- (Port 36, v4.62/v4.63) Metales y Metal FM: dos familias al final, con sus macros propias ----
