@@ -434,8 +434,8 @@ static const char *const PB_RHY[PB_NRHY][PV_NMETER] = {
 };
 static const char *const PB_RHY_NAME[PB_NRHY][PV_NMETER] = {
     {"charleston", "charleston", "charleston"}, {"tresillo", "tresillo", "hemiola"},
-    {"contratiempo", "contratiempo", "contratiempo"}, {"2 y 4", "2 y 3", "2º pulso"}, {"bossa", "bossa", "bossa"},
-    {"clave", "clave", "campana"}, {"galope", "galope", "galope"}, {"sincopado", "sincopado", "sincopado"},
+    {"offbeat", "offbeat", "offbeat"}, {"2 and 4", "2 and 3", "2nd pulse"}, {"bossa", "bossa", "bossa"},
+    {"clave", "clave", "bell"}, {"gallop", "gallop", "gallop"}, {"syncopated", "syncopated", "syncopated"},
 };
 static const char *pb_rhy_pat(const pb_arpset *A) { return PB_RHY[(A->rhy - 1u) % PB_NRHY][pb_meter() % PV_NMETER]; }
 static int pb_arp_rhy(const pb_arpset *A) { return A->mode < 2u && A->rhy; }   /* repite con un ritmo */

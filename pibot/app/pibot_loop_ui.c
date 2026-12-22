@@ -223,7 +223,7 @@ static void pl_off_txt(uint32_t t, char *b)      /* cuánto se corre de la semic
 {
     int32_t r = (int32_t)t - (int32_t)((t + PL_LQ / 2u) / PL_LQ * PL_LQ), ms = pl_ms(r);
     if (!ms) {
-        strcpy(b, "justo");
+        strcpy(b, "on beat");
         return;
     }
     strcpy(b, ms > 0 ? "+" : "\xE2\x88\x92");
@@ -292,7 +292,7 @@ static void pl_hear(int s, uint32_t i)       /* loopHear: la nota de la vuelta q
 }
 static void pl_snd_turn(uint32_t fam, int32_t d)   /* (Port 38) PRESETS y ALGORITHM en LOOP: el de la melodía, el mismo */
 {
-    char t[48] = "melodía y loop: ";
+    char t[48] = "melody and loop: ";
     pb_snd_step(1u, (int)fam, d);
     pl_snd_apply();
     strcat(t, PB_FAMS[pb_snd[1].fam].name);
@@ -354,13 +354,13 @@ static void pl_del_note(void)
         if (lu.note >= pl.n[s])
             lu.note = (uint8_t)(pl.n[s] - 1u);
     }
-    pb_toast("nota borrada");
+    pb_toast("note deleted");
 }
 static void pl_quant(uint32_t gi)            /* loopQuant: la vuelta entera, a la grilla, con su intensidad */
 {
     int s = pl_tgt_slot();
     uint32_t part, prog, llen, i, gs = PL_QG24[gi % 4u];
-    char t[40] = "cuantizado a ";
+    char t[40] = "quantized to ";
     pl_note *A;
     if (s < 0 || !pl.n[s])
         return;
@@ -373,7 +373,7 @@ static void pl_quant(uint32_t gi)            /* loopQuant: la vuelta entera, a l
     }
     pl_sort(A, pl.n[s]);
     strcat(t, PL_QG_NAME[gi % 4u]);
-    strcat(t, " al ");
+    strcat(t, " at ");
     pb_num(pl.qs, t + strlen(t));
     strcat(t, "%");
     pb_toast(t);
@@ -529,16 +529,16 @@ static void pl_oct(int d)
                 char t[40];
                 if (st >= 0 && pl.n[st]) {
                     pl_erase((uint32_t)st);
-                    strcpy(t, "toma borrada: vuelta ");
+                    strcpy(t, "take deleted: pass ");
                     pb_num(q.loop + 1u, t + strlen(t));
                     pb_toast(t);
                 } else if (sg >= 0 && pl.n[sg]) {
                     pl_erase((uint32_t)sg);
-                    strcpy(t, "gajo borrado: ");
+                    strcpy(t, "slice deleted: ");
                     strcat(t, pb.song.prog[q.prog].name);
                     pb_toast(t);
                 } else
-                    pb_toast("no hay nada que borrar");
+                    pb_toast("nothing to delete");
             }
             lu.kill = 0;
             return;
@@ -574,13 +574,13 @@ static void pl_rec_toggle(void)              /* REC en LOOP: el teclado pasa a m
 {
     if (pls.rec) {
         pl_rec_set(0, 0);
-        pb_toast("REC del loop: apagado");
+        pb_toast("loop REC: off");
         return;
     }
     pl_rec_set(1, lu.view);
     if (pb.mel != PB_KB_MEL)                 /* (0.59) también desde el bajo */
         pb_set_mel(PB_KB_MEL);
-    pb_toast(lu.view ? "REC: por gajo (se repite)" : "REC: toma de canción");   /* (Port 31, v4.60) cortos */
+    pb_toast(lu.view ? "REC: by slice (repeats)" : "REC: song take");   /* (Port 31, v4.60) cortos */
 }
 /* al entrar a la página: la rueda, en la parte elegida */
 static void pl_enter(void)
@@ -611,7 +611,7 @@ static void pl_frame(void)
     pl_commit();
     if (pl_full) {
         pl_full = 0;
-        pb_toast("loop lleno: no se guardó la vuelta");
+        pb_toast("loop full: pass not saved");
     }
     if (pls.rec && pu.scr != PB_LOOP)            /* REC de LOOP vive en su página */
         pl_rec_set(0, 0);
@@ -663,34 +663,34 @@ static void pl_legend(uint32_t g, pb_slot *L)    /* loopLegend */
         strcpy(gv, F.q.ok ? PB_RABBR[pb.song.prog[F.q.prog].role % PV_NROLES] : "\xE2\x80\x94");
         if (F.q.ok) {
             pb_num(F.q.loop + 1u, gv + strlen(gv));
-            strcat(gv, pb_lang ? " b" : " c");   /* (Port 31, v4.61) compás: bar */
+            strcat(gv, " b");
             pb_num((F.c - F.q.x * PL_LQ) / ((uint32_t)pv_meter_bar(pb_meter()) * PL_LQ) + 1u, gv + strlen(gv));
         }
-        L[0] = (pb_slot){"Gira", gv, 0};
+        L[0] = (pb_slot){"Wheel", gv, 0};
         N = F.hit ? &pl_notes((uint32_t)F.hs)[F.hn] : 0;
         if (g > 0u && !N)
             return;
         if (g == 2u) {
             pb_num(N->v, v1);
-            L[1] = (pb_slot){"Fuerza", v1, 0};
-            L[2] = (pb_slot){"Borrar", lu.kill ? "sí" : "no", 0};
-            L[3] = (pb_slot){"Cuantiza", lu.q >= 0 ? PL_QG_NAME[lu.q] : "no", 0};
+            L[1] = (pb_slot){"Velocity", v1, 0};
+            L[2] = (pb_slot){"Delete", lu.kill ? "yes" : "no", 0};
+            L[3] = (pb_slot){"Quantize", lu.q >= 0 ? PL_QG_NAME[lu.q] : "no", 0};
             return;
         }
         if (g == 1u) {
             pl_note_name(N->n, v1);
             pl_pos_txt(N->t, v2);
             pl_dur_txt(N->d, v3);
-            L[1] = (pb_slot){"Altura", v1, 0};
-            L[2] = (pb_slot){"Posic.", v2, 0};
-            L[3] = (pb_slot){"Durac.", v3, 0};
+            L[1] = (pb_slot){"Pitch", v1, 0};
+            L[2] = (pb_slot){"Pos.", v2, 0};
+            L[3] = (pb_slot){"Dur.", v3, 0};
             return;
         }
         pb_mx_text(pl.mx, v1);
         sq = F.q.ok ? pl_find(PL_TOMA, F.q.part, F.q.loop) : -1;
-        L[1] = (pb_slot){"Sigue", pl.follow ? "tono" : "fijo", 0};
-        L[2] = (pb_slot){"Volumen", v1, 0};
-        L[3] = (pb_slot){"Borrar", lu.kill ? (sq >= 0 && pl.n[sq] ? "toma" : "gajo") : "no", 0};
+        L[1] = (pb_slot){"Follow", pl.follow ? "key" : "fixed", 0};
+        L[2] = (pb_slot){"Volume", v1, 0};
+        L[3] = (pb_slot){"Delete", lu.kill ? (sq >= 0 && pl.n[sq] ? "take" : "slice") : "no", 0};
         return;
     }
     s = pl_tgt_slot();
@@ -701,28 +701,28 @@ static void pl_legend(uint32_t g, pb_slot *L)    /* loopLegend */
         pb_num(pl.n[s], gv + strlen(gv));
     } else
         strcpy(gv, "\xE2\x80\x94");
-    L[0] = (pb_slot){"Nota", gv, 0};
+    L[0] = (pb_slot){"Note", gv, 0};
     if (g == 2u) {
         pb_num(pl.qs, v1);
         strcat(v1, "%");
-        L[1] = (pb_slot){"Cuantiza", v1, 0};
-        L[2] = (pb_slot){"Grilla", PL_QG_NAME[pl.qg % 4u], 0};
+        L[1] = (pb_slot){"Quantize", v1, 0};
+        L[2] = (pb_slot){"Grid", PL_QG_NAME[pl.qg % 4u], 0};
         return;
     }
     if (!N)
         return;
     if (g == 1u) {
         pb_num(N->v, v1);
-        L[1] = (pb_slot){"Fuerza", v1, 0};
-        L[2] = (pb_slot){"Borrar", lu.kill ? "sí" : "no", 0};
+        L[1] = (pb_slot){"Velocity", v1, 0};
+        L[2] = (pb_slot){"Delete", lu.kill ? "yes" : "no", 0};
         return;
     }
     pl_note_name(N->n, v1);
     pl_pos_txt(N->t, v2);
     pl_dur_txt(N->d, v3);
-    L[1] = (pb_slot){"Altura", v1, 0};
-    L[2] = (pb_slot){"Posic.", v2, 0};
-    L[3] = (pb_slot){"Durac.", v3, 0};
+    L[1] = (pb_slot){"Pitch", v1, 0};
+    L[2] = (pb_slot){"Pos.", v2, 0};
+    L[3] = (pb_slot){"Dur.", v3, 0};
 }
 
 /* -------------------------------------------------------------- dibujo --- */
@@ -849,7 +849,7 @@ static void pl_draw_wheel(void)
     pl_focus(&F);
     tot = F.tot;
     pl_range(&lo, &hi);
-    pb_head("HOME", pls.rec ? "graba la toma" : pb.song.name, pl.follow ? 0 : "fijo", PB_GRAY);
+    pb_head("HOME", pls.rec ? "recording a take" : pb.song.name, pl.follow ? 0 : "fixed", PB_GRAY);
     for (i = 1; i <= 3u; i++)                    /* la franja de la melodía: guías */
         pl_arc(PL_CX, PL_CY, PL_RIN + (int32_t)i * (PL_ROUT - PL_RIN) / 4, 1, 0xB8E38E39u /* −100° */, 0x8E38E38E, ring_g);
     PL_FOR_PASS(q) {
@@ -910,11 +910,11 @@ static void pl_draw_wheel(void)
             pb_text(PL_CX, yc, &AF_M, b, pv_chord_nc(&P->cur) ? PB_GRAY : PB_INK, PB_BG, 'c');
             b[0] = 0;
             if (pv_chord_nc(&P->cur) == PV_NC_BASS) {
-                strcpy(b, "bajo ");
+                strcpy(b, "bass ");
                 pb_nc_bass(P->cur_key, &P->cur, b + 5);
             } else if (pv_chord_nc(&P->cur) == PV_NC_ON)
                 pv_roman(P->cur_key, &P->cur, b);
-            strcat(b, b[0] ? "  en " : "en ");
+            strcat(b, b[0] ? "  in " : "in ");
             pv_key_name(P->cur_key, b + strlen(b));
             pb_text(PL_CX, yc + 15, &AF_S, b, P->in_mod ? PB_PINK : PB_GRAY, PB_BG, 'c');
             strcpy(b, pb.song.prog[F.dq.prog].name);
@@ -925,7 +925,7 @@ static void pl_draw_wheel(void)
                 pb_num(lp, b + strlen(b));
             else
                 strcat(b, "\xE2\x88\x9E");
-            strcat(b, " · c");
+            strcat(b, " · b");
             pb_num(pls.lpos / (uint32_t)pv_meter_bar(pb_meter()) + 1u, b + strlen(b));
             pb_text(PL_CX, yc + 29, &AF_S, b, PB_GRAY, PB_BG, 'c');
             if (pls.nv) {
@@ -1023,17 +1023,17 @@ static void pl_draw_info(void)
     N = F.hit ? &pl_notes((uint32_t)F.hs)[F.hn] : 0;
     b[0] = 0;
     if (g > 0u && lu.kill && N) {
-        strcpy(b, "¿borrar esta nota? OCT+");
+        strcpy(b, "delete this note? OCT+");
         c = PB_PINK;
     } else if (g > 0u && lu.q >= 0) {
         if (F.hit && pl.n[F.hs]) {
-            strcpy(b, "OCT+ cuantiza esta vuelta a ");
+            strcpy(b, "OCT+ quantizes this pass to ");
             strcat(b, PL_QG_NAME[lu.q]);
-            strcat(b, " al ");
+            strcat(b, " at ");
             pb_num(pl.qs, b + strlen(b));
             strcat(b, "%");
         } else
-            strcpy(b, "nada que cuantizar");
+            strcpy(b, "nothing to quantize");
     } else if (g > 0u) {
         if (N) {
             pl_note_name(N->n, b);
@@ -1043,22 +1043,22 @@ static void pl_draw_info(void)
             pl_off_txt(N->t, b + strlen(b));
             strcat(b, " · ");
             pl_dur_txt(N->d, b + strlen(b));
-            strcat(b, " · fuerza ");   /* (Port 31, v4.60) */
+            strcat(b, " · velocity ");   /* (Port 31, v4.60) */
             pb_num(N->v, b + strlen(b));
         } else
-            strcpy(b, "ninguna nota cerca · gira K1");
+            strcpy(b, "no note nearby · turn K1");
     } else if (lu.kill && F.q.ok) {
         int st = pl_find(PL_TOMA, F.q.part, F.q.loop);
         if (st >= 0 && pl.n[st])
-            strcpy(b, "¿borrar la toma de esta vuelta? OCT+");
+            strcpy(b, "delete this pass's take? OCT+");
         else {
-            strcpy(b, "¿borrar el gajo ");
+            strcpy(b, "delete the ");
             strcat(b, pb.song.prog[F.q.prog].name);
-            strcat(b, "? OCT+");
+            strcat(b, " slice? OCT+");
         }
         c = PB_PINK;
     } else if (pls.rec && !pb.playing) {
-        strcpy(b, "REC listo · PLAY y toca encima");
+        strcpy(b, "REC ready · PLAY and play along");
         c = PL_RED;
     } else if (F.q.ok) {
         int s = pl_src(F.q.part, F.q.loop, F.q.prog);
@@ -1073,12 +1073,12 @@ static void pl_draw_info(void)
             strcat(b, "\xE2\x88\x9E");
         strcat(b, " · ");
         if (s >= 0) {
-            strcat(b, pl.key[s].ty == PL_TOMA ? "toma " : "gajo ");
+            strcat(b, pl.key[s].ty == PL_TOMA ? "take " : "slice ");
             pb_num(pl.n[s], t);
             strcat(b, t);
-            strcat(b, " notas · OCT+ abre");
+            strcat(b, " notes · OCT+ opens");
         } else
-            strcat(b, "vacía · REC y PLAY graban");   /* (Port 31, v4.60) */
+            strcat(b, "empty · REC and PLAY record");   /* (Port 31, v4.60) */
     }
     if (b[0])
         pb_clip(8, 196, &AF_S, b, c, PB_BG, 224);
@@ -1098,7 +1098,7 @@ static void pl_draw_roll(void)
     len16 = llen / PL_LQ;
     if (lu.note >= n)
         lu.note = (uint8_t)(n ? n - 1u : 0u);
-    strcpy(b, song ? "toma · " : "gajo · ");
+    strcpy(b, song ? "take " : "slice ");
     strcat(b, pb.song.prog[prog].name);
     if (song) {
         strcat(b, " ");
@@ -1107,7 +1107,7 @@ static void pl_draw_roll(void)
     r[0] = 0;
     if (n) {
         pb_num(n, r);
-        strcat(r, " notas");
+        strcat(r, " notes");
     }
     pb_head("HOME", b, n ? r : 0, PB_GRAY);
     cv_rect(x0, y0, w, h, PB_RGB(0x15, 0x15, 0x17));
@@ -1178,19 +1178,19 @@ static void pl_draw_roll(void)
     N = lu.note < n ? &A[lu.note] : 0;
     b[0] = 0;
     if (lu.kill) {
-        strcpy(b, "¿borrar esta nota? OCT+");
+        strcpy(b, "delete this note? OCT+");
         c = PB_PINK;
     } else if (g == 2u) {
         if (n) {
-            strcpy(b, "OCT+ cuantiza a ");
+            strcpy(b, "OCT+ quantizes to ");
             strcat(b, PL_QG_NAME[pl.qg % 4u]);
-            strcat(b, " al ");
+            strcat(b, " at ");
             pb_num(pl.qs, b + strlen(b));
             strcat(b, "%");
         } else
-            strcpy(b, "nada que cuantizar");
+            strcpy(b, "nothing to quantize");
     } else if (!N) {
-        strcpy(b, pls.rec ? "toca: queda grabado en esta sección" : "vacío · REC y PLAY para grabar");
+        strcpy(b, pls.rec ? "play: it's recorded in this section" : "empty · REC and PLAY to record");
         c = pls.rec ? PL_RED : PB_GRAY;
     } else {
         pl_note_name(N->n, b);
@@ -1200,11 +1200,11 @@ static void pl_draw_roll(void)
         pl_off_txt(N->t, b + strlen(b));
         strcat(b, " · ");
         pl_dur_txt(N->d, b + strlen(b));
-        strcat(b, " · fuerza ");
+        strcat(b, " · velocity ");
         pb_num(N->v, b + strlen(b));
     }
     pb_clip(8, 188, &AF_S, b, c, PB_BG, 166);
-    pb_text(232, 188, &AF_S, "OCT\xE2\x88\x92 rueda", PB_GRAY, PB_BG, 'r');
+    pb_text(232, 188, &AF_S, "OCT− wheel", PB_GRAY, PB_BG, 'r');
 }
 static void pb_draw_loop(void)
 {

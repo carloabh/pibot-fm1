@@ -148,11 +148,10 @@ def generate():
             failed.append(c[0].name)
     if failed:
         raise SystemExit(f"build: {', '.join(failed)} failed")
-    if PIBOT:                       # (πbot) la fuente de Skiff con las letras de πbot y los textos en inglés
+    if PIBOT:                       # (πbot) la fuente de Skiff con las letras de πbot
         PIBOT_GEN.mkdir(parents=True, exist_ok=True)
         pt = SRC / "pibot" / "tools"
-        for c in ([pt / "gen_font.py", PIBOT_GEN / "ui_fonts.h"],
-                  [pt / "gen_strings.py", SRC / "pibot" / "i18n" / "strings.json", PIBOT_GEN / "pibot_strings.h"]):
+        for c in ([pt / "gen_font.py", PIBOT_GEN / "ui_fonts.h"],):   # (πbot, 0.77) sin gen_strings: textos en inglés
             r = subprocess.run([sys.executable, *map(str, c)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
             sys.stdout.write(r.stdout)
             if r.returncode:

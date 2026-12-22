@@ -22,9 +22,6 @@ const ex = instance.exports, mem = ex.memory;
 if (ex._initialize) ex._initialize();
 ex.web_nor_erase();
 ex.web_boot();
-const lang0 = ex.web_pb_lang();
-ex.web_pb_lang_set(0);                                          // (0.71) de fábrica en inglés; las pruebas, en español
-check("0.71: de fábrica, la pantalla en inglés", lang0 === 1, `${lang0}`);
 
 let peak = 0;
 const render = (ms) => {
@@ -75,7 +72,7 @@ png("1-inicio");
 // (Port 37) el comienzo limpio: una sección vacía (Verso) en C, sin batería; PLAY no toca acordes. Las pruebas que
 // siguen usan la demo de fábrica (SAVE › canciones 1), cargada como la carga SAVE
 { const cs0 = (p) => { const m = new Uint8Array(mem.buffer); let e = p; while (m[e]) e++; return Buffer.from(m.subarray(p, e)).toString("utf8"); };
-check("al encender por primera vez: canción «Nueva», una sección vacía en C, sin batería", cs0(ex.web_pb_song_name()) === "Nueva" && ex.web_pb_npart() === 1 && ex.web_pb_tonic() === 0 && (ex.web_pb_part_drum(0) & 31) === 0, `${cs0(ex.web_pb_song_name())} ${ex.web_pb_npart()} partes`); }
+check("al encender por primera vez: canción «Nueva», una sección vacía en C, sin batería", cs0(ex.web_pb_song_name()) === "New" && ex.web_pb_npart() === 1 && ex.web_pb_tonic() === 0 && (ex.web_pb_part_drum(0) & 31) === 0, `${cs0(ex.web_pb_song_name())} ${ex.web_pb_npart()} partes`); }
 keyDown(WHITE[0]); render(300);
 { const c0 = last(); check("… y la 1ª blanca ya toca C (el teclado no necesita canción)", c0.length >= 3 && c0[0] % 12 === 0, JSON.stringify(c0)); }
 keyUp(WHITE[0]); render(600);
@@ -277,7 +274,7 @@ const n0 = ex.web_pb_npart();
 while (ex.web_pb_row() !== n0) turn(EN.K1, 1);
 turn(EN.K2, 1);
 render(1600);
-check("Port 44: en la fila «+», «OCT+ agrega»", seenTexts().includes("OCT+ agrega"), seenTexts().filter((t) => t.includes("OCT")).join(" | "));
+check("Port 44: en la fila «+», «OCT+ agrega»", seenTexts().includes("OCT+ adds"), seenTexts().filter((t) => t.includes("OCT")).join(" | "));
 png("8-agregar");
 tap(BB.OCTUP);
 check("+ y OCT+: agrega una parte al final", ex.web_pb_npart() === n0 + 1 && ex.web_pb_row() === n0, `${n0} → ${ex.web_pb_npart()}`);
@@ -286,12 +283,12 @@ check("la parte nueva usa la sección elegida", ex.web_pb_part_prog(n0) === 1, `
 const pmoved = ex.web_pb_part_prog(n0);
 ex.web_buttons(1 << BB.SEL); render(40); ex.web_enc(EN.K1, -1); render(60); ex.web_buttons(0); render(60);
 check("SEL + K1: mueve la parte un lugar arriba", ex.web_pb_row() === n0 - 1 && ex.web_pb_part_prog(n0 - 1) === pmoved, `fila ${ex.web_pb_row()}`);
-check("aviso «parte movida»", cstr(ex.web_pb_toast()) === "parte movida", cstr(ex.web_pb_toast()));
+check("aviso «parte movida»", cstr(ex.web_pb_toast()) === "part moved", cstr(ex.web_pb_toast()));
 // borrar: grupo 3, K2 sí, OCT+
 turn(0, 2);
 check("SELECT: grupo 3 (borrar)", ex.web_pb_grp() === 2);
 turn(EN.K2, 1);
-check("Port 44: borrar dice «OCT+ borra la parte · OCT− no»", seenTexts().includes("OCT+ borra la parte · OCT− no") && !seenTexts().includes("total"));
+check("Port 44: borrar dice «OCT+ borra la parte · OCT− no»", seenTexts().includes("OCT+ deletes the part · OCT− no") && !seenTexts().includes("total"));
 render(3000);                                    // (Port 44) sin el aviso de antes encima, para la captura
 png("9-borrar");
 tap(BB.OCTUP);
@@ -323,7 +320,7 @@ turn(EN.K2, 2);
 check("P3 K2: elige un estilo de batería", (ex.web_pb_part_drum(0) & 0x1F) !== 0, `estilo ${ex.web_pb_part_drum(0) & 0x1F}`);
 render(3500);
 check("P3: con la canción detenida se escucha un compás", ex.web_pb_hits() - hA > 2, `${ex.web_pb_hits() - hA} golpes`);
-check("Port 44: P3 con batería: «OCT+ copia a todas» arriba", seenTexts().includes("OCT+ copia a todas"));
+check("Port 44: P3 con batería: «OCT+ copia a todas» arriba", seenTexts().includes("OCT+ copies to all"));
 png("15-p3");
 tap(BB.OCTUP);
 let all = true; for (let i = 0; i < ex.web_pb_npart(); i++) all = all && ex.web_pb_part_drum(i) === ex.web_pb_part_drum(0);
@@ -361,11 +358,11 @@ const d0 = ex.web_pb_pc_deg(sp, sn - 1);
 keyDown(WHITE[1]); render(60); keyUp(WHITE[1]); render(60);
 check("REC + blanca sobre un acorde: lo reemplaza y pasa al siguiente", ex.web_pb_pc_deg(sp, sn - 1) === 1 && ex.web_pb_csel() === sn && ex.web_pb_prog_n(sp) === sn + 1, `grado ${d0} → ${ex.web_pb_pc_deg(sp, sn - 1)}`);
 // (Port 45) REC FIJO, reemplaza el acorde elegido y se queda en él; (0.64) se elige manteniendo REC (la blanca 2)
-check("0.64: REC prendido: K4 ya no es su modo", cstr(ex.web_pb_foot(3)) !== "REC=avanza", cstr(ex.web_pb_foot(3)));
+check("0.64: REC prendido: K4 ya no es su modo", cstr(ex.web_pb_foot(3)) !== "REC=moves on", cstr(ex.web_pb_foot(3)));
 {
   const k0 = ex.web_pb_pc_deg(sp, sn), n0 = ex.web_pb_prog_n(sp);
   ex.web_buttons(1 << RECB); render(420);
-  check("0.64: REC mantenido: la lista de lo que se graba", seenTexts().includes("¿qué grabas?") && seenTexts().includes("acordes · fijo") && seenTexts().includes("línea de bajo 1"), seenTexts().slice(-8).join("|"));
+  check("0.64: REC mantenido: la lista de lo que se graba", seenTexts().includes("record what?") && seenTexts().includes("chords · fixed") && seenTexts().includes("bass line 1"), seenTexts().slice(-8).join("|"));
   png("18a-rec-lista");
   const o0 = ex.web_pb_ons();
   keyDown(WHITE[1]); render(60);
@@ -375,21 +372,21 @@ check("0.64: REC prendido: K4 ya no es su modo", cstr(ex.web_pb_foot(3)) !== "RE
   keyUp(WHITE[1]); render(60);
   check("0.64: … ni al soltarla (y no escribe)", ex.web_pb_ons() === o0 && ex.web_pb_prog_n(sp) === n0 && ex.web_pb_pc_deg(sp, sn) === k0);
 }
-check("Port 45, 0.64: REC FIJO (en el encabezado); soltar REC no lo apaga", ex.web_pb_rec() === 2 && cstr(ex.web_pb_tag()) === "REC FIJO", `${ex.web_pb_rec()} ${cstr(ex.web_pb_tag())}`);
+check("Port 45, 0.64: REC FIJO (en el encabezado); soltar REC no lo apaga", ex.web_pb_rec() === 2 && cstr(ex.web_pb_tag()) === "REC HOLD", `${ex.web_pb_rec()} ${cstr(ex.web_pb_tag())}`);
 keyDown(WHITE[2]); render(60); keyUp(WHITE[2]); render(60);
 check("Port 45: REC FIJO + blanca: reemplaza el acorde y se queda", ex.web_pb_pc_deg(sp, sn) === 2 && ex.web_pb_csel() === sn && ex.web_pb_prog_n(sp) === sn + 1, `grado ${ex.web_pb_pc_deg(sp, sn)}, cursor ${ex.web_pb_csel()}`);
 keyDown(WHITE[5]); render(60); keyUp(WHITE[5]); render(60);
 check("Port 45: REC FIJO, otra blanca: lo reemplaza otra vez, en el mismo lugar", ex.web_pb_pc_deg(sp, sn) === 5 && ex.web_pb_csel() === sn && ex.web_pb_prog_n(sp) === sn + 1);
 keyDown(WHITE[4]); render(60); keyDown(BLACK[0]); render(60); keyUp(BLACK[0]); render(30); keyUp(WHITE[4]); render(60);
 check("Port 45: REC FIJO con negra: el «7» entra, y se queda", ex.web_pb_pc_deg(sp, sn) === 4 && ex.web_pb_pc_ntones(sp, sn) === 4 && ex.web_pb_csel() === sn);
-check("Port 45: REC FIJO dice qué hace la blanca", seenTexts().includes("blanca: reemplaza, se queda"));
+check("Port 45: REC FIJO dice qué hace la blanca", seenTexts().includes("white key: replaces, stays"));
 render(1600);
 png("18b-seq-rec-fijo");
 { // (0.75) «abierto» se graba, se ve en SEQ, y K3 Tipo ya no lo borra (ni a los otros colores)
   keyDown(BLACK[8]); render(30); keyDown(WHITE[4]); render(80); keyUp(WHITE[4]); render(30); keyUp(BLACK[8]); render(60);
   check("0.75: REC con «abierto»: queda en el acorde", (ex.web_pb_pc_ext(sp, sn) & 32) !== 0, `ext ${ex.web_pb_pc_ext(sp, sn)}`);
   render(400);
-  check("0.75: SEQ dice «abierto» en el acorde elegido", seenTexts().some((t) => t.includes("abierto")), seenTexts().slice(-6).join("|"));
+  check("0.75: SEQ dice «abierto» en el acorde elegido", seenTexts().some((t) => t.includes("open")), seenTexts().slice(-6).join("|"));
   png("18e-seq-abierto");
   while (ex.web_pb_grp() !== 0) turn(0, 1);
   turn(EN.K3, 1); render(60);
@@ -397,7 +394,7 @@ png("18b-seq-rec-fijo");
   turn(EN.K3, -1); render(60);
 }
 recPick(3);
-check("0.52, 0.64: REC mantenido + blanca 3: REC TIEMPO", ex.web_pb_rec() === 3 && cstr(ex.web_pb_tag()) === "REC TIEMPO", cstr(ex.web_pb_tag()));
+check("0.52, 0.64: REC mantenido + blanca 3: REC TIEMPO", ex.web_pb_rec() === 3 && cstr(ex.web_pb_tag()) === "REC TIME", cstr(ex.web_pb_tag()));
 tap(RECB);
 check("0.55: REC otra vez, en cualquier modo: apaga la escritura", ex.web_pb_rec() === 0);
 tap(RECB);
@@ -436,7 +433,7 @@ render(300);
   check("0.49: SEQ, la sección, K4: su compás pasa a 3/4", ex.web_pb_prog_meter(sp) === 1 && ex.web_pb_meter() === 1, `${ex.web_pb_prog_meter(sp)}`);
   check("0.49: … las demás secciones siguen en 4/4", ex.web_pb_prog_meter(other) === 0, `${ex.web_pb_prog_meter(other)}`);
   check("0.49: … y lo dice abajo", seenTexts().some((t) => t.startsWith("3/4 · base")), seenTexts().filter((t) => t.includes("base")).join("|"));
-  check("0.54: … y la base dice lo que dura en 3/4 (un compás de 3/4, no «4 tiempos»)", ex.web_pb_prog_base(sp) !== 16 || seenTexts().includes("3/4 · base 1 compás por acorde"), seenTexts().filter((t) => t.includes("base")).join("|"));
+  check("0.54: … y la base dice lo que dura en 3/4 (un compás de 3/4, no «4 tiempos»)", ex.web_pb_prog_base(sp) !== 16 || seenTexts().includes("3/4 · base 1 bar per chord"), seenTexts().filter((t) => t.includes("base")).join("|"));
   png("19b-seq-compas");
   ex.web_buttons(1 << B.PLAY); render(60); ex.web_buttons(0);
   render(400);
@@ -451,7 +448,7 @@ for (let i = 0; i < 20 && ex.web_pb_sprog() !== 255; i++) tap(SEQB);
 check("SEQ otra vez: recorre las secciones hasta «+ nueva»", ex.web_pb_sprog() === 255);
 png("20-seq-nueva");
 tap(RECB);
-check("REC en «+ nueva»: pide crearla primero", cstr(ex.web_pb_toast()) === "primero crea la sección: OCT+", cstr(ex.web_pb_toast()));
+check("REC en «+ nueva»: pide crearla primero", cstr(ex.web_pb_toast()) === "first create the section: OCT+", cstr(ex.web_pb_toast()));
 tap(BB.OCTUP);
 check("OCT+: crea la sección nueva", ex.web_pb_nprog() === np0 + 1 && ex.web_pb_sprog() === np0);
 tap(HOMEB);
@@ -478,8 +475,8 @@ check("REC desde HOME: abre la sección escribiendo", ex.web_pb_scr() === 4 && e
   keyDown(WHITE[5]); render(60); keyUp(WHITE[5]); render(60);
   check("Port 45: … y la blanca siguiente lo reemplaza", ex.web_pb_prog_n(sq) === n1 + 1 && ex.web_pb_pc_deg(sq, n1) === 5);
   recPick(3);
-  check("0.52, 0.64: REC mantenido + blanca 3: REC TIEMPO (en el encabezado)", ex.web_pb_rec() === 3 && cstr(ex.web_pb_tag()) === "REC TIEMPO", `${ex.web_pb_rec()} ${cstr(ex.web_pb_tag())}`);
-  check("0.52: REC TIEMPO dice qué hace PLAY", seenTexts().includes("PLAY: vacía la sección, cuenta y graba"));
+  check("0.52, 0.64: REC mantenido + blanca 3: REC TIEMPO (en el encabezado)", ex.web_pb_rec() === 3 && cstr(ex.web_pb_tag()) === "REC TIME", `${ex.web_pb_rec()} ${cstr(ex.web_pb_tag())}`);
+  check("0.52: REC TIEMPO dice qué hace PLAY", seenTexts().includes("PLAY: clears the section, counts in, records"));
   const nA = ex.web_pb_prog_n(sq);
   keyDown(WHITE[2]); render(60); keyUp(WHITE[2]); render(60);
   check("0.52: REC TIEMPO sin PLAY: la blanca no escribe", ex.web_pb_prog_n(sq) === nA);
@@ -488,7 +485,7 @@ check("REC desde HOME: abre la sección escribiendo", ex.web_pb_scr() === 4 && e
     ex.web_pb_undo_clear();
     ex.web_buttons(1 << B.PLAY); render(20); ex.web_buttons(0);
     const c0 = ex.web_pb_tk() >> 8;
-    check("0.52: PLAY: cuenta, con la sección vacía", (ex.web_pb_tk() & 255) === 1 && ex.web_pb_prog_n(sq) === 0 && seenTexts().some((x) => x.startsWith("cuenta: ")), `${ex.web_pb_tk() & 255}`);
+    check("0.52: PLAY: cuenta, con la sección vacía", (ex.web_pb_tk() & 255) === 1 && ex.web_pb_prog_n(sq) === 0 && seenTexts().some((x) => x.startsWith("count-in: ")), `${ex.web_pb_tk() & 255}`);
     let w = 0;
     while ((ex.web_pb_tk() & 255) === 1 && w < 20000) { render(5); w += 5; }
     check("0.52: … y después graba, con el metrónomo", (ex.web_pb_tk() & 255) === 2 && (ex.web_pb_tk() >> 8) - c0 >= 4, `${w} ms, ${(ex.web_pb_tk() >> 8) - c0} clics`);
@@ -498,7 +495,7 @@ check("REC desde HOME: abre la sección escribiendo", ex.web_pb_scr() === 4 && e
     at(e8 * 5 + 30); keyDown(WHITE[3]); render(40); keyUp(WHITE[3]); t += 40;            // corchea 5, un poco después
     at(e8 * 6 + 0.3 * s16); keyDown(WHITE[4]); render(20); keyUp(WHITE[4]); t += 20;     // corchea 6…
     at(e8 * 6 + 0.7 * s16); keyDown(WHITE[5]); render(20); keyUp(WHITE[5]); t += 20;     // … la misma: la reemplaza
-    check("0.52: grabando, el acorde crece y el encabezado dice el compás", seenTexts().includes("grabando · compás 1"));
+    check("0.52: grabando, el acorde crece y el encabezado dice el compás", seenTexts().includes("recording · bar 1"));
     png("20b-seq-rec-tiempo");
     at(e8 * (bar8 + 3)); ex.web_buttons(1 << B.PLAY); render(20); ex.web_buttons(0); render(200);
     const ds = [0, 1, 2, 3].map((i) => ex.web_pb_pc_mul(sq, i)), ncs = [0, 1, 2, 3].map((i) => (ex.web_pb_pc_deg(sq, i) >> 4) & 3);
@@ -506,7 +503,7 @@ check("REC desde HOME: abre la sección escribiendo", ex.web_pb_scr() === 4 && e
     check("0.52: STOP termina: silencio, I, IV, VI; en corcheas, el último hasta el final del compás 2", ex.web_pb_prog_n(sq) === 4 && (ex.web_pb_tk() & 255) === 0 && ex.web_pb_prog_base(sq) === 8 &&
           ds.join() === `1,4,1,${2 * bar8 - 6}` && ncs.join() === "2,0,0,0" && dg.join() === "0,3,5", `n ${ex.web_pb_prog_n(sq)}, base ${ex.web_pb_prog_base(sq)}, ${ds.join()} · ${ncs.join()} · ${dg.join()}`);
     check("0.52: la sección queda con tiempos exactos", ex.web_pb_prog_flags(sq) === 1 && ex.web_playing() === 0);
-    check("0.54: sus bloques y su perilla dicen el largo real (2 tiempos), sin «×»", seenTexts().includes("2 tiempos") && !seenTexts().some((t) => t.startsWith("\u00d7")), seenTexts().filter((t) => /tiempo|×/.test(t)).join("|"));
+    check("0.54: sus bloques y su perilla dicen el largo real (2 tiempos), sin «×»", seenTexts().includes("2 beats") && !seenTexts().some((t) => t.startsWith("\u00d7")), seenTexts().filter((t) => /tiempo|×/.test(t)).join("|"));
     png("20c-seq-rec-tiempo-largos");
     check("0.52: toda la toma es un paso del deshacer", ex.web_pb_undo_n() === 1, `${ex.web_pb_undo_n()}`);
     ex.web_buttons(SELMASK | 1 << 11); render(60); ex.web_buttons(SELMASK); render(60); ex.web_buttons(0); render(60);
@@ -534,16 +531,16 @@ tap(HOMEB);
   const p0 = ex.web_pb_part_prog(0), n0c = ex.web_pb_prog_n(p0), dg = ex.web_pb_pc_deg(p0, 0) & 7;
   tap(SEQB);
   turn(EN.K1, -n0c);
-  for (let i = 0; i < 3 && !cstr(ex.web_pb_foot(1)).startsWith("Grado="); i++) turn(0, 1);
-  check("Port 40: SEQ grupo 2: K2 Grado y K3 Suena (de partida, sí)", ex.web_pb_csel() === 0 && cstr(ex.web_pb_foot(2)) === "Suena=sí" && ncOf(p0, 0) === 0, `${cstr(ex.web_pb_foot(1))} ${cstr(ex.web_pb_foot(2))}`);
+  for (let i = 0; i < 3 && !cstr(ex.web_pb_foot(1)).startsWith("Degree="); i++) turn(0, 1);
+  check("Port 40: SEQ grupo 2: K2 Grado y K3 Suena (de partida, sí)", ex.web_pb_csel() === 0 && cstr(ex.web_pb_foot(2)) === "Plays=yes" && ncOf(p0, 0) === 0, `${cstr(ex.web_pb_foot(1))} ${cstr(ex.web_pb_foot(2))}`);
   turn(EN.K3, 1);
-  check("Port 40: K3: sólo bajo (el grado queda)", ncOf(p0, 0) === 1 && (ex.web_pb_pc_deg(p0, 0) & 7) === dg && cstr(ex.web_pb_foot(2)) === "Suena=bajo", cstr(ex.web_pb_foot(2)));
+  check("Port 40: K3: sólo bajo (el grado queda)", ncOf(p0, 0) === 1 && (ex.web_pb_pc_deg(p0, 0) & 7) === dg && cstr(ex.web_pb_foot(2)) === "Plays=bass", cstr(ex.web_pb_foot(2)));
   png("50-seq-nc-bajo");
   turn(EN.K2, 1);
   check("Port 40: K2 cambia el grado y el acorde sigue en sólo bajo", ncOf(p0, 0) === 1 && (ex.web_pb_pc_deg(p0, 0) & 7) === (dg + 1) % 7);
   turn(EN.K2, -1);
   turn(EN.K3, 1);
-  check("Port 40: K3: N.C. (silencio)", ncOf(p0, 0) === 2 && cstr(ex.web_pb_foot(2)) === "Suena=N.C.", cstr(ex.web_pb_foot(2)));
+  check("Port 40: K3: N.C. (silencio)", ncOf(p0, 0) === 2 && cstr(ex.web_pb_foot(2)) === "Plays=N.C.", cstr(ex.web_pb_foot(2)));
   turn(EN.K3, 1);
   check("Port 40: K3 no pasa de N.C.", ncOf(p0, 0) === 2);
   png("51-seq-nc");
@@ -585,10 +582,10 @@ tap(HOMEB);
 // ---- GLO: (0.69) ajustes, una lista: K1 la fila, K2 su valor (tempo, transponer, final, cuenta, nombres, metrónomo,
 // escala fija, octava de la melodía, idioma)
 const GLOB = 5;
-const gloRow = (name) => { turn(EN.K1, -9); for (let i = 0; i < 9 && cstr(ex.web_pb_foot(0)) !== `Fila=${name}`; i++) turn(EN.K1, 1); return cstr(ex.web_pb_foot(0)) === `Fila=${name}`; };
+const gloRow = (name) => { turn(EN.K1, -9); for (let i = 0; i < 9 && cstr(ex.web_pb_foot(0)) !== `Row=${name}`; i++) turn(EN.K1, 1); return cstr(ex.web_pb_foot(0)) === `Row=${name}`; };
 tap(GLOB);
 render(100);
-check("GLO: abre ajustes, una lista de 9 filas (P1/4)", ex.web_pb_scr() === 5 && ex.web_pb_gpage() === 0 && seenTexts().includes("P1/4") && ["Tempo", "Transponer", "Al terminar", "Cuenta", "Nombres", "Metrónomo", "Escala fija", "Octava melodía", "Idioma de pantalla"].every((t) => seenTexts().includes(t)), seenTexts().slice(0, 24).join("|"));
+check("GLO: abre ajustes, una lista de 8 filas (P1/4)", ex.web_pb_scr() === 5 && ex.web_pb_gpage() === 0 && seenTexts().includes("P1/4") && ["Tempo", "Transpose", "At the end", "Count", "Names", "Metronome", "Scale lock", "Melody octave"].every((t) => seenTexts().includes(t)), seenTexts().slice(0, 24).join("|"));
 const bpm0 = ex.web_pb_bpm() & 255;
 gloRow("Tempo"); turn(EN.K2, 3);
 check("GLO Tempo, K2: el tempo de πbot y el de Skiff", (ex.web_pb_bpm() & 255) === bpm0 + 3 && (ex.web_pb_bpm() >> 8) === bpm0 + 3 && cstr(ex.web_pb_foot(1)).startsWith("Tempo="), `${bpm0} → ${ex.web_pb_bpm() & 255} ${cstr(ex.web_pb_foot(1))}`);
@@ -596,14 +593,14 @@ const pt0 = ex.web_pb_part_tonic(1);
 gloRow("Transp"); turn(EN.K2, 2);
 check("GLO Transponer, K2: transpone todas las partes", ex.web_pb_part_tonic(1) === (pt0 + 2) % 12);
 const es0 = ex.web_pb_end_stop();
-gloRow("Final"); turn(EN.K2, 1);
+gloRow("At end"); turn(EN.K2, 1);
 check("GLO Al terminar, K2: se detiene / repite", ex.web_pb_end_stop() !== es0);
 turn(EN.K2, -1);
-gloRow("Cuenta"); turn(EN.K2, 1); render(100);
-check("GLO Cuenta, K2: entrada de 1 compás; abajo, qué hace", ((ex.web_pb_click() >> 1) & 3) === 1 && seenTexts().includes("compases de cuenta antes de sonar"));
+gloRow("Count"); turn(EN.K2, 1); render(100);
+check("GLO Cuenta, K2: entrada de 1 compás; abajo, qué hace", ((ex.web_pb_click() >> 1) & 3) === 1 && seenTexts().includes("count-in bars before playing"));
 png("21-glo");
 tap(10); render(300);
-check("PLAY con entrada: cuenta un compás antes de empezar", (ex.web_pb_click() & 8) && !(ex.web_pb_click() & 16) && cstr(ex.web_pb_toast()) === "cuenta: 1 compás", cstr(ex.web_pb_toast()));
+check("PLAY con entrada: cuenta un compás antes de empezar", (ex.web_pb_click() & 8) && !(ex.web_pb_click() & 16) && cstr(ex.web_pb_toast()) === "count-in: 1 bar", cstr(ex.web_pb_toast()));
 render(Math.round(240000 / (ex.web_pb_bpm() & 255)));
 check("… y después la canción", (ex.web_pb_click() & 16) && !(ex.web_pb_click() & 8));
 tap(10); render(200);
@@ -626,16 +623,16 @@ render(1600);
 // (0.73) ocho lugares en una grilla: K1 el lugar (da la vuelta), K2 la acción; la ayuda dice qué hace OCT+
 check("0.73: canciones: 8 lugares (K1 da la vuelta)", (() => { const s0 = ex.web_pb_scur(); turn(EN.K1, 8); return ex.web_pb_scur() === s0; })(), `${ex.web_pb_scur()}`);
 while (ex.web_pb_scur() !== 0) turn(EN.K1, 1);
-{ const want = ["lugar libre: nada que abrir", "OCT+ guarda aquí lo que suena", "lugar libre: nada que borrar", "OCT+ empieza en blanco · OCT− vuelve"], got = [];
-  for (let a = 0; a < 4; a++) { while ((ex.web_pb_sact() & 255) !== a) turn(EN.K2, 1); render(100); got.push(seenTexts().find((t) => t.startsWith("OCT+") || t.startsWith("lugar libre:")) || ""); }
+{ const want = ["empty: nothing to open", "OCT+ saves what plays here", "empty: nothing to delete", "OCT+ starts blank · OCT− back"], got = [];
+  for (let a = 0; a < 4; a++) { while ((ex.web_pb_sact() & 255) !== a) turn(EN.K2, 1); render(100); got.push(seenTexts().find((t) => t.startsWith("OCT+") || t.startsWith("empty:")) || ""); }
   check("0.73: K2 la acción (Abrir, Guardar, Borrar, Nueva); la ayuda dice qué hace OCT+ en un lugar libre", JSON.stringify(got) === JSON.stringify(want), got.join(" | ")); }
-check("0.73: K2 dice la acción en el pie", cstr(ex.web_pb_foot(1)) === "Acción=Nueva", cstr(ex.web_pb_foot(1)));
+check("0.73: K2 dice la acción en el pie", cstr(ex.web_pb_foot(1)) === "Action=New", cstr(ex.web_pb_foot(1)));
 render(100);
 png("24-canciones");
 tap(BB.OCTUP);
 check("OCT+ en «nueva»: la canción en blanco (una sección vacía, C mayor, 90 BPM, sin batería)",
-  ex.web_pb_scr() === 0 && cstr(ex.web_pb_song_name()) === "Nueva" && ex.web_pb_npart() === 1 && ex.web_pb_part_drum(0) === 0 &&
-  cstr(ex.web_pb_toast()) === "canción: Nueva", `${cstr(ex.web_pb_song_name())} · ${ex.web_pb_npart()} partes · ${cstr(ex.web_pb_toast())}`);
+  ex.web_pb_scr() === 0 && cstr(ex.web_pb_song_name()) === "New" && ex.web_pb_npart() === 1 && ex.web_pb_part_drum(0) === 0 &&
+  cstr(ex.web_pb_toast()) === "song: New", `${cstr(ex.web_pb_song_name())} · ${ex.web_pb_npart()} partes · ${cstr(ex.web_pb_toast())}`);
 tap(SAVEB); tap(SAVEB);
 check("SAVE otra vez: plantillas", ex.web_pb_spage() === 1);
 render(1600);
@@ -643,7 +640,7 @@ turn(EN.K1, 1);
 png("25-plantillas");
 const nBefore = ex.web_pb_npart();
 tap(BB.OCTUP);
-check("OCT+: aplica la plantilla", ex.web_pb_scr() === 0 && cstr(ex.web_pb_toast()).startsWith("plantilla "), `${nBefore} → ${ex.web_pb_npart()} partes · ${cstr(ex.web_pb_toast())}`);
+check("OCT+: aplica la plantilla", ex.web_pb_scr() === 0 && cstr(ex.web_pb_toast()).startsWith("template "), `${nBefore} → ${ex.web_pb_npart()} partes · ${cstr(ex.web_pb_toast())}`);
 tap(SAVEB); tap(SAVEB); tap(SAVEB);
 check("(0.65) SAVE tiene 2 páginas: la tercera vuelta es canciones", ex.web_pb_spage() === 0, `${ex.web_pb_spage()}`);
 render(100);
@@ -654,7 +651,7 @@ check("(0.65) una parte de prueba (I vi IV V) tras la elegida, en lugar de la de
 
 // ---- SEL: un toque cambia el teclado (acordes ↔ melodía); mantenido es SHIFT
 tap(BB.SEL);
-check("SEL (toque): teclado de melodía", ex.web_pb_mel() === 1 && cstr(ex.web_pb_toast()) === "teclado: melodía", cstr(ex.web_pb_toast()));
+check("SEL (toque): teclado de melodía", ex.web_pb_mel() === 1 && cstr(ex.web_pb_toast()) === "keyboard: melody", cstr(ex.web_pb_toast()));
 render(100);
 check("melodía: la luz de SEL encendida", (ex.web_lit_buttons() >> BB.SEL & 1) === 1, ex.web_lit_buttons().toString(2));
 keyDown(6); render(60);
@@ -670,8 +667,8 @@ check("melodía una octava arriba (Fa4 = 65)", last()[0] === 65, JSON.stringify(
 png("29-melodia");
 // (0.59) SEL recorre acordes → melodía → bajo: el bajo toca de a una nota, F1 + semitonos, en la pista del bajo
 tap(BB.SEL);
-check("0.59: SEL otra vez: teclado de bajo, y lo dice", ex.web_pb_mel() === 2 && cstr(ex.web_pb_toast()) === "teclado: bajo", cstr(ex.web_pb_toast()));
-check("0.59: … arriba, la etiqueta BAJO", cstr(ex.web_pb_tag()) === "BAJO", cstr(ex.web_pb_tag()));
+check("0.59: SEL otra vez: teclado de bajo, y lo dice", ex.web_pb_mel() === 2 && cstr(ex.web_pb_toast()) === "keyboard: bass", cstr(ex.web_pb_toast()));
+check("0.59: … arriba, la etiqueta BAJO", cstr(ex.web_pb_tag()) === "BASS", cstr(ex.web_pb_tag()));
 check("0.59: bajo: la luz de SEL encendida", (ex.web_lit_buttons() >> BB.SEL & 1) === 1);
 keyDown(0); render(60);
 check("0.59: bajo: la primera tecla es Fa1 (29)", last().length === 1 && last()[0] === 29, JSON.stringify(last()));
@@ -690,7 +687,7 @@ png("29b-bajo");
   const bassKey = (T + 7) % 12, n0 = 29 + bassKey, d0 = n0 - (36 + T > 44 ? 24 + T : 36 + T) >= 0 ? 0 : -7;   // la tónica más grave
   const code = (d) => 2 + (d + 24) * 3 + 1;
   tap(RECB);
-  check("0.60: bajo + REC: la toma de la línea 1 cuenta, y lo dicen la etiqueta y el aviso", (ex.web_pb_bt() & 15) === 1 && (ex.web_pb_bt() >> 4 & 15) === 0 && cstr(ex.web_pb_tag()) === "REC BAJO" && cstr(ex.web_pb_toast()) === "línea 1: cuenta y graba 1 compás", `${ex.web_pb_bt() & 15} ${cstr(ex.web_pb_tag())} · ${cstr(ex.web_pb_toast())}`);
+  check("0.60: bajo + REC: la toma de la línea 1 cuenta, y lo dicen la etiqueta y el aviso", (ex.web_pb_bt() & 15) === 1 && (ex.web_pb_bt() >> 4 & 15) === 0 && cstr(ex.web_pb_tag()) === "REC BASS" && cstr(ex.web_pb_toast()) === "line 1: counts in, records 1 bar", `${ex.web_pb_bt() & 15} ${cstr(ex.web_pb_tag())} · ${cstr(ex.web_pb_toast())}`);
   const s16 = 15000 / (ex.web_pb_bpm() & 255), e8 = 2 * s16, c0 = ex.web_pb_bt() >>> 18;   // (0.72) len: 6 bits
   let w = 0;
   while ((ex.web_pb_bt() & 15) === 1 && w < 20000) { render(5); w += 5; }
@@ -710,11 +707,11 @@ png("29b-bajo");
   want[0] = code(d0); want[1] = want[2] = want[3] = 1; want[8] = code(d0 + 4); want[9] = 1;
   want[len - 2] = code(d0 + 7); want[len - 1] = 1;
   check("0.60: la línea 1: tónica (2 corcheas), quinta, octava; por grados", ex.web_pb_fig(0, 32) === len && st.join() === want.join(), `${st.join()} / ${want.join()}`);
-  check("0.60: … el aviso dice que nadie la usa todavía; la etiqueta vuelve a BAJO", cstr(ex.web_pb_toast()) === "línea 1 grabada · sin usar" && cstr(ex.web_pb_tag()) === "BAJO", `${cstr(ex.web_pb_toast())} · ${cstr(ex.web_pb_tag())}`);
+  check("0.60: … el aviso dice que nadie la usa todavía; la etiqueta vuelve a BAJO", cstr(ex.web_pb_toast()) === "line 1 recorded · unused" && cstr(ex.web_pb_tag()) === "BASS", `${cstr(ex.web_pb_toast())} · ${cstr(ex.web_pb_tag())}`);
   // ARP P3: la grilla de líneas, la 1 dibujada
   tap(ARPB0); tap(ARPB0); tap(ARPB0);
   render(100);
-  check("0.60: ARP P3 «líneas»: la grilla de bajo, K1 «Línea», la 1 sin usar", ex.web_pb_arp(5) === 2 && cstr(ex.web_pb_tag()) === "BAJO" && seenTexts().includes("líneas") && seenTexts().includes("Línea") && seenTexts().includes("sin usar") && seenTexts().includes("vacía"),
+  check("0.60: ARP P3 «líneas»: la grilla de bajo, K1 «Línea», la 1 sin usar", ex.web_pb_arp(5) === 2 && cstr(ex.web_pb_tag()) === "BASS" && seenTexts().includes("lines") && seenTexts().includes("Line") && seenTexts().includes("unused") && seenTexts().includes("empty"),
         seenTexts().slice(0, 14).join("|"));
   png("29c-arp-lineas");
   turn(EN.K1, 1);
@@ -761,17 +758,17 @@ png("29b-bajo");
   const selRec = () => { ex.web_buttons(SELMASK | 1 << RECB); render(60); ex.web_buttons(SELMASK); render(60); ex.web_buttons(0); render(60); };
   tap(ARPB0); tap(ARPB0); tap(ARPB0); render(60);
   turn(EN.K2, 1);
-  check("0.61: K2 «Borrar» sí: dice qué hace OCT+ y quién la usa", seenTexts().includes("OCT+ borra la línea 1") && seenTexts().includes("nadie la usa"), seenTexts().filter((x) => /OCT|usa/.test(x)).join("|"));
+  check("0.61: K2 «Borrar» sí: dice qué hace OCT+ y quién la usa", seenTexts().includes("OCT+ deletes line 1") && seenTexts().includes("nobody uses it"), seenTexts().filter((x) => /OCT|usa/.test(x)).join("|"));
   png("29d-arp-borrar-linea");
   tap(BB.OCTUP);
-  check("0.61: OCT+ la borra (queda vacía) y lo dice", ex.web_pb_fig(0, 32) === 0 && cstr(ex.web_pb_toast()) === "línea 1 borrada", cstr(ex.web_pb_toast()));
+  check("0.61: OCT+ la borra (queda vacía) y lo dice", ex.web_pb_fig(0, 32) === 0 && cstr(ex.web_pb_toast()) === "line 1 deleted", cstr(ex.web_pb_toast()));
   selRec();
-  check("0.61: SEL + REC: vuelve, como estaba", ex.web_pb_fig(0, 32) === len && ex.web_pb_fig(0, 0) === want[0] && cstr(ex.web_pb_toast()).startsWith("deshecho"), `${ex.web_pb_fig(0, 32)} ${cstr(ex.web_pb_toast())}`);
+  check("0.61: SEL + REC: vuelve, como estaba", ex.web_pb_fig(0, 32) === len && ex.web_pb_fig(0, 0) === want[0] && cstr(ex.web_pb_toast()).startsWith("undone"), `${ex.web_pb_fig(0, 32)} ${cstr(ex.web_pb_toast())}`);
   turn(EN.K1, 1);
   tap(RECB);
-  check("0.61: REC en ARP P3: graba en la línea elegida (la 2)", (ex.web_pb_bt() & 15) === 1 && (ex.web_pb_bt() >> 4 & 15) === 1 && cstr(ex.web_pb_toast()) === "línea 2: cuenta y graba 1 compás", cstr(ex.web_pb_toast()));
+  check("0.61: REC en ARP P3: graba en la línea elegida (la 2)", (ex.web_pb_bt() & 15) === 1 && (ex.web_pb_bt() >> 4 & 15) === 1 && cstr(ex.web_pb_toast()) === "line 2: counts in, records 1 bar", cstr(ex.web_pb_toast()));
   render(300); selRec();
-  check("0.61: SEL + REC durante la toma: la cancela, la línea sigue vacía", (ex.web_pb_bt() & 15) === 0 && ex.web_pb_fig(1, 32) === 0 && cstr(ex.web_pb_toast()) === "toma cancelada", cstr(ex.web_pb_toast()));
+  check("0.61: SEL + REC durante la toma: la cancela, la línea sigue vacía", (ex.web_pb_bt() & 15) === 0 && ex.web_pb_fig(1, 32) === 0 && cstr(ex.web_pb_toast()) === "take cancelled", cstr(ex.web_pb_toast()));
   tap(RECB);
   w = 0; while ((ex.web_pb_bt() & 15) === 1 && w < 20000) { render(5); w += 5; }
   render(10); keyDown(bassKey); render(100); keyUp(bassKey);
@@ -784,11 +781,11 @@ png("29b-bajo");
     turn(EN.K1, -1); ex.web_enc(0, 1); render(80);
     const g2 = ex.web_pb_grp(), f1 = cstr(ex.web_pb_foot(1));
     turn(EN.K2, 1); render(100);
-    check("0.76: ARP P3, grupo 2, K2 «Copiar» sí: dice adónde", g2 === 1 && f1 === "Copiar=no" && seenTexts().includes("OCT+ la copia en la línea 2"), `${g2} ${f1} · ${seenTexts().filter((x) => /OCT|copia/.test(x)).join("|")}`);
+    check("0.76: ARP P3, grupo 2, K2 «Copiar» sí: dice adónde", g2 === 1 && f1 === "Copy=no" && seenTexts().includes("OCT+ copies it to line 2"), `${g2} ${f1} · ${seenTexts().filter((x) => /OCT|copia/.test(x)).join("|")}`);
     png("76-arp-copiar-linea");
     tap(BB.OCTUP); render(100);
     const same = Array.from({ length: 33 }, (_, k) => k).every((k) => ex.web_pb_fig(1, k) === ex.web_pb_fig(0, k));
-    check("0.76: OCT+ la copia en la línea 2 (igual), la elige y lo dice", same && ex.web_pb_fig(1, 32) === len && cstr(ex.web_pb_toast()) === "línea 1 copiada en la 2", cstr(ex.web_pb_toast()));
+    check("0.76: OCT+ la copia en la línea 2 (igual), la elige y lo dice", same && ex.web_pb_fig(1, 32) === len && cstr(ex.web_pb_toast()) === "line 1 copied to 2", cstr(ex.web_pb_toast()));
     selRec();
     check("0.76: SEL + REC deshace la copia: la línea 2 vacía", ex.web_pb_fig(1, 32) === 0 && ex.web_pb_fig(0, 32) === len);
     ex.web_enc(0, 1); render(80);
@@ -798,13 +795,13 @@ png("29b-bajo");
   check("0.61: (el teclado en bajo)", ex.web_pb_mel() === 2);
 }
 tap(BB.SEL);
-check("SEL otra vez (después del bajo): teclado de acordes, con su etiqueta", ex.web_pb_mel() === 0 && cstr(ex.web_pb_tag()) === "ACORDES", cstr(ex.web_pb_tag()));
+check("SEL otra vez (después del bajo): teclado de acordes, con su etiqueta", ex.web_pb_mel() === 0 && cstr(ex.web_pb_tag()) === "CHORDS", cstr(ex.web_pb_tag()));
 ex.web_buttons(SELMASK); render(60);
 keyDown(BLACK[9]); render(60);
-check("SEL + sostén: pedal con el bajo en la tónica", cstr(ex.web_pb_toast()) === "pedal + bajo en la tónica", cstr(ex.web_pb_toast()));
+check("SEL + sostén: pedal con el bajo en la tónica", cstr(ex.web_pb_toast()) === "pedal + bass on the tonic", cstr(ex.web_pb_toast()));
 keyUp(BLACK[9]); render(60);
 ex.web_buttons(SELMASK | 1 << B.PLAY); render(60); ex.web_buttons(0); render(60);
-check("SEL + PLAY: pánico", cstr(ex.web_pb_toast()) === "pánico: todo en silencio" && ex.web_pb_mel() === 0, cstr(ex.web_pb_toast()));
+check("SEL + PLAY: pánico", cstr(ex.web_pb_toast()) === "panic: all silent" && ex.web_pb_mel() === 0, cstr(ex.web_pb_toast()));
 render(100);
 check("acordes: la luz de SEL apagada", (ex.web_lit_buttons() >> BB.SEL & 1) === 0, ex.web_lit_buttons().toString(2));
 
@@ -816,10 +813,10 @@ const selc = (d) => { ex.web_enc(0, d); render(80); }, chan = () => ex.web_pb_mv
 const ftxt = () => [0, 1, 2, 3].map((k) => cstr(ex.web_pb_foot(k))).join(" | ");
 render(1800);
 tap(EDITB);
-check("EDIT: el mezclador, en el canal de los acordes (Piano, PIANO de SAMPLE)", ex.web_pb_scr() === 7 && chan() === 0 && cstr(ex.web_pb_tag()) === "ACORDES" && ex.web_pb_snd(0) === 0x000 && (ex.web_pb_trk_sound(0) & 0xFFFF) === 0x0004, ex.web_pb_trk_sound(0).toString(16));
-check("0.62: K1 es el volumen; K2–K4, las tres primeras macros del sonido", cstr(ex.web_pb_foot(0)) === "Volumen=0 dB" && cstr(ex.web_pb_foot(1)).startsWith("Brillo=") && ex.web_pb_grp() === 0, ftxt());
+check("EDIT: el mezclador, en el canal de los acordes (Piano, PIANO de SAMPLE)", ex.web_pb_scr() === 7 && chan() === 0 && cstr(ex.web_pb_tag()) === "CHORDS" && ex.web_pb_snd(0) === 0x000 && (ex.web_pb_trk_sound(0) & 0xFFFF) === 0x0004, ex.web_pb_trk_sound(0).toString(16));
+check("0.62: K1 es el volumen; K2–K4, las tres primeras macros del sonido", cstr(ex.web_pb_foot(0)) === "Volume=0 dB" && cstr(ex.web_pb_foot(1)).startsWith("Bright=") && ex.web_pb_grp() === 0, ftxt());
 turn(PRESETS, 1);
-check("PRESETS: la familia siguiente (EP: FM6 TINE EP), polifónica", ex.web_pb_snd(0) === 0x100 && (ex.web_pb_trk_sound(0) & 0xFFFF) === 0x000C && cstr(ex.web_pb_toast()) === "acordes: EP · TINE EP", `${ex.web_pb_trk_sound(0).toString(16)} · ${cstr(ex.web_pb_toast())}`);
+check("PRESETS: la familia siguiente (EP: FM6 TINE EP), polifónica", ex.web_pb_snd(0) === 0x100 && (ex.web_pb_trk_sound(0) & 0xFFFF) === 0x000C && cstr(ex.web_pb_toast()) === "chords: EP · TINE EP", `${ex.web_pb_trk_sound(0).toString(16)} · ${cstr(ex.web_pb_toast())}`);
 turn(ALGO, 1);
 check("ALGORITHM: la variante (SINE KEY de ANALOG)", ex.web_pb_snd(0) === 0x101 && (ex.web_pb_trk_sound(0) & 0xFFFF) === 0x0500);
 render(300);
@@ -828,7 +825,7 @@ png("30-edit");
 keyUp(WHITE[0]); render(60);
 check("los acordes suenan con el sonido nuevo", ex.web_pb_ons() > 0);
 selc(-1);
-check("SELECT atrás: la melodía (da la vuelta), y el teclado pasa a melodía", chan() === 4 && cstr(ex.web_pb_tag()) === "MELODÍA" && ex.web_pb_mel() === 1 && ex.web_pb_snd(1) === 0x800);
+check("SELECT atrás: la melodía (da la vuelta), y el teclado pasa a melodía", chan() === 4 && cstr(ex.web_pb_tag()) === "MELODY" && ex.web_pb_mel() === 1 && ex.web_pb_snd(1) === 0x800);
 turn(PRESETS, -1); turn(PRESETS, 1);
 check("PRESETS en la melodía: vuelve a Viento (FLUTE de SAMPLE)", ex.web_pb_snd(1) === 0x800 && (ex.web_pb_trk_sound(1) & 0xFFFF) === 0x0204);
 // (Port 38) el loop suena con el instrumento de la melodía: su pista (la 5) es una copia de la de la melodía
@@ -844,19 +841,19 @@ check("Port 38: el loop tiene el sonido de la melodía (FLUTE de SAMPLE en la pi
   check("Port 38: la macro editada en la melodía también queda en el loop", ed !== f0 && same(), ed);
   png("39a-edit-melodia-editada");
   ex.web_buttons(SELMASK); render(60); ex.web_enc(ALGO, 1); render(80); ex.web_buttons(0); render(60);
-  check("v4.65: SEL + ALGORITHM devuelve las macros de fábrica (la variante no cambia)", cstr(ex.web_pb_foot(1)) === f0 && ed !== f0 && ex.web_pb_snd(1) === 0x800 && same() && cstr(ex.web_pb_toast()).startsWith("de fábrica:"), `${f0} → ${ed} → ${cstr(ex.web_pb_foot(1))} · ${cstr(ex.web_pb_toast())}`);
+  check("v4.65: SEL + ALGORITHM devuelve las macros de fábrica (la variante no cambia)", cstr(ex.web_pb_foot(1)) === f0 && ed !== f0 && ex.web_pb_snd(1) === 0x800 && same() && cstr(ex.web_pb_toast()).startsWith("factory:"), `${f0} → ${ed} → ${cstr(ex.web_pb_foot(1))} · ${cstr(ex.web_pb_toast())}`);
 }
 selc(-1);
 {
   const s1 = ex.web_pb_snd(1);
   turn(PRESETS, 1); turn(ALGO, 1);
-  check("0.62: el loop: sólo su volumen (PRESETS y ALGORITHM, nada); el teclado sigue en melodía", chan() === 3 && cstr(ex.web_pb_tag()) === "MELODÍA" && cstr(ex.web_pb_foot(1)) === "=" && ex.web_pb_snd(1) === s1 && ex.web_pb_mel() === 1, ftxt());
+  check("0.62: el loop: sólo su volumen (PRESETS y ALGORITHM, nada); el teclado sigue en melodía", chan() === 3 && cstr(ex.web_pb_tag()) === "MELODY" && cstr(ex.web_pb_foot(1)) === "=" && ex.web_pb_snd(1) === s1 && ex.web_pb_mel() === 1, ftxt());
   png("39h-edit-loop");
 }
 selc(-1);
-check("EDIT batería (kit del estilo); (0.71) la etiqueta sigue siendo la del teclado", ex.web_pb_scr() === 7 && chan() === 2 && ex.web_pb_edit(0) === 0 && cstr(ex.web_pb_tag()) === "MELODÍA", cstr(ex.web_pb_tag()));
+check("EDIT batería (kit del estilo); (0.71) la etiqueta sigue siendo la del teclado", ex.web_pb_scr() === 7 && chan() === 2 && ex.web_pb_edit(0) === 0 && cstr(ex.web_pb_tag()) === "MELODY", cstr(ex.web_pb_tag()));
 turn(EN.K2, 1);
-check("EDIT batería K2: kit Acústica (STD de Skiff) para todas las partes", ex.web_pb_edit(0) === 1 && ex.web_pb_edit(3) === 0 && cstr(ex.web_pb_toast()) === "batería: Acústica", cstr(ex.web_pb_toast()));
+check("EDIT batería K2: kit Acústica (STD de Skiff) para todas las partes", ex.web_pb_edit(0) === 1 && ex.web_pb_edit(3) === 0 && cstr(ex.web_pb_toast()) === "drums: Acoustic", cstr(ex.web_pb_toast()));
 turn(PRESETS, 1);
 check("PRESETS en la batería: el kit siguiente (808: KIT 80)", ex.web_pb_edit(0) === 2 && ex.web_pb_edit(3) === 4, `${ex.web_pb_edit(3)}`);
 const tn0 = ex.web_pb_edit(5);
@@ -873,13 +870,13 @@ keyDown(WHITE[0]); render(300);
 check("el bajo suena en su pista y los acordes sin él", ex.web_pb_voices(6) === 1 && chordVoices() === last().length - 1, `bajo ${ex.web_pb_voices(6)} acordes ${chordVoices()} de ${last().length}`);
 keyUp(WHITE[0]); render(2000);
 turn(PRESETS, -1);
-check("PRESETS: «con los acordes» (como antes: sin pista propia)", ex.web_pb_bass() === 0 && cstr(ex.web_pb_toast()) === "bajo: Con los acordes", cstr(ex.web_pb_toast()));
+check("PRESETS: «con los acordes» (como antes: sin pista propia)", ex.web_pb_bass() === 0 && cstr(ex.web_pb_toast()) === "bass: With chords", cstr(ex.web_pb_toast()));
 png("39c-edit-bajo-acordes");
 keyDown(WHITE[0]); render(300);
 check("… el bajo vuelve a sonar con los acordes", ex.web_pb_voices(6) === 0 && chordVoices() === last().length, `bajo ${ex.web_pb_voices(6)} acordes ${chordVoices()}`);
 keyUp(WHITE[0]); render(2000);
 turn(PRESETS, 2); turn(ALGO, 1);
-check("PRESETS y ALGORITHM: Sintético, SQR BASS", ex.web_pb_bass() === (1 << 16 | 0x201) && cstr(ex.web_pb_toast()) === "bajo: Sintético · SQR BASS", cstr(ex.web_pb_toast()));
+check("PRESETS y ALGORITHM: Sintético, SQR BASS", ex.web_pb_bass() === (1 << 16 | 0x201) && cstr(ex.web_pb_toast()) === "bass: Synth · SQR BASS", cstr(ex.web_pb_toast()));
 turn(ALGO, -1); turn(PRESETS, -1);
 check("de vuelta al de fábrica", ex.web_pb_bass() === (1 << 16 | 0x100));
 // (Port 41) la mezcla: el volumen de cada pista respecto del de fábrica, en pasos de 0,5 dB (P_LEVEL de Skiff); (0.62) K1
@@ -888,12 +885,12 @@ check("de vuelta al de fábrica", ex.web_pb_bass() === (1 << 16 | 0x100));
   check("… de fábrica todo a 0 dB; el loop a −2 dB (la fuerza al 80 % de antes)", [0, 1, 2, 4].every((c) => mx(c) === 0) && mx(MX.LO) === -4 && ex.web_pl(8) === -4,
         `${[0, 1, 2, 3, 4].map(mx)}`);
   selc(-1);
-  check("SELECT: los acordes otra vez; el teclado vuelve a acordes", chan() === 0 && ex.web_pb_mel() === 0 && cstr(ex.web_pb_foot(0)) === "Volumen=0 dB", ftxt());
+  check("SELECT: los acordes otra vez; el teclado vuelve a acordes", chan() === 0 && ex.web_pb_mel() === 0 && cstr(ex.web_pb_foot(0)) === "Volume=0 dB", ftxt());
   const c0 = lv(0), b0 = lv(2), d0 = lv(3), s0 = ex.web_pb_snd(0);
   turn(EN.K1, -2);
-  check("K1: los acordes, de a 1 dB (dos pasos de LEVEL)", mx(MX.CH) === -4 && lv(0) === c0 - 4 && cstr(ex.web_pb_foot(0)) === "Volumen=−2 dB", cstr(ex.web_pb_foot(0)));
+  check("K1: los acordes, de a 1 dB (dos pasos de LEVEL)", mx(MX.CH) === -4 && lv(0) === c0 - 4 && cstr(ex.web_pb_foot(0)) === "Volume=−2 dB", cstr(ex.web_pb_foot(0)));
   ex.web_buttons(SELMASK); render(60); ex.web_enc(EN.K1, -1); render(60); ex.web_buttons(0); render(60);
-  check("SEL + K1: de a 0,5 dB", mx(MX.CH) === -5 && lv(0) === c0 - 5 && cstr(ex.web_pb_foot(0)) === "Volumen=−2.5 dB", cstr(ex.web_pb_foot(0)));
+  check("SEL + K1: de a 0,5 dB", mx(MX.CH) === -5 && lv(0) === c0 - 5 && cstr(ex.web_pb_foot(0)) === "Volume=−2.5 dB", cstr(ex.web_pb_foot(0)));
   selc(1); turn(EN.K1, 2); selc(1); turn(EN.K1, -3); selc(1); turn(EN.K1, 1);
   render(100);
   check("bajo +2 dB, batería −3 dB, loop −1 dB (en su pista: el de fábrica de la melodía más el suyo)",
@@ -902,14 +899,14 @@ check("de vuelta al de fábrica", ex.web_pb_bass() === (1 << 16 | 0x100));
   check("… y el teclado quedó en bajo (la batería y el loop no lo cambian)", ex.web_pb_mel() === 2);
   png("39d-edit-mezcla");
   selc(1);
-  check("SELECT: la melodía", chan() === 4 && cstr(ex.web_pb_foot(0)) === "Volumen=0 dB" && ex.web_pb_mel() === 1, ftxt());
+  check("SELECT: la melodía", chan() === 4 && cstr(ex.web_pb_foot(0)) === "Volume=0 dB" && ex.web_pb_mel() === 1, ftxt());
   const m0 = lv(1);
   turn(EN.K1, 1); render(100);
   check("K1: la melodía +1 dB; el loop no se mueve con ella", mx(MX.ME) === 2 && lv(1) === m0 + 2 && lv(4) === m0 - 2, `${lv(1)} ${lv(4)}`);
   png("39e-edit-mezcla-melodia");
   selc(-2);
   turn(EN.K1, -30);
-  check("debajo de −24 dB, apagada (LEVEL 0)", mx(MX.DR) === -128 && lv(3) === 0 && cstr(ex.web_pb_foot(0)) === "Volumen=apagado", ftxt());
+  check("debajo de −24 dB, apagada (LEVEL 0)", mx(MX.DR) === -128 && lv(3) === 0 && cstr(ex.web_pb_foot(0)) === "Volume=off", ftxt());
   png("39f-edit-mezcla-apagada");
   turn(EN.K1, 1);
   check("… y vuelve desde −24 dB", mx(MX.DR) === -48 && lv(3) === d0 - 48);
@@ -923,12 +920,12 @@ check("de vuelta al de fábrica", ex.web_pb_bass() === (1 << 16 | 0x100));
   turn(ALGO, 1);
   check("… y de vuelta (la misma variante), el mismo LEVEL de antes", lv(0) === c0 - 5 && ex.web_pb_snd(0) === s0, `${lv(0)} ${c0} ${ex.web_pb_snd(0).toString(16)}`);
   selc(2);
-  check("la batería: K1 Volumen, el mismo de la mezcla, en dB", cstr(ex.web_pb_foot(0)) === "Volumen=−3 dB", cstr(ex.web_pb_foot(0)));
+  check("la batería: K1 Volumen, el mismo de la mezcla, en dB", cstr(ex.web_pb_foot(0)) === "Volume=−3 dB", cstr(ex.web_pb_foot(0)));
   turn(EN.K1, 1);
   check("… y lo mueve", mx(MX.DR) === -4, `${mx(MX.DR)}`);
   selc(-1); turn(PRESETS, -1);                          // el bajo con los acordes: su volumen no se mueve
   turn(EN.K1, 2); turn(EN.K2, 2);
-  check("el bajo con los acordes: K1 con candado («acordes»), no cambia; sin macros", mx(MX.BA) === 4 && cstr(ex.web_pb_foot(0)) === "Volumen=acordes" && cstr(ex.web_pb_foot(1)) === "=", ftxt());
+  check("el bajo con los acordes: K1 con candado («acordes»), no cambia; sin macros", mx(MX.BA) === 4 && cstr(ex.web_pb_foot(0)) === "Volume=chords" && cstr(ex.web_pb_foot(1)) === "=", ftxt());
   png("39g-edit-mezcla-bajo-acordes");
   turn(PRESETS, 1);
   check("el bajo propio otra vez, con su +2 dB", ex.web_pb_bass() === (1 << 16 | 0x100) && lv(2) === b0 + 4, `${lv(2)} ${b0}`);
@@ -965,7 +962,7 @@ png("42-sin-acordes");
 ex.web_buttons(SELMASK | 1 << 9); render(60); ex.web_buttons(SELMASK); render(60); ex.web_buttons(0); render(60);
 check("SEL + SEQ otra vez: sin batería", (ex.web_pb_mix() & 15) === 2 && ((ex.web_pb_mix() >> 4) & 255) === 8);
 ex.web_buttons(SELMASK | 1 << 9); render(60); ex.web_buttons(SELMASK); render(60); ex.web_buttons(0); render(60);
-check("SEL + SEQ otra vez: suena todo", (ex.web_pb_mix() & 0xFFF) === 0 && cstr(ex.web_pb_toast()) === "suena todo");
+check("SEL + SEQ otra vez: suena todo", (ex.web_pb_mix() & 0xFFF) === 0 && cstr(ex.web_pb_toast()) === "everything plays");
 keyDown(WHITE[0]); render(100);
 const pkOn = render(400);
 keyUp(WHITE[0]); render(800);
@@ -978,7 +975,7 @@ check("hito 5: FX, ENV y LFO: ninguna casilla de perilla sin rótulo (puntero nu
   const held = seenTexts();
   png("43-tocando-sin-arte");
   keyUp(WHITE[2]); render(300);
-  check("hito 5: al tocar, la pantalla no se tapa (sin visuales)", held.includes("HOME") && held.includes("Vueltas") && !held.some((t) => t.startsWith("FIG.")), `${held.length} textos`);
+  check("hito 5: al tocar, la pantalla no se tapa (sin visuales)", held.includes("HOME") && held.includes("Loops") && !held.some((t) => t.startsWith("FIG.")), `${held.length} textos`);
 }
 
 // ---- SEL + FX: congela la reverb
@@ -997,7 +994,7 @@ check("autoguardado: la canción quieta 3 s se guarda sola", ex.web_pb_auto_ok()
 const myParts = ex.web_pb_npart();
 const toSave = () => { tap(7); while (ex.web_pb_spage() !== 0) tap(7); render(60); };
 const slotAct = (i, a) => { while (ex.web_pb_scur() !== i) turn(EN.K1, 1); while ((ex.web_pb_sact() & 255) !== a) turn(EN.K2, 1); render(60); };
-const ART_ES = /^(El|La|Un|Una) \S+ \S+$/;
+const ART_ES = /^(The|A|An) \S+ \S+$/;
 toSave();
 slotAct(2, 1);                                                       // el lugar 3, Guardar
 const fw0 = ex.web_flash_writes_count();
@@ -1010,27 +1007,27 @@ render(250);
 png("73-guardar-girando");
 render(1600);
 check("0.73: … y se para, con el nombre", ex.web_pb_rolling() === 0 && nm1.split(" ").every((w) => seenTexts().includes(w)), seenTexts().join("|"));
-check("0.73: el lugar dice sus partes y su tempo", (ex.web_pb_slot(2) >> 8 & 255) === myParts && seenTexts().some((t) => t.startsWith(`${myParts} partes · `) && t.endsWith(" BPM")),
-  seenTexts().filter((t) => t.includes("partes")).join("|"));
+check("0.73: el lugar dice sus partes y su tempo", (ex.web_pb_slot(2) >> 8 & 255) === myParts && seenTexts().some((t) => t.startsWith(`${myParts} parts · `) && t.endsWith(" BPM")),
+  seenTexts().filter((t) => t.includes("parts")).join("|"));
 png("73-canciones");
 slotAct(2, 3); tap(BB.OCTUP);                                        // Nueva: en blanco, de ningún lugar
-check("0.73: «Nueva»: la canción en blanco no viene de ningún lugar", cstr(ex.web_pb_song_name()) === "Nueva" && ex.web_pb_slot_cur() === 255, `${ex.web_pb_slot_cur()}`);
+check("0.73: «Nueva»: la canción en blanco no viene de ningún lugar", cstr(ex.web_pb_song_name()) === "New" && ex.web_pb_slot_cur() === 255, `${ex.web_pb_slot_cur()}`);
 toSave(); slotAct(5, 1); tap(BB.OCTUP); render(1800);
 const nm2 = cstr(ex.web_pb_song_name());
 check("0.73: otra en el lugar 6, con otro nombre; la que suena es esa", ART_ES.test(nm2) && nm2 !== nm1 && ex.web_pb_slot_cur() === 5 && (ex.web_pb_slot(5) >> 8 & 255) === 1, nm2);
 slotAct(2, 0); tap(BB.OCTUP);                                        // Abrir el lugar 3
 check("0.73: abrir el lugar 3: su canción, su nombre", cstr(ex.web_pb_song_name()) === nm1 && ex.web_pb_npart() === myParts && ex.web_pb_slot_cur() === 2 &&
-  cstr(ex.web_pb_toast()) === `canción: ${nm1}`, cstr(ex.web_pb_toast()));
+  cstr(ex.web_pb_toast()) === `song: ${nm1}`, cstr(ex.web_pb_toast()));
 toSave();
 check("0.73: al entrar a SAVE, el marco en el lugar de la que suena", ex.web_pb_scur() === 2, `${ex.web_pb_scur()}`);
 slotAct(2, 1); tap(BB.OCTUP);
-check("0.73: guardar en su mismo lugar: sin preguntar, el mismo nombre", cstr(ex.web_pb_toast()) === "guardada" && cstr(ex.web_pb_slot_name(2)) === nm1 && ex.web_pb_rolling() === 0,
+check("0.73: guardar en su mismo lugar: sin preguntar, el mismo nombre", cstr(ex.web_pb_toast()) === "saved" && cstr(ex.web_pb_slot_name(2)) === nm1 && ex.web_pb_rolling() === 0,
   `${cstr(ex.web_pb_toast())} · ${cstr(ex.web_pb_slot_name(2))}`);
 slotAct(5, 1);
 const fw1 = ex.web_flash_writes_count();
 tap(BB.OCTUP); render(100);
 check("0.73: guardar encima de otra: el primer OCT+ pregunta (nada se escribe)", (ex.web_pb_sact() >> 8) === 1 && ex.web_flash_writes_count() === fw1 &&
-  cstr(ex.web_pb_slot_name(5)) === nm2 && seenTexts().includes("OCT+ otra vez la reemplaza"), seenTexts().filter((t) => t.startsWith("OCT+")).join("|"));
+  cstr(ex.web_pb_slot_name(5)) === nm2 && seenTexts().includes("OCT+ again to replace it"), seenTexts().filter((t) => t.startsWith("OCT+")).join("|"));
 png("73b-reemplazar");
 turn(EN.K1, 1); turn(EN.K1, -1);
 check("0.73: … girar una perilla lo suelta", (ex.web_pb_sact() >> 8) === 0);
@@ -1039,18 +1036,18 @@ const nm3 = cstr(ex.web_pb_slot_name(5));
 check("0.73: … el segundo la reemplaza, con otro nombre (es otra canción)", ART_ES.test(nm3) && nm3 !== nm2 && nm3 !== nm1 && ex.web_pb_slot_cur() === 5 &&
   (ex.web_pb_slot(5) >> 8 & 255) === myParts && cstr(ex.web_pb_slot_name(2)) === nm1, `${nm3}`);
 slotAct(5, 2); tap(BB.OCTUP); render(100);
-check("0.73: borrar: el primer OCT+ pregunta", (ex.web_pb_slot(5) & 1) === 1 && seenTexts().includes("OCT+ otra vez la borra"));
+check("0.73: borrar: el primer OCT+ pregunta", (ex.web_pb_slot(5) & 1) === 1 && seenTexts().includes("OCT+ again to delete it"));
 tap(BB.OCTUP); render(100);
-check("0.73: … el segundo lo deja libre; la que suena ya no tiene lugar", (ex.web_pb_slot(5) & 1) === 0 && ex.web_pb_slot_cur() === 255 && cstr(ex.web_pb_toast()) === "borrada",
+check("0.73: … el segundo lo deja libre; la que suena ya no tiene lugar", (ex.web_pb_slot(5) & 1) === 0 && ex.web_pb_slot_cur() === 255 && cstr(ex.web_pb_toast()) === "deleted",
   `${ex.web_pb_slot(5)} · ${ex.web_pb_slot_cur()}`);
 png("73c-borrada");
 tap(HOMEB);
 ex.web_buttons(SELMASK | 1 << 7); render(60); ex.web_buttons(0); render(60);
 const nm4 = cstr(ex.web_pb_song_name());
-check("0.73: SEL + SAVE sin lugar: en el primero libre (el 1), con nombre", ex.web_pb_slot_cur() === 0 && ART_ES.test(nm4) && cstr(ex.web_pb_toast()) === `guardada en 1: ${nm4}`,
+check("0.73: SEL + SAVE sin lugar: en el primero libre (el 1), con nombre", ex.web_pb_slot_cur() === 0 && ART_ES.test(nm4) && cstr(ex.web_pb_toast()) === `saved in 1: ${nm4}`,
   cstr(ex.web_pb_toast()));
 ex.web_buttons(SELMASK | 1 << 7); render(60); ex.web_buttons(0); render(60);
-check("0.73: SEL + SAVE otra vez: en su lugar, el mismo nombre", cstr(ex.web_pb_toast()) === "guardada" && cstr(ex.web_pb_song_name()) === nm4);
+check("0.73: SEL + SAVE otra vez: en su lugar, el mismo nombre", cstr(ex.web_pb_toast()) === "saved" && cstr(ex.web_pb_song_name()) === nm4);
 {                                                                    // lo que tiene cada lugar: acordes, batería, bajo, loop
   ex.web_pb_factory(0); render(100);                                 // la Demo pivote: acordes y batería, sin líneas de bajo
   for (let f = 0; f < 8; f++) ex.web_pb_fig_put(f, 0);
@@ -1060,13 +1057,12 @@ check("0.73: SEL + SAVE otra vez: en su lugar, el mismo nombre", cstr(ex.web_pb_
   tap(BB.OCTUP); render(100);
   const h1 = ex.web_pb_slot(3) >> 1 & 15;
   check("0.73: el lugar dice lo que tiene: acordes y batería; con una línea de bajo en uso, también el bajo", h0 === 3 && h1 === 7, `${h0} → ${h1}`);
-  check("0.73: en la grilla, A B J L (en español)", ["A", "B", "J", "L"].every((l) => seenTexts().includes(l)));
-  ex.web_pb_lang_set(1); slotAct(4, 3); tap(BB.OCTUP); toSave(); slotAct(4, 1); tap(BB.OCTUP); render(400);
+  check("0.73: en la grilla, C D B L", ["C", "D", "B", "L"].every((l) => seenTexts().includes(l)));
+  slotAct(4, 3); tap(BB.OCTUP); toSave(); slotAct(4, 1); tap(BB.OCTUP); render(400);
   const en = cstr(ex.web_pb_slot_name(4));
-  check("0.73: en inglés, el nombre en inglés: The / A / An, adjetivo, sustantivo", /^(The|A|An) \S+ \S+$/.test(en), en);
+  check("0.73: el nombre al azar: The / A / An, adjetivo, sustantivo", /^(The|A|An) \S+ \S+$/.test(en), en);
   png("73d-canciones-en"); render(1600);
-  check("0.73: en inglés, C D B L", ["C", "D", "B", "L"].every((l) => seenTexts().includes(l)));
-  ex.web_pb_lang_set(0); tap(HOMEB);
+  tap(HOMEB);
 }
 {                                                                    // al encender: los lugares siguen, y de cuál viene la que suena
   tap(7); while (ex.web_pb_spage() !== 0) tap(7); slotAct(2, 0); tap(BB.OCTUP); render(4000);
@@ -1112,19 +1108,19 @@ check("FX master en 0: nada", ex.web_pb_mst(0) === 0 && ex.web_pb_mst(4) === 0 &
 {
   const foot = (k) => cstr(ex.web_pb_foot(k)), ALGO = 1;
   tap(FXB);
-  check("0.62: FX quinta vez: el filtro (P5/5), de los acordes, apagado (abierto)", ex.web_pb_scr() === 8 && ex.web_pb_lfo(8) === 4 && foot(0) === "Instr.=acordes" && ex.web_pb_edit(1) === 0 && foot(2) === "Corte=abierto", [0, 1, 2, 3].map(foot).join(" | "));
+  check("0.62: FX quinta vez: el filtro (P5/5), de los acordes, apagado (abierto)", ex.web_pb_scr() === 8 && ex.web_pb_lfo(8) === 4 && foot(0) === "Instr.=chords" && ex.web_pb_edit(1) === 0 && foot(2) === "Cutoff=open", [0, 1, 2, 3].map(foot).join(" | "));
   turn(EN.K3, -8);
   check("filtro K3: el corte lo enciende y baja", ex.web_pb_edit(1) === 1 && ex.web_pb_edit(2) === 127 - 32, `${ex.web_pb_edit(2)}`);
   turn(EN.K4, 10);
   png("41-fx-filtro");
   turn(EN.K1, 1);
-  check("K1: el de la melodía, aparte (apagado)", foot(0) === "Instr.=melodía" && foot(2) === "Corte=abierto" && ex.web_pb_edit(1) === 1, foot(0));
+  check("K1: el de la melodía, aparte (apagado)", foot(0) === "Instr.=melody" && foot(2) === "Cutoff=open" && ex.web_pb_edit(1) === 1, foot(0));
   turn(EN.K1, 1);
-  check("… y K1 vuelve a los acordes", foot(0) === "Instr.=acordes" && foot(2) !== "Corte=abierto", foot(2));
+  check("… y K1 vuelve a los acordes", foot(0) === "Instr.=chords" && foot(2) !== "Cutoff=open", foot(2));
   turn(0, 1);
   const dr0 = foot(1);
   turn(EN.K2, 3);
-  check("SELECT: el drive (K2), del mismo instrumento", dr0.startsWith("Drive=") && foot(1) !== dr0 && foot(0) === "Instr.=acordes", `${dr0} → ${foot(1)}`);
+  check("SELECT: el drive (K2), del mismo instrumento", dr0.startsWith("Drive=") && foot(1) !== dr0 && foot(0) === "Instr.=chords", `${dr0} → ${foot(1)}`);
   png("41b-fx-drive");
   turn(EN.K2, -3); turn(0, -1);
   turn(ALGO, 1);
@@ -1135,7 +1131,7 @@ tap(FXB);
 { // (0.68) FX P6: la matriz de envíos (canales × efectos). K1 el efecto, K2 el canal, K3 cuánto, OCT+ prende o apaga
   const PREV = ex.web_pid(2) + 1, BASS = 2, MEL = 1, LOOPT = 4, CH = 0;   // P_REV va después de P_DLY (core.h); pistas: pibot_app.c
   render(100);
-  check("0.68: FX P6 «envíos»: K1 Efecto · K2 Canal · K3 Envío", ex.web_pb_lfo(8) === 5 && cstr(ex.web_pb_foot(0)).startsWith("Efecto=delay") && cstr(ex.web_pb_foot(1)) === "Canal=acordes", `${cstr(ex.web_pb_foot(0))} ${cstr(ex.web_pb_foot(1))}`);
+  check("0.68: FX P6 «envíos»: K1 Efecto · K2 Canal · K3 Envío", ex.web_pb_lfo(8) === 5 && cstr(ex.web_pb_foot(0)).startsWith("Effect=delay") && cstr(ex.web_pb_foot(1)) === "Channel=chords", `${cstr(ex.web_pb_foot(0))} ${cstr(ex.web_pb_foot(1))}`);
   const d0 = ex.web_tp(CH, PDLY);
   turn(EN.K3, 3);
   check("0.68: K3: el envío de los acordes al delay sube", ex.web_tp(CH, PDLY) > d0, `${d0} → ${ex.web_tp(CH, PDLY)}`);
@@ -1143,14 +1139,14 @@ tap(FXB);
   turn(EN.K1, 1); turn(EN.K2, 3);
   const m0 = ex.web_tp(MEL, PREV);
   turn(EN.K3, 2); render(60);
-  check("0.68: melodía → reverb: sube, y el loop la sigue", cstr(ex.web_pb_foot(1)) === "Canal=melodía" && ex.web_tp(MEL, PREV) > m0 && ex.web_tp(LOOPT, PREV) === ex.web_tp(MEL, PREV), `${m0} → ${ex.web_tp(MEL, PREV)} loop ${ex.web_tp(LOOPT, PREV)}`);
+  check("0.68: melodía → reverb: sube, y el loop la sigue", cstr(ex.web_pb_foot(1)) === "Channel=melody" && ex.web_tp(MEL, PREV) > m0 && ex.web_tp(LOOPT, PREV) === ex.web_tp(MEL, PREV), `${m0} → ${ex.web_tp(MEL, PREV)} loop ${ex.web_tp(LOOPT, PREV)}`);
   turn(EN.K3, -2);
   turn(EN.K2, -2); render(60);
   const b0 = ex.web_tp(BASS, PREV);
   tap(BB.OCTUP); render(60);
   const b1 = ex.web_tp(BASS, PREV);
   tap(BB.OCTUP); render(60);
-  check("0.68: bajo → reverb: OCT+ lo prende o apaga, y vuelve a lo que mandaba", cstr(ex.web_pb_foot(1)) === "Canal=bajo" && (b0 ? b1 === 0 : b1 > 0) && ex.web_tp(BASS, PREV) === (b0 ? b0 : ex.web_tp(BASS, PREV)) && ex.web_tp(BASS, PREV) !== b1, `${b0} → ${b1} → ${ex.web_tp(BASS, PREV)}`);
+  check("0.68: bajo → reverb: OCT+ lo prende o apaga, y vuelve a lo que mandaba", cstr(ex.web_pb_foot(1)) === "Channel=bass" && (b0 ? b1 === 0 : b1 > 0) && ex.web_tp(BASS, PREV) === (b0 ? b0 : ex.web_tp(BASS, PREV)) && ex.web_tp(BASS, PREV) !== b1, `${b0} → ${b1} → ${ex.web_tp(BASS, PREV)}`);
   png("68-fx-envios");
   turn(EN.K1, -1); turn(EN.K2, -1);
 }
@@ -1232,13 +1228,13 @@ check("ENV P2 K1 a cero: apagado, la matriz libre", ex.web_pb_fenv(0) === 0 && e
 // (0.63) ENV elige su instrumento: SELECT 2, K2 «Instr.» (acordes, melodía, bajo); el teclado no cambia
 {
   const foot = (k) => cstr(ex.web_pb_foot(k)), tag = () => cstr(ex.web_pb_tag()), tp = (t) => ex.web_tp(t, PATK);
-  check("0.63: ENV abre en el que toca el teclado (acordes), con su etiqueta", ex.web_pb_envi() === 0 && tag() === "ACORDES", tag());
+  check("0.63: ENV abre en el que toca el teclado (acordes), con su etiqueta", ex.web_pb_envi() === 0 && tag() === "CHORDS", tag());
   turn(0, 1);
-  check("0.63: SELECT 2: K2 «Instr.» = acordes (K1 vacía)", ex.web_pb_grp() === 1 && foot(1) === "Instr.=acordes" && foot(0) === "=", `${foot(0)} ${foot(1)}`);
+  check("0.63: SELECT 2: K2 «Instr.» = acordes (K1 vacía)", ex.web_pb_grp() === 1 && foot(1) === "Instr.=chords" && foot(0) === "=", `${foot(0)} ${foot(1)}`);
   turn(EN.K2, 1);
-  check("K2: la melodía; el teclado sigue en acordes (y su etiqueta)", ex.web_pb_envi() === 1 && tag() === "ACORDES" && foot(1) === "Instr.=melodía" && ex.web_pb_mel() === 0, `${tag()} ${foot(1)}`);
+  check("K2: la melodía; el teclado sigue en acordes (y su etiqueta)", ex.web_pb_envi() === 1 && tag() === "CHORDS" && foot(1) === "Instr.=melody" && ex.web_pb_mel() === 0, `${tag()} ${foot(1)}`);
   turn(EN.K2, 1);
-  check("K2: el bajo", ex.web_pb_envi() === 2 && tag() === "ACORDES" && foot(1) === "Instr.=bajo", `${tag()} ${foot(1)}`);
+  check("K2: el bajo", ex.web_pb_envi() === 2 && tag() === "CHORDS" && foot(1) === "Instr.=bass", `${tag()} ${foot(1)}`);
   png("34d-env-instr-bajo");
   turn(0, -1); tap(ENVB);                                       // ENV P1, amplitud (el instrumento se queda)
   const ba0 = tp(2), ca0 = tp(0);
@@ -1255,7 +1251,7 @@ check("ENV P2 K1 a cero: apagado, la matriz libre", ex.web_pb_fenv(0) === 0 && e
   check("0.63: uno de la versión 9 se lee, sin la pista del bajo (queda la de fábrica)", s9 < 0xFFFFFFF0 && ex.web_pb_tb(PATK) === 0, `${s9.toString(16)} ${ex.web_pb_tb(PATK)}`);
   turn(PRESETS, -1);
   turn(EN.K1, 2);
-  check("0.63: el bajo con los acordes: ENV con candado, no cambia nada", ex.web_pb_bass() === 0 && foot(0) === "Ataque=—", foot(0));
+  check("0.63: el bajo con los acordes: ENV con candado, no cambia nada", ex.web_pb_bass() === 0 && foot(0) === "Attack=—", foot(0));
   png("34f-env-bajo-acordes");
   turn(PRESETS, 1);
   turn(EN.K1, -3);
@@ -1291,7 +1287,7 @@ tap(LFOB);
 { // (0.70) LFO P3 «canales»: filas acordes, bajo, batería, melodía; columnas LFO 1 y 2. OCT+ marca o quita
   const foot = (i) => cstr(ex.web_pb_foot(i));
   render(60);
-  check("0.70: LFO P3 «canales»: K1 LFO · K2 Canal · K3 Prof. · K4 Dest.", ex.web_pb_lfo(8) === 2 && foot(0) === "LFO=LFO 1" && foot(1) === "Canal=acordes" && foot(2) === "Prof.=20", [0, 1, 2, 3].map(foot).join(" | "));
+  check("0.70: LFO P3 «canales»: K1 LFO · K2 Canal · K3 Prof. · K4 Dest.", ex.web_pb_lfo(8) === 2 && foot(0) === "LFO=LFO 1" && foot(1) === "Channel=chords" && foot(2) === "Depth=20", [0, 1, 2, 3].map(foot).join(" | "));
   turn(EN.K2, 1);
   tap(BB.OCTUP); render(60);
   check("0.70: bajo: OCT+ lo marca; la LFO 1 mueve el volumen del bajo y de la melodía", ex.web_pb_lfo(4) === 10 && ex.web_mslot(2, PB1) === (4 * 256 + 192) && ex.web_mslot(1, PB1) === (4 * 256 + 192), `${ex.web_pb_lfo(4)} ${ex.web_mslot(2, PB1)}`);
@@ -1357,9 +1353,9 @@ check("ARP K2 atrás: bloque otra vez", ex.web_pb_arp(0) === 0);
   const sq = ex.web_pb_sprog();
   for (let i = 0; i < 30 && ex.web_pb_csel() !== 0; i++) turn(EN.K1, -1);
   turn(0, 1); turn(EN.K4, 2);
-  check("0.50: SEQ, un acorde, grupo 2 K4 «Manera»: la manera B", ex.web_pb_pc_arp(sq, 0) === 2 && seenTexts().includes("Manera"), `${ex.web_pb_pc_arp(sq, 0)}`);
+  check("0.50: SEQ, un acorde, grupo 2 K4 «Manera»: la manera B", ex.web_pb_pc_arp(sq, 0) === 2 && seenTexts().includes("Way"), `${ex.web_pb_pc_arp(sq, 0)}`);
   png("38c-seq-toque");
-  check("0.71: SEQ: la manera del acorde, abajo a la derecha (no en el cuadro)", seenTexts().includes("manera B"), seenTexts().filter((t) => /manera|bajo/.test(t)).join(" | "));
+  check("0.71: SEQ: la manera del acorde, abajo a la derecha (no en el cuadro)", seenTexts().includes("way B"), seenTexts().filter((t) => /manera|bajo/.test(t)).join(" | "));
   keyDown(WHITE[0]); render(200);
   check("0.50: en SEQ la blanca suena con la manera del acorde elegido", ex.web_pb_aw() === 1);
   keyUp(WHITE[0]); render(300);
@@ -1379,17 +1375,17 @@ check("ARP K2 atrás: bloque otra vez", ex.web_pb_arp(0) === 0);
   for (let i = 0; i < 30 && ex.web_pb_csel() !== 0; i++) turn(EN.K1, 1);
   turn(EN.K4, 1); for (let i = 0; i < 30 && ex.web_pb_csel() !== -1; i++) turn(EN.K1, -1);
   render(100);
-  check("0.66: un acorde con D y los otros con C: la sección dice «varias»", seenTexts().includes("varias"), seenTexts().slice(-8).join("|"));
+  check("0.66: un acorde con D y los otros con C: la sección dice «varias»", seenTexts().includes("mixed"), seenTexts().slice(-8).join("|"));
   turn(EN.K3, -3);
   { const nq = ex.web_pb_prog_n(sq); let all0 = true; for (let i = 0; i < nq; i++) all0 = all0 && ex.web_pb_pc_arp(sq, i) === 0;
     check("0.66: K3 desde «varias» (la más usada, C) −3: todos «—» otra vez", all0, `${[...Array(nq).keys()].map((i) => ex.web_pb_pc_arp(sq, i)).join(",")}`); }
   { // (0.60) la línea de bajo de la sección (grupo 2 K4) y de un acorde (grupo 3 K3): la 1 de la sección suena; el
     // acorde 1 con «no» calla la línea y vuelve el bajo sostenido de su manera
     turn(EN.K4, 1);
-    check("0.60: SEQ, la sección, grupo 2 K4 «Bajo»: la línea 1", ex.web_pb_prog_line(sq) === 1 && seenTexts().includes("Bajo"), `${ex.web_pb_prog_line(sq)}`);
+    check("0.60: SEQ, la sección, grupo 2 K4 «Bajo»: la línea 1", ex.web_pb_prog_line(sq) === 1 && seenTexts().includes("Bass"), `${ex.web_pb_prog_line(sq)}`);
     for (let i = 0; i < 30 && ex.web_pb_csel() !== 0; i++) turn(EN.K1, 1);
     turn(0, 1); turn(EN.K3, 1);
-    check("0.60: SEQ, un acorde, grupo 3 K3 «Bajo»: (0.65) nota", ex.web_pb_pc_line(sq, 0) === 1 && seenTexts().includes("Bajo"), `${ex.web_pb_pc_line(sq, 0)}`);
+    check("0.60: SEQ, un acorde, grupo 3 K3 «Bajo»: (0.65) nota", ex.web_pb_pc_line(sq, 0) === 1 && seenTexts().includes("Bass"), `${ex.web_pb_pc_line(sq, 0)}`);
     png("38e-seq-linea");
     ex.web_buttons(1 << B.PLAY); render(60); ex.web_buttons(0);
     const ls = new Set(); for (let i = 0; i < 100; i++) { render(40); const k = ex.web_pb_pl_idx(), f = ex.web_pb_fnote(); if (k !== 255) ls.add(`${k}:${(f & 255) ? "L" : (f >>> 24) ? "S" : "-"}`); }
@@ -1415,7 +1411,7 @@ check("ARP K2 atrás: bloque otra vez", ex.web_pb_arp(0) === 0);
   const ps = [...new Set(at.map((x) => x % 16))].sort((a, b) => a - b);
   check("0.51: charleston con la blanca: golpes sólo en 1 y en la 7ª semicorchea, dos por compás", at.length >= 4 && at.length <= 6 && ps.join() === "0,6", `${at.join(" ")}`);
   turn(EN.K3, 6);
-  check("0.51: … galope es el 7º ritmo", ex.web_pb_rhy() === 7 && seenTexts().includes("galope"));
+  check("0.51: … galope es el 7º ritmo", ex.web_pb_rhy() === 7 && seenTexts().includes("gallop"));
   turn(EN.K3, -13);
   check("0.51: K3 atrás: una vez", ex.web_pb_rhy() === 0 && ex.web_pb_arp(2) === 0);
   turn(EN.K1, -2); }
@@ -1612,9 +1608,9 @@ render(4000);
   check("pad vocal: el release es largo (aún suena 0,6–1,2 s después)", t1 > 0.002, `${t0.toFixed(4)} → ${t1.toFixed(4)}`);
   ex.web_pb_cut(0);
   ex.web_pb_lfo_set(0, 40, 0, 0);
-  check("pad vocal: la LFO con destino corte se llama 'vocal' en VOICE", cstr(ex.web_pb_ldest(0)) === "vocal", cstr(ex.web_pb_ldest(0)));
+  check("pad vocal: la LFO con destino corte se llama 'vocal' en VOICE", cstr(ex.web_pb_ldest(0)) === "vowel", cstr(ex.web_pb_ldest(0)));
   ex.web_pb_snd_set(0, 2, 0);
-  check("… y 'corte' con otro motor", cstr(ex.web_pb_ldest(0)) === "corte", cstr(ex.web_pb_ldest(0)));
+  check("… y 'corte' con otro motor", cstr(ex.web_pb_ldest(0)) === "cutoff", cstr(ex.web_pb_ldest(0)));
   ex.web_pb_lfo_set(0, 0, 0, 0);
   ex.web_pb_snd_set(0, 0, 0); tap(PB.HOME); render(2500);
 }
@@ -1630,7 +1626,7 @@ render(4000);
         ex.web_pb_snd_set(dest, fam, v); render(30);
         tap(PB.HOME);
         while (ex.web_pb_scr() !== 7 || ex.web_pb_mv(6) !== dest * 4) tap(PB.EDIT);   // (0.62) acordes 0, melodía 4
-        const main = labels(), filt = ["Tipo", "Corte", "Reson.", "Drive"];          // (0.62) el filtro, en FX P5
+        const main = labels(), filt = ["Type", "Cutoff", "Reson.", "Drive"];          // (0.62) el filtro, en FX P5
         const both = main.slice(1).filter((l) => l && filt.includes(l));
         n++;
         if (both.length) bad.push(`${dest}/${fam}/${v}: ${both}`);
@@ -1641,7 +1637,7 @@ render(4000);
   const lm = labels(); png("edit-lead");
   tap(0); tap(0); tap(0); tap(0); tap(0); turn(EN.K1, 1); render(60);   // FX P5, la melodía
   const lf = labels(); png("fx-lead-filtro"); turn(0, 1); const ld = labels(); turn(0, -1); turn(EN.K1, 1);
-  check("EDIT GLIDE LEAD: Volumen, Glide, Modo, Brillo (el motor); FX filtro: Tipo, Corte, Reson.; drive aparte", lm.join() === "Volumen,Glide,Modo,Brillo" && lf.join() === "Instr.,Tipo,Corte,Reson." && ld.join() === "Instr.,Drive,,", `${lm} / ${lf} / ${ld}`);
+  check("EDIT GLIDE LEAD: Volumen, Glide, Modo, Brillo (el motor); FX filtro: Tipo, Corte, Reson.; drive aparte", lm.join() === "Volume,Glide,Mode,Bright" && lf.join() === "Instr.,Type,Cutoff,Reson." && ld.join() === "Instr.,Drive,,", `${lm} / ${lf} / ${ld}`);
   ex.web_pb_snd_set(0, 0, 0); ex.web_pb_snd_set(1, 8, 0); ex.web_pb_set_mel(0); tap(PB.HOME);
 }
 
@@ -1651,7 +1647,7 @@ render(4000);
   keys = 0; ex.web_keys(0); ex.web_pb_set_mel(0); render(200);
   ex.web_pb_snd_set(0, 2, 3); render(50);
   tap(PB.HOME); while (ex.web_pb_scr() !== 7 || ex.web_pb_mv(6) !== 0) tap(PB.EDIT);
-  check("VOX PAD: K3 Vocal = A", foot(2) === "Vocal=A", `${foot(2)}`);
+  check("VOX PAD: K3 Vocal = A", foot(2) === "Vowel=A", `${foot(2)}`);
   const seen = [];
   for (let i = 0; i < 32; i++) { turn(EN.K3, 1); const v = foot(2).split("=")[1]; if (seen[seen.length - 1] !== v) seen.push(v); }
   check("VOX PAD: girando Vocal pasa por A, A-E, E … O-U, U", seen.join(" ") === "A A-E E E-I I I-O O O-U U", seen.join(" "));
@@ -1666,13 +1662,13 @@ render(4000);
   const PB = { LFO: 3, HOME: 6 }, tag = () => cstr(ex.web_pb_tag());
   keys = 0; ex.web_keys(0); render(200);
   ex.web_pb_set_mel(1); tap(PB.HOME);
-  check("HOME con el teclado en melodía: MELODÍA", tag() === "MELODÍA", tag());
+  check("HOME con el teclado en melodía: MELODÍA", tag() === "MELODY", tag());
   tap(PB.LFO); render(100);
   ex.web_pb_lfo_set(0, 40, 0, 0); render(100);
-  check("0.71: LFO 1 a los acordes, con el teclado en melodía: la etiqueta dice MELODÍA (el teclado)", ex.web_pb_scr() !== 7 && tag() === "MELODÍA", tag());
+  check("0.71: LFO 1 a los acordes, con el teclado en melodía: la etiqueta dice MELODÍA (el teclado)", ex.web_pb_scr() !== 7 && tag() === "MELODY", tag());
   png("lfo-etiqueta");
   ex.web_pb_lfo_set(0, 40, 0, 3); render(100);
-  check("0.71: … a todos: sigue MELODÍA", tag() === "MELODÍA", tag());
+  check("0.71: … a todos: sigue MELODÍA", tag() === "MELODY", tag());
   ex.web_pb_lfo_set(0, 0, 0, 0); ex.web_pb_set_mel(0); tap(PB.HOME);
 }
 
@@ -1721,7 +1717,7 @@ render(4000);
   {
     const s0 = ex.web_pb_snd(1);
     turn(PRESETS, 1); render(100);
-    check("Port 38: PRESETS en LOOP cambia el instrumento de la melodía y del loop, y lo dice", ex.web_pb_snd(1) !== s0 && ex.web_pl(23) === (ex.web_pb_trk_sound(1) & 0xFFFF) && cstr(ex.web_pb_toast()).startsWith("melodía y loop: "), cstr(ex.web_pb_toast()));
+    check("Port 38: PRESETS en LOOP cambia el instrumento de la melodía y del loop, y lo dice", ex.web_pb_snd(1) !== s0 && ex.web_pl(23) === (ex.web_pb_trk_sound(1) & 0xFFFF) && cstr(ex.web_pb_toast()).startsWith("melody and loop: "), cstr(ex.web_pb_toast()));
     png("loop-presets");
     turn(PRESETS, -1); render(100);
     check("Port 38: … y vuelve", ex.web_pb_snd(1) === s0 && ex.web_pl(23) === (ex.web_pb_trk_sound(1) & 0xFFFF));
@@ -1782,7 +1778,7 @@ render(4000);
   const a1 = ex.web_pl_log(0); waitAt(3, 0, 17); render(20); const a2 = ex.web_pl_log(0);
   check("LOOP: sigue el tono: G3 y B3 grabados en G suenan A3 y C#4 en el Coro en A", a1 === 57 && a2 === 61, `${a1} ${a2}`);
   stop(); grp(0); slow(EN.K2, -1);
-  check("LOOP: K2 «Sigue»: fijo", ex.web_pl(7) === 0 && cstr(ex.web_pb_foot(1)) === "Sigue=fijo", cstr(ex.web_pb_foot(1)));
+  check("LOOP: K2 «Sigue»: fijo", ex.web_pl(7) === 0 && cstr(ex.web_pb_foot(1)) === "Follow=fixed", cstr(ex.web_pb_foot(1)));
   playFrom(3 * 128 * 24); waitAt(3, 0, 9); render(20);
   check("LOOP: fijo: suena como se grabó (G3)", ex.web_pl_log(0) === 55, `${ex.web_pl_log(0)}`);
   stop(); grp(0); slow(EN.K2, 1);
@@ -1837,7 +1833,7 @@ render(4000);
 
   // cuantizar la vuelta (más · K4 1/16 · OCT+) y borrar una nota
   ex.web_pl_set(2, 0); render(150); slow(EN.K1, 1); grp(2); slow(EN.K4, 1);
-  check("LOOP: «más» K4 Cuantiza 1/16", cstr(ex.web_pb_foot(3)) === "Cuantiza=1/16", cstr(ex.web_pb_foot(3)));
+  check("LOOP: «más» K4 Cuantiza 1/16", cstr(ex.web_pb_foot(3)) === "Quantize=1/16", cstr(ex.web_pb_foot(3)));
   tap(PB.OCTU);
   const Q = notes(TOMA, 0, 0);
   check("LOOP: OCT+ cuantiza la vuelta a 1/16 (al 100 %)", Q.every((n) => n[0] % 24 === 0), JSON.stringify(Q.map((n) => n[0])));
@@ -1908,56 +1904,41 @@ render(4000);
   const where = [];
   // (0.71) la etiqueta del teclado (MELODÍA) en todas las pantallas (antes: sólo HOME y SEQ; las demás, el instrumento
   // que editaban, o nada)
-  for (const [n, b, want] of [["FX", PB.FX, "MELODÍA"], ["ENV", PB.ENV, "MELODÍA"], ["ARP", PB.ARP, "MELODÍA"], ["GLO", PB.GLO, "MELODÍA"], ["SAVE", PB.SAVE, "MELODÍA"]]) {
+  for (const [n, b, want] of [["FX", PB.FX, "MELODY"], ["ENV", PB.ENV, "MELODY"], ["ARP", PB.ARP, "MELODY"], ["GLO", PB.GLO, "MELODY"], ["SAVE", PB.SAVE, "MELODY"]]) {
     tap(PB.HOME); ex.web_pb_set_mel(1); tap(b); render(100);
     if (tag() !== want) where.push(`${n} ${tag()}`);
   }
   tap(PB.HOME); tap(PB.EDIT); render(100);
-  if (ex.web_pb_mel() !== 1 || tag() !== "MELODÍA") where.push(`EDIT P2 ${tag()}`);
+  if (ex.web_pb_mel() !== 1 || tag() !== "MELODY") where.push(`EDIT P2 ${tag()}`);
   check("0.71: la etiqueta del teclado en todas: FX, ENV, ARP, GLO, SAVE y EDIT", where.length === 0, where.join(", "));
   tap(PB.HOME); ex.web_pb_set_mel(1); render(100);
   const h = tag(); tap(PB.SEQ); render(100);
-  check("v4.60: HOME y SEQ sí la muestran", h === "MELODÍA" && tag() === "MELODÍA", `${h} / ${tag()}`);
+  check("v4.60: HOME y SEQ sí la muestran", h === "MELODY" && tag() === "MELODY", `${h} / ${tag()}`);
   ex.web_pb_set_mel(0); tap(PB.HOME); render(100);
   const k1 = [foot(0)];
   tap(PB.HOME); k1.push(foot(0)); tap(PB.HOME); k1.push(foot(0)); tap(PB.HOME); tap(PB.HOME);
   tap(PB.SEQ); render(100); k1.push(foot(0)); turn(EN.K1, 1); k1.push(foot(0)); tap(PB.HOME);
   tap(PB.SAVE); render(100); k1.push(foot(0)); tap(PB.HOME);
   check("v4.60: K1 con nombre: Parte (HOME P1–P3), Sección y Acorde (SEQ), (0.73) Lugar (canciones)",
-    JSON.stringify([...k1.slice(0, 3), ...k1.slice(3, 5).sort(), k1[5]]) === JSON.stringify(["Parte=", "Parte=", "Parte=", "Acorde=", "Sección=", "Lugar="]), JSON.stringify(k1));
+    JSON.stringify([...k1.slice(0, 3), ...k1.slice(3, 5).sort(), k1[5]]) === JSON.stringify(["Part=", "Part=", "Part=", "Chord=", "Section=", "Place="]), JSON.stringify(k1));
   png("v460-pie-parte");
   tap(PB.ENV); render(100);
   const env = [0, 1, 2, 3].map((k) => foot(k).split("=")[0]);
-  check("v4.60: ENV en español: Ataque, Caída, Sostén, Final", env.join(",") === "Ataque,Caída,Sostén,Final", env.join(","));
+  check("v4.60: ENV en español: Ataque, Caída, Sostén, Final", env.join(",") === "Attack,Decay,Sustain,Release", env.join(","));
   tap(PB.HOME); render(100);
 }
 
-// ---- (Port 31, v4.61) el idioma: GLO P2, K4; la pantalla en inglés (pibot/i18n/strings.json); va en el autoguardado ----
+// ---- (0.77) sólo inglés: el idioma se quitó de GLO; una canción guardada antes, con nombres en español, se lee en inglés ----
 {
-  const PB = { ENV: 2, GLO: 5, HOME: 6 };
-  const foot = (k) => cstr(ex.web_pb_foot(k)), footT = (k) => cstr(ex.web_pb_foot_tr(k));
-  const grp = (g) => { for (let i = 0; i < 4 && ex.web_pb_grp() !== g; i++) { ex.web_enc(0, 1); render(80); } };
-  const tr = (s) => { const b = Buffer.from(s + "\0", "utf8"), p = ex.web_pb_scratch(); new Uint8Array(mem.buffer, p, b.length).set(b); return cstr(ex.web_pb_tr(p)); };
-  tap(PB.HOME); tap(PB.GLO); turn(EN.K1, 9); render(100);
-  const k4 = foot(1);
-  turn(EN.K2, 1); render(100);
-  check("v4.61: GLO, la fila Idioma, K2: cambia a inglés", k4 === "Idioma=español" && ex.web_pb_lang() === 1 && footT(1) === "Lang.=English", `${k4} → ${footT(1)}`);
-  png("v461-glo-en");
-  tap(PB.HOME); tap(PB.ENV); render(100);
-  const env = [0, 1, 2, 3].map((k) => footT(k).split("=")[0]);
-  check("v4.61: ENV en inglés: Attack, Decay, Sustain, Release", env.join(",") === "Attack,Decay,Sustain,Release", env.join(","));
-  png("v461-env-en");
-  check("v4.61: plantillas y trozos: «8 compases» → «8 bars», «Coro 2/2» → «Chorus 2/2»", tr("8 compases") === "8 bars" && tr("Coro 2/2") === "Chorus 2/2", `${tr("8 compases")} · ${tr("Coro 2/2")}`);
-  {                                                // (Port 44) los textos nuevos de OCT+, en inglés ((0.76) sin «OCT+ guarda · OCT− vuelve»: el firmware ya no lo dice, y su traducción no entra)
-    const want = { "OCT+ agrega": "OCT+ adds", "OCT+ borra la parte · OCT− no": "OCT+ deletes the part · OCT− no", "OCT+ copia a todas": "OCT+ copies to all",
-      "OCT+ empieza en blanco · OCT− vuelve": "OCT+ starts blank · OCT− back",
-      "OCT+ la abre · OCT− vuelve": "OCT+ opens it · OCT− back", "nueva: en blanco": "new: blank",
-      "REC FIJO": "REC HOLD", "blanca: reemplaza y avanza": "white key: replaces, moves on", "blanca: reemplaza, se queda": "white key: replaces, stays" };
-    const bad = Object.entries(want).filter(([es, en]) => tr(es) !== en).map(([es]) => `${es} → ${tr(es)}`);
-    check("Port 44: los avisos de OCT+ en inglés", bad.length === 0, bad.join(" | "));
-  }
-  tap(PB.HOME); render(100); png("v461-home-en");
-  render(4000);
+  const PB = { GLO: 5, HOME: 6 };
+  tap(PB.HOME); tap(PB.GLO); render(100);
+  const rows = []; turn(EN.K1, -9); for (let i = 0; i < 9; i++) { rows.push(cstr(ex.web_pb_foot(0))); turn(EN.K1, 1); }
+  check("0.77: GLO ajustes: 8 filas, sin Idioma", new Set(rows).size === 8 && !rows.some((r) => /Lang/.test(r)), rows.join(","));
+  tap(PB.HOME); render(100);
+  const nmp = ex.web_pb_prog_name(0), old = cstr(nmp);
+  const put = (p, t) => { const b = Buffer.from(t + "\0", "utf8"); new Uint8Array(mem.buffer, p, b.length).set(b); };
+  put(nmp, "Coro 2"); put(ex.web_pb_song_name(), "Nueva");
+  ex.web_pb_redraw(); render(4000);                              // el autoguardado, con los nombres de antes
   const nor = new Uint8Array(mem.buffer, ex.web_nor(), ex.web_nor_size()).slice();
   const { instance: i2 } = await WebAssembly.instantiate(bytes, { wasi_snapshot_preview1: wasi, env: wasi });
   const e2 = i2.exports;
@@ -1965,10 +1946,10 @@ render(4000);
   e2.web_nor_erase();
   new Uint8Array(e2.memory.buffer, e2.web_nor(), e2.web_nor_size()).set(nor);
   e2.web_boot();
-  check("v4.61: al encender otra vez sigue en inglés (autoguardado)", e2.web_pb_lang() === 1, `${e2.web_pb_lang()}`);
-  tap(PB.GLO); turn(EN.K1, 9); turn(EN.K2, 1); render(100);
-  check("v4.61: … y vuelve a español; en español no se traduce nada", ex.web_pb_lang() === 0 && tr("8 compases") === "8 compases" && footT(1) === "Idioma=español", footT(1));
-  tap(PB.HOME); render(100);
+  const cs2 = (p) => { const m = new Uint8Array(e2.memory.buffer); let e = p; while (m[e]) e++; return Buffer.from(m.subarray(p, e)).toString("utf8"); };
+  check("0.77: al leer una canción de antes, «Coro 2» pasa a «Chorus 2» y «Nueva» a «New»",
+    cs2(e2.web_pb_prog_name(0)) === "Chorus 2" && cs2(e2.web_pb_song_name()) === "New", `${cs2(e2.web_pb_prog_name(0))} · ${cs2(e2.web_pb_song_name())}`);
+  put(nmp, old); put(ex.web_pb_song_name(), "New"); render(100);
 }
 
 // ---- (Port 33, v4.64–v4.65) GLO: tres páginas (canción, interpretación, acerca de); la lista, el pie y la ayuda salen
@@ -1983,8 +1964,8 @@ render(4000);
   tap(PB.GLO); p.push(ex.web_pb_gpage()); render(100); png("glo-p2-pasos");
   const emptyP = [0, 1, 2, 3].every((k) => foot(k) === "=");
   tap(PB.GLO); p.push(ex.web_pb_gpage()); render(100); png("glo-p4-teclas");
-  const footK = [0, 1, 2, 3].map(foot), emptyK = footK[0] === "=" && footK[1].startsWith("Tono=") && footK[2].startsWith("Modo=") && footK[3] === "=", seenK = seenTexts();
-  const romK = ["I", "ii", "vii°", "IM7", "IVM7", "viiø7", "prestado", "inv1", "sostén"].filter((x) => !seenK.includes(x));
+  const footK = [0, 1, 2, 3].map(foot), emptyK = footK[0] === "=" && footK[1].startsWith("Key=") && footK[2].startsWith("Mode=") && footK[3] === "=", seenK = seenTexts();
+  const romK = ["I", "ii", "vii°", "IM7", "IVM7", "viiø7", "borrowed", "inv1", "sustain"].filter((x) => !seenK.includes(x));
   keyDown(WHITE[4]); keyDown(BLACK[0]); render(120); png("glo-p4-teclas-apretadas");
   const lit = cstr(ex.web_pb_now_chord()); keyUp(BLACK[0]); keyUp(WHITE[4]); render(300);
   { // (0.71) en melodía y en bajo, cada tecla dice su nota (la 1ª blanca: F3 en melodía, F1 en bajo)
@@ -2003,8 +1984,8 @@ render(4000);
     keyDown(BLACK[10]); render(150);
     const pr = seenTexts(); png("74-glo-teclas-prestado");
     keyUp(BLACK[10]); render(300);
-    check("0.74: GLO teclas, sin negras: «11/#11» y la ayuda", idle.includes("11/#11") && idle.includes("mantén una negra: ves qué dan las blancas"), idle.slice(-4).join(" | "));
-    check("0.74: … con «prestado» (en mayor): bIII, iv, v, bVI, bVII y «los grados del modo menor»", m0 !== 0 || (["bIII", "iv", "v", "bVI", "bVII"].every((x) => pr.includes(x)) && pr.includes("prestado: los grados del modo menor")), `${m0} · ${pr.slice(0, 18).join(" ")}`);
+    check("0.74: GLO teclas, sin negras: «11/#11» y la ayuda", idle.includes("11/#11") && idle.includes("hold a black key: see what the whites play"), idle.slice(-4).join(" | "));
+    check("0.74: … con «prestado» (en mayor): bIII, iv, v, bVI, bVII y «los grados del modo menor»", m0 !== 0 || (["bIII", "iv", "v", "bVI", "bVII"].every((x) => pr.includes(x)) && pr.includes("borrowed: the degrees of the minor mode")), `${m0} · ${pr.slice(0, 18).join(" ")}`);
     tap(PB.HOME); const g0 = ex.web_pb_grp(); grp(1); turn(EN.K2, 1); render(100);
     const mm = ex.web_pb_part_mode(ex.web_pb_row());
     tap(PB.GLO); tap(PB.GLO); tap(PB.GLO); render(150);
@@ -2032,7 +2013,7 @@ render(4000);
   check("0.53, 0.75: teclas: grados en las blancas y la función de cada negra; K2 Tono, K3 Modo", emptyK && romK.length === 0, `${footK.join(" ")} · faltan: ${romK.join(" ")}`);
   check("0.53: teclas: se puede tocar mirándola (V7 suena)", /7$/.test(lit), lit);
   check("Port 37: primeros pasos: sin perillas (sin pie)", emptyP);
-  check("0.69: K1 «Fila» recorre la lista: Tempo arriba, Metro la sexta; un solo grupo", t0 === "Fila=Tempo" && m0 === "Fila=Metro" && g1 === 0, `${t0} ${m0} ${g1}`);
+  check("0.69: K1 «Fila» recorre la lista: Tempo arriba, Metro la sexta; un solo grupo", t0 === "Row=Tempo" && m0 === "Row=Metro" && g1 === 0, `${t0} ${m0} ${g1}`);
   check("v4.65: GLO acerca de no tiene perillas (sin pie)", empty);
   tap(PB.HOME); render(100);
 }
@@ -2048,7 +2029,7 @@ render(4000);
   render(100);
   for (let i = 0; i < 30 && ex.web_pb_row() !== 0; i++) turn(EN.K1, -1);
   render(100);
-  check("0.75: HOME P1, con una parte elegida y detenida: «SEL + K1 la mueve»", seenTexts().includes("SEL + K1 la mueve"), seenTexts().slice(-5).join("|"));
+  check("0.75: HOME P1, con una parte elegida y detenida: «SEL + K1 la mueve»", seenTexts().includes("SEL + K1 moves it"), seenTexts().slice(-5).join("|"));
   png("75-home-sel-k1");
   const k0 = ex.web_pb_key(), t0 = k0 & 255, m0 = k0 >> 8;
   hold(PB.SEQ, 500);
@@ -2064,7 +2045,7 @@ render(4000);
   check("0.75: SEL + REC (una vez) deshace el tono y el modo", ex.web_pb_key() === k0, `${k0} → ${ex.web_pb_key()}`);
   tap(PB.SEQ); render(100);
   check("0.75: SEQ, un toque: abre SEQ (como antes)", ex.web_pb_scr() === 4, `${ex.web_pb_scr()}`);
-  check("0.75: SEQ en «+»: «SEQ mantenido: las teclas»", seenTexts().includes("SEQ mantenido: las teclas"), seenTexts().slice(-5).join("|"));
+  check("0.75: SEQ en «+»: «SEQ mantenido: las teclas»", seenTexts().includes("hold SEQ: the keys"), seenTexts().slice(-5).join("|"));
   const sp = ex.web_pb_sprog(), n = ex.web_pb_prog_n(sp);
   if (n > 0) {
     turn(EN.K1, -1); grp(2); render(100);
@@ -2073,7 +2054,7 @@ render(4000);
     const e1 = ex.web_pb_pc_ext(sp, n - 1) & 32, f4 = cstr(ex.web_pb_foot(3));
     png("75-seq-abierto-k4");
     turn(EN.K4, e0 ? 1 : -1); render(100);
-    check("0.75: SEQ, acorde, grupo 3, K4 «Abierto»: lo prende y lo apaga sin grabar", e1 !== e0 && (ex.web_pb_pc_ext(sp, n - 1) & 32) === e0 && f4.startsWith("Abierto="), `${e0} → ${e1} · ${f4}`);
+    check("0.75: SEQ, acorde, grupo 3, K4 «Abierto»: lo prende y lo apaga sin grabar", e1 !== e0 && (ex.web_pb_pc_ext(sp, n - 1) & 32) === e0 && f4.startsWith("Open="), `${e0} → ${e1} · ${f4}`);
     grp(0);
   }
   const s0 = ex.web_pb_sprog();
@@ -2092,20 +2073,20 @@ render(4000);
   for (let i = 0; i < 6 && (ex.web_pb_snd(0) & 255) !== 0; i++) turn(ALGO, -1);
   render(100); ex.web_pb_redraw();
   const f1 = foots();
-  check("v4.62: PRESETS llega a Metales · Fairlight: Volumen, Brillo, Subida 1.7st, Grano 62%", ex.web_pb_snd(0) === 0xA00 && f1.startsWith("Volumen=") && f1.includes(" Brillo=") && f1.endsWith("Subida=1.7st Grano=62%"), f1);
+  check("v4.62: PRESETS llega a Metales · Fairlight: Volumen, Brillo, Subida 1.7st, Grano 62%", ex.web_pb_snd(0) === 0xA00 && f1.startsWith("Volume=") && f1.includes(" Bright=") && f1.endsWith("Scoop=1.7st Grain=62%"), f1);
   png("42-edit-metales");
   keyDown(WHITE[3]); const pk = render(400); keyUp(WHITE[3]); render(500);
   check("v4.62: Metales suena", pk > 0.02, pk.toFixed(3));
   turn(ALGO, 2); render(100);
-  check("v4.62: Stab: sin subida ni grano", foots().endsWith("Subida=no Grano=0%"), foots());
+  check("v4.62: Stab: sin subida ni grano", foots().endsWith("Scoop=no Grain=0%"), foots());
   turn(PRESETS, 1); render(100); ex.web_pb_redraw();
   const f2 = foots();
-  check("v4.63: Metal FM · Jazzy: Brillo 50%, Subida 1.5st, Vibrato 19ct", ex.web_pb_snd(0) === 0xB00 && f2.endsWith("Subida=1.5st Vibrato=19ct") && ex.web_pb_mac(0, 1) === 8, f2);
+  check("v4.63: Metal FM · Jazzy: Brillo 50%, Subida 1.5st, Vibrato 19ct", ex.web_pb_snd(0) === 0xB00 && f2.endsWith("Scoop=1.5st Vibrato=19ct") && ex.web_pb_mac(0, 1) === 8, f2);
   png("43-edit-metal-fm");
   turn(EN.K3, 3); render(60);
   const ed = foots();
   ex.web_buttons(SELMASK); render(60); ex.web_enc(ALGO, 1); render(80); ex.web_buttons(0); render(60);
-  check("v4.63: K3 sube la subida; SEL + ALGORITHM la devuelve", ed.includes("Subida=2.1st") && ex.web_pb_mac(0, 1) === 8 && (ex.web_pb_snd(0) & 255) === 0, `${ed} → ${foots()}`);
+  check("v4.63: K3 sube la subida; SEL + ALGORITHM la devuelve", ed.includes("Scoop=2.1st") && ex.web_pb_mac(0, 1) === 8 && (ex.web_pb_snd(0) & 255) === 0, `${ed} → ${foots()}`);
   keyDown(WHITE[3]); const pk2 = render(400); keyUp(WHITE[3]); render(500);
   check("v4.63: Metal FM suena", pk2 > 0.02, pk2.toFixed(3));
   turn(ALGO, 1); render(60);
@@ -2120,7 +2101,7 @@ render(4000);
 {
   const PB = { EDIT: 4, HOME: 6 };
   ex.web_pb_set_mel(0); tap(PB.HOME); tap(PB.EDIT); ex.web_enc(0, -1); render(100);   // (0.62) la melodía: SELECT atrás
-  const isLoop = cstr(ex.web_pb_tag()) === "MELODÍA";
+  const isLoop = cstr(ex.web_pb_tag()) === "MELODY";
   turn(EN.K2, -5); turn(EN.K3, 4); render(100);
   tap(PB.HOME); tap(PB.EDIT); render(100); turn(EN.K2, 3); turn(EN.K4, -2);   // y las macros de acordes (el mismo error)
   ex.web_enc(0, 1); render(80); turn(EN.K3, 4);                                 // (0.63) y las del bajo
@@ -2147,23 +2128,19 @@ render(4000);
   check("Port 35: el sonido editado de la melodía (y el loop), de los acordes y (0.63) del bajo sigue igual al encender otra vez", isLoop && ed > 0 && ed2 > 0 && dif.length === 0 && mirror, `${ed} editados (${ed2} del bajo); ${dif.join(" ")}`);
 }
 
-// ---- (Port 34, v4.65) en inglés, todas las pantallas, páginas y grupos: ningún texto sin traducir (TRMISS) ----
+// ---- (0.77) sólo inglés: en todas las pantallas, páginas, grupos y perillas, ningún texto en español ----
 {
   const PB = { FX: 0, ENV: 2, LFO: 3, EDIT: 4, GLO: 5, HOME: 6, SAVE: 7, ARP: 8, SEQ: 9 };
-  const grps = () => { for (let g = 0; g < 4; g++) { ex.web_enc(0, 1); render(120); ex.web_pb_redraw(); } };
-  tap(PB.HOME); tap(PB.GLO); tap(PB.GLO); for (let i = 0; i < 4 && ex.web_pb_grp() !== 1; i++) { ex.web_enc(0, 1); render(80); }
-  turn(EN.K4, 1); render(100);
-  ex.web_pb_trmiss_clear();
-  for (const [b, n] of [[PB.HOME, 4], [PB.SEQ, 2], [PB.EDIT, 5], [PB.FX, 5], [PB.ENV, 2], [PB.LFO, 2], [PB.ARP, 2], [PB.GLO, 5], [PB.SAVE, 3]]) {
+  const ES = /[áéíóúñ¿¡ªº]|\b(compás|compases|sección|acordes?|bajo|melodía|batería|línea|toma|vuelta|gajo|canción|borrar|nueva|sí|una?|el|la|los|las|de|del|en|con|sin|que|para)\b/i;
+  const bad = new Set(), seen = () => { ex.web_pb_seen_redraw(); for (let i = 0; ex.web_pb_seen(i); i++) { const t = cstr(ex.web_pb_seen(i)); if (ES.test(t) && t !== "Carlo Alarcón") bad.add(t); } };
+  const grps = () => { for (let g = 0; g < 4; g++) { ex.web_enc(0, 1); render(120); seen(); } };
+  let n0 = 0;
+  for (const [b, n] of [[PB.HOME, 4], [PB.SEQ, 3], [PB.EDIT, 5], [PB.FX, 6], [PB.ENV, 2], [PB.LFO, 3], [PB.ARP, 4], [PB.GLO, 5], [PB.SAVE, 3]]) {
     tap(PB.HOME); if (b !== PB.HOME) tap(b);
-    for (let i = 0; i < n; i++) { render(1600); ex.web_pb_redraw(); grps(); for (const k of [EN.K1, EN.K2, EN.K3, EN.K4]) { turn(k, 1); ex.web_pb_redraw(); turn(k, -1); } tap(b); }
+    for (let i = 0; i < n; i++) { render(1600); seen(); grps(); for (const k of [EN.K1, EN.K2, EN.K3, EN.K4]) { turn(k, 1); seen(); turn(k, -1); } tap(b); n0++; }
   }
-  // los datos no se traducen (acordes, grados, números con unidad, nombres de sonidos de Skiff en mayúsculas): sólo
-  // cuentan los textos con una palabra (tres minúsculas seguidas)
-  const miss = []; for (let i = 0; ex.web_pb_trmiss(i); i++) { const t = cstr(ex.web_pb_trmiss(i)); if (/[a-záéíóúñ]{3}/.test(t.replace(/maj|dim|sus|[iv]+/g, ""))) miss.push(t); }
-  check("v4.65: en inglés, ningún texto sin traducir en todas las pantallas", miss.length === 0, miss.join(" | "));
-  tap(PB.HOME); tap(PB.GLO); tap(PB.GLO); for (let i = 0; i < 4 && ex.web_pb_grp() !== 1; i++) { ex.web_enc(0, 1); render(80); }
-  turn(EN.K4, 1); tap(PB.HOME); render(100);
+  check("0.77: en todas las pantallas, ningún texto en español", bad.size === 0 && n0 > 30, [...bad].join(" | "));
+  tap(PB.HOME); render(100);
 }
 
 // ---- (0.49) una canción guardada con el formato de antes (versión 7) se lee: su compás en cada sección, su ARP en las
@@ -2194,7 +2171,7 @@ render(4000);
   check("0.58: teclado en melodía: sin borde alrededor de la pantalla (se sacó)", !on);
   tap(PB.SEQ); tap(RECB);
   ex.web_buttons(SELMASK); render(60); ex.web_buttons(0); render(60);
-  check("0.54: soltar SEL con REC prendido: dice que apagó REC", ex.web_pb_mel() === 1 && ex.web_pb_rec() === 0 && cstr(ex.web_pb_toast()) === "teclado: melodía · REC apagado", cstr(ex.web_pb_toast()));
+  check("0.54: soltar SEL con REC prendido: dice que apagó REC", ex.web_pb_mel() === 1 && ex.web_pb_rec() === 0 && cstr(ex.web_pb_toast()) === "keyboard: melody · REC off", cstr(ex.web_pb_toast()));
   png("58-melodia-sin-borde");
   ex.web_buttons(SELMASK); render(60); ex.web_buttons(0); render(60);
   tap(PB.HOME); render(4000);
@@ -2207,7 +2184,7 @@ render(4000);
   tap(PB.GLO); tap(PB.GLO); tap(PB.GLO); render(100);
   check("0.54: GLO teclas dice P3/4 ((0.69) son cuatro páginas)", seenTexts().includes("P3/4"), seenTexts().filter((t) => /^P\d/.test(t)).join("|"));
   tap(PB.HOME); tap(PB.HOME); render(100);                      // HOME P2: pivote
-  const piv = seenTexts().filter((t) => / en .+ y .+ en |: el V7 de |: el ii-V de |sin acorde puente|nota común sostiene/.test(t));
+  const piv = seenTexts().filter((t) => / in .+ and .+ in |: the V7 of |: the ii-V of |no bridge chord|common note carries/.test(t));
   check("0.54: pivote: debajo, el puente en palabras", ex.web_pb_scr() === 1 && piv.length > 0, piv.join("|"));
   png("54c-pivote-palabras");
   tap(PB.HOME); tap(PB.HOME); tap(PB.HOME); render(100);
@@ -2230,7 +2207,7 @@ render(4000);
   tap(ARPB); turn(EN.K1, -12); render(100);
   check("0.56: ARP: la manera A, que usa un acorde, lleva la franja del color de su sección", ROLE.includes(px(6, rowY(0) - 5)), px(6, rowY(0) - 5).toString(16));
   let free = -1;
-  for (let i = 0; i < 7 && free < 0; i++) { if (seenTexts().includes("sin usar")) free = i; else turn(EN.K1, 1); }
+  for (let i = 0; i < 7 && free < 0; i++) { if (seenTexts().includes("unused")) free = i; else turn(EN.K1, 1); }
   check("0.56: … y hay una manera sin usar entre A y G", free >= 0, `${free}`);
   if (free >= 0) {
     const y = rowY(free), L = inks(11, 22, y);
@@ -2257,7 +2234,7 @@ render(4000);
   ex.web_pb_set_mel(0); tap(HOMEB); tap(0); for (let i = 0; i < 6 && ex.web_pb_lfo(8) !== 4; i++) tap(0);   // (0.68) FX filtro: dos grupos
   render(100);
   turn(0, -3); turn(0, 1); render(60);                            // SELECT girado: el grupo 2 (envíos)
-  check("0.57: al girar SELECT no aparecen nombres de grupo", !seenTexts().includes("SELECT") && !seenTexts().includes("envíos"), seenTexts().slice(-12).join("|"));
+  check("0.57: al girar SELECT no aparecen nombres de grupo", !seenTexts().includes("SELECT") && !seenTexts().includes("sends"), seenTexts().slice(-12).join("|"));
   check("0.57: las barras de SELECT van de borde a borde (x 4 y 234)", px(4, 205) !== BG && px(234, 205) !== BG && px(60, 205) !== BG, `${px(4, 205).toString(16)} ${px(234, 205).toString(16)}`);
   png("57-select-barras");
   turn(0, -1); render(3000); tap(HOMEB);
@@ -2275,7 +2252,7 @@ render(4000);
   tap(ARPB); for (let i = 0; i < 3 && ex.web_pb_arp(5) !== 1; i++) tap(ARPB);
   turn(EN.K1, -12); render(100);
   const tx = seenTexts();
-  check("0.65: ARP detalle (bloque): Acento y Swing, sin «Bajo»", ex.web_pb_arp(5) === 1 && tx.includes("Acento") && tx.includes("Swing") && !tx.includes("Bajo"), tx.slice(-10).join("|"));
+  check("0.65: ARP detalle (bloque): Acento y Swing, sin «Bajo»", ex.web_pb_arp(5) === 1 && tx.includes("Accent") && tx.includes("Swing") && !tx.includes("Bass"), tx.slice(-10).join("|"));
   png("65-arp-detalle-sin-bajo");
   tap(HOMEB);
 }
@@ -2293,50 +2270,50 @@ render(4000);
   check("0.67: la línea 8 está vacía", fig(32) === 0 && (ex.web_pb_bt() >> 8 & 15) === 7, `${fig(32)}`);
   tap(ARPB); render(100);
   let tx = seenTexts();
-  check("0.72: ARP otra vez: P4 «línea» (P4/4), K1 Nota · K2 Altura · K3 Posic. · K4 Durac.", ex.web_pb_arp(5) === 3 && tx.includes("línea") && tx.includes("P4/4") && foot(0) === "Nota=—" && foot(1) === "Altura=—" && foot(2) === "Posic.=—" && foot(3) === "Durac.=—", [0, 1, 2, 3].map(foot).join(" | "));
+  check("0.72: ARP otra vez: P4 «línea» (P4/4), K1 Nota · K2 Altura · K3 Posic. · K4 Durac.", ex.web_pb_arp(5) === 3 && tx.includes("line") && tx.includes("P4/4") && foot(0) === "Note=—" && foot(1) === "Pitch=—" && foot(2) === "Pos.=—" && foot(3) === "Dur.=—", [0, 1, 2, 3].map(foot).join(" | "));
   turn(0, 1); render(60);
-  check("0.72: SELECT: K2 Fuerza · K3 Borrar · K4 Nueva", foot(1) === "Fuerza=—" && foot(2) === "Borrar=no" && foot(3) === "Nueva=no", [0, 1, 2, 3].map(foot).join(" | "));
+  check("0.72: SELECT: K2 Fuerza · K3 Borrar · K4 Nueva", foot(1) === "Velocity=—" && foot(2) === "Delete=no" && foot(3) === "New=no", [0, 1, 2, 3].map(foot).join(" | "));
   turn(EN.K4, 1); render(60);
-  check("0.72: K4 «Nueva» sí: dice qué hace OCT+", seenTexts().includes("OCT+ agrega una nota después de la elegida"));
+  check("0.72: K4 «Nueva» sí: dice qué hace OCT+", seenTexts().includes("OCT+ adds a note after the chosen one"));
   tap(BB.OCTUP); render(60);
   const per = fig(32);
-  check("0.72: OCT+: una nota, la fundamental (C2), una corchea, al comienzo; la línea, un compás", fig(0) === code(0, 0) && fig(1) === 1 && fig(2) === 0 && (per === 16 || per === 12) && cstr(ex.web_pb_toast()) === "nota nueva", `${fig(0)} ${fig(1)} ${fig(2)} len ${per}`);
+  check("0.72: OCT+: una nota, la fundamental (C2), una corchea, al comienzo; la línea, un compás", fig(0) === code(0, 0) && fig(1) === 1 && fig(2) === 0 && (per === 16 || per === 12) && cstr(ex.web_pb_toast()) === "new note", `${fig(0)} ${fig(1)} ${fig(2)} len ${per}`);
   turn(EN.K4, 1); tap(BB.OCTUP); render(60);
-  check("0.72: otra: después de la elegida (en la 3ª semicorchea), y queda elegida", fig(2) === code(0, 0) && fig(3) === 1 && foot(0) === "Nota=2/2", `${fig(2)} ${foot(0)}`);
+  check("0.72: otra: después de la elegida (en la 3ª semicorchea), y queda elegida", fig(2) === code(0, 0) && fig(3) === 1 && foot(0) === "Note=2/2", `${fig(2)} ${foot(0)}`);
   turn(0, -1); render(60);
   turn(EN.K2, 2); render(100);
-  check("0.72: K2 +2: E2 (dos grados arriba)", fig(2) === code(2, 0) && foot(1) === "Altura=E2", `${fig(2)} ${foot(1)}`);
+  check("0.72: K2 +2: E2 (dos grados arriba)", fig(2) === code(2, 0) && foot(1) === "Pitch=E2", `${fig(2)} ${foot(1)}`);
   turn(EN.K4, 2); render(60);
-  check("0.72: K4 +2: dura 1/4 (cuatro semicorcheas)", fig(3) === 1 && fig(4) === 1 && fig(5) === 1 && fig(6) === 0 && foot(3) === "Durac.=1/4", `${[2, 3, 4, 5, 6].map(fig)} ${foot(3)}`);
+  check("0.72: K4 +2: dura 1/4 (cuatro semicorcheas)", fig(3) === 1 && fig(4) === 1 && fig(5) === 1 && fig(6) === 0 && foot(3) === "Dur.=1/4", `${[2, 3, 4, 5, 6].map(fig)} ${foot(3)}`);
   turn(EN.K3, 3); render(60);
-  check("0.72: K3 +3: empieza tres semicorcheas después (1.2.2)", fig(2) === 0 && fig(5) === code(2, 0) && fig(8) === 1 && fig(9) === 0 && foot(2) === "Posic.=1.2.2", `${[2, 5, 8, 9].map(fig)} ${foot(2)}`);
+  check("0.72: K3 +3: empieza tres semicorcheas después (1.2.2)", fig(2) === 0 && fig(5) === code(2, 0) && fig(8) === 1 && fig(9) === 0 && foot(2) === "Pos.=1.2.2", `${[2, 5, 8, 9].map(fig)} ${foot(2)}`);
   turn(EN.K3, -9); render(60);
   check("0.72: K3 atrás: se detiene donde termina la anterior", fig(2) === code(2, 0) && fig(5) === 1 && fig(6) === 0, `${[2, 5, 6].map(fig)}`);
   selTurn(EN.K2, -1); render(100);
-  check("0.72: SEL + K2 −1: la alteración, Eb2", fig(2) === code(2, -1) && foot(1) === "Altura=Eb2", `${fig(2)} ${foot(1)}`);
+  check("0.72: SEL + K2 −1: la alteración, Eb2", fig(2) === code(2, -1) && foot(1) === "Pitch=Eb2", `${fig(2)} ${foot(1)}`);
   png("72-linea-rollo");
   selTap(REC); render(100);
   check("0.72: SEL + REC deshace la alteración", fig(2) === code(2, 0), `${fig(2)}`);
   turn(0, 1); turn(EN.K2, 2); render(60);
-  check("0.72: SELECT K2 +2: la fuerza sube dos niveles (102 → 119)", ex.web_pb_fig(7, 64 + 2) === 119 && foot(1) === "Fuerza=119", `${ex.web_pb_fig(7, 66)} ${foot(1)}`);
+  check("0.72: SELECT K2 +2: la fuerza sube dos niveles (102 → 119)", ex.web_pb_fig(7, 64 + 2) === 119 && foot(1) === "Velocity=119", `${ex.web_pb_fig(7, 66)} ${foot(1)}`);
   check("0.72: … y se guarda (4 bits)", ex.web_pb_figpk_rt(7, 2) === 119 && ex.web_pb_figpk_rt(7, 0) === 102, `${ex.web_pb_figpk_rt(7, 2)} ${ex.web_pb_figpk_rt(7, 0)}`);
   turn(EN.K1, -1); turn(EN.K3, 1); render(60);
-  check("0.72: K1 la nota 1, K3 «Borrar» sí: dice qué hace OCT+", seenTexts().includes("OCT+ borra la nota 1"), seenTexts().filter((x) => /OCT/.test(x)).join("|"));
+  check("0.72: K1 la nota 1, K3 «Borrar» sí: dice qué hace OCT+", seenTexts().includes("OCT+ deletes note 1"), seenTexts().filter((x) => /OCT/.test(x)).join("|"));
   png("72b-linea-borrar");
   tap(BB.OCTUP); render(60);
-  check("0.72: OCT+ la borra; queda la otra, elegida", fig(0) === 0 && fig(1) === 0 && fig(2) === code(2, 0) && foot(0) === "Nota=1/1" && cstr(ex.web_pb_toast()) === "nota borrada", `${[0, 1, 2].map(fig)} ${foot(0)}`);
+  check("0.72: OCT+ la borra; queda la otra, elegida", fig(0) === 0 && fig(1) === 0 && fig(2) === code(2, 0) && foot(0) === "Note=1/1" && cstr(ex.web_pb_toast()) === "note deleted", `${[0, 1, 2].map(fig)} ${foot(0)}`);
   turn(0, -1);
   keyDown(WHITE[0]); let heard = 0; for (let i = 0; i < 60; i++) { render(10); if (ex.web_pb_fnote() & 255) heard++; } keyUp(WHITE[0]); render(200);
   check("0.67: en P4 la blanca toca la línea que se edita", heard > 0 && ex.web_pb_al() === 8, `${heard} al ${ex.web_pb_al()}`);
   // P3: «Oír» y los compases
   tap(ARPB); check("0.67: ARP otra vez: vuelve a patrón (cuatro páginas)", ex.web_pb_arp(5) === 0);
   tap(ARPB); tap(ARPB); render(100);
-  check("0.72: ARP P3: K3 «Oír» no · K4 «Comp.» 1", foot(2) === "Oír=no" && foot(3) === "Comp.=1", [0, 1, 2, 3].map(foot).join(" | "));
+  check("0.72: ARP P3: K3 «Oír» no · K4 «Comp.» 1", foot(2) === "Hear=no" && foot(3) === "Bars=1", [0, 1, 2, 3].map(foot).join(" | "));
   keyDown(WHITE[3]); render(100); keyUp(WHITE[3]); render(300);           // la última blanca: el IV
   turn(EN.K3, 1); render(200);
   let on = 0, notes = new Set();
   for (let i = 0; i < 120; i++) { render(10); const f = ex.web_pb_fnote() & 255; if (f) { on++; notes.add(f); } }
-  check("0.72: «Oír» sí: la línea suena sola, sin PLAY ni teclas, y lo dice el encabezado", (ex.web_pb_hear() & 1) === 1 && on > 0 && !(ex.web_pb_click() & 16) && seenTexts().includes("oyendo"), `${ex.web_pb_hear().toString(16)} ${on} ${[...notes]}`);
+  check("0.72: «Oír» sí: la línea suena sola, sin PLAY ni teclas, y lo dice el encabezado", (ex.web_pb_hear() & 1) === 1 && on > 0 && !(ex.web_pb_click() & 16) && seenTexts().includes("hearing"), `${ex.web_pb_hear().toString(16)} ${on} ${[...notes]}`);
   png("72c-lineas-oir");
   const ivRoot = [...notes][0];
   keyDown(WHITE[0]); render(150); keyUp(WHITE[0]); render(400);

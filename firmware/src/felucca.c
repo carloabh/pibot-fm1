@@ -138,8 +138,7 @@ static void cast_piece(void);
 #include "../../pibot/app/pibot_libc.c"
 #include "../../pibot/app/pibot_app.c"
 #include "../../pibot/app/pibot_loop.c"
-#include "../../pibot/app/pibot_i18n.c"
-#endif
+#endif                           /* (πbot, 0.77) pibot_i18n.c se quitó: los textos ya están en inglés */
 #include "audio.c"
 
 /* -------------------------------------------------------------- UI --- */

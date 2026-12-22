@@ -5,9 +5,9 @@ acordes armada por secciones, con batería, bajo y una melodía encima. Este man
 0.74, pantalla por pantalla.
 
 Las capturas salen del simulador (el mismo código que corre en el FM-1), casi todas de la 0.73; lo que cambió en la
-0.74 tiene capturas nuevas. Están en español; el aparato
-arranca en inglés y el idioma se cambia en **GLO › Idioma de pantalla**. Algunas capturas muestran canciones de prueba
-(«Demo pivote», «La ola verde»): lo que importa es la pantalla, no la canción.
+0.74 tiene capturas nuevas. Desde la 0.77 el aparato muestra todo en inglés (ya no hay idioma que elegir); las
+capturas y los nombres de este manual siguen en español mientras no se rehagan. Algunas capturas muestran canciones
+de prueba («Demo pivote», «La ola verde»): lo que importa es la pantalla, no la canción.
 
 ---
 
@@ -657,11 +657,10 @@ Una lista: **K1 elige la fila, K2 cambia el valor.** Debajo, qué hace la fila e
 | **Transponer** | Sube o baja toda la canción, de a un semitono. |
 | **Al terminar** | repite (vuelve al inicio) o detiene. |
 | **Cuenta** | Compases de cuenta antes de sonar: no, 1 o 2. |
-| **Nombres** | Cómo se llaman las secciones: pop (Verso, Coro…) o clásico. |
+| **Nombres** | Cómo se llaman las secciones: pop (Verse, Chorus…) o clásico. |
 | **Metrónomo** | Clic en cada pulso. |
 | **Escala fija** | La melodía no sale de la escala. |
 | **Octava melodía** | Corre el teclado de la melodía (−2 a +2). |
-| **Idioma de pantalla** | español o English (de fábrica, inglés). |
 
 ### P2 primeros pasos
 
@@ -691,8 +690,8 @@ SAVE tiene dos páginas: **canciones → plantillas**.
 
 ![SAVE canciones](manual/52-save-canciones.png)
 
-Ocho lugares en una grilla. Cada lugar muestra qué tiene: las letras **A** (acordes), **B** (batería), **J** (bajo) y
-**L** (loop) se pintan si la canción tiene esa parte (en inglés: C, D, B, L). **▶** marca la canción abierta.
+Ocho lugares en una grilla. Cada lugar muestra qué tiene: las letras **C** (acordes), **D** (batería), **B** (bajo) y
+**L** (loop) se pintan si la canción tiene esa parte. **▶** marca la canción abierta.
 «libre»: lugar vacío. Debajo, el nombre, las partes y el tempo del lugar elegido.
 
 **K1 elige el lugar, K2 la acción, OCT+ la ejecuta, OCT− vuelve a HOME.**

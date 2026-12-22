@@ -155,7 +155,7 @@ int main(void) {
     pi = pv_part_add_role(&song, PV_R_PRE, C, 1);
     CHECK(pi == 1 && song.nprog == np0 + 1 && song.prog[song.part[1].prog].role == PV_R_PRE, "Precoro nuevo crea progresión e inserta en 1");
     int v = pv_prog_variant(&song, song.part[2].prog);
-    CHECK(v >= 0 && song.prog[v].name[4] == '\'', "variante: %s", song.prog[v].name);
+    CHECK(v >= 0 && song.prog[v].name[strlen(song.prog[v].name) - 1] == '\'', "variante: %s", song.prog[v].name);
     CHECK(pv_prog_delete(&song, song.part[0].prog) == -1, "no se borra una progresión en uso");
     CHECK(pv_part_move(&song, 0, 1) == 1, "mover parte");
     pv_part_delete(&song, 4);
@@ -542,9 +542,9 @@ int main(void) {
         pv_factory_load(0, &ns);
         CHECK(ns.naming == PV_NAME_POP, "naming inicial pop");
         int a = pv_prog_add(&ns, PV_R_VERSO);
-        CHECK(strcmp(ns.prog[a].name, "Verso 2") == 0, "segundo verso numerado: %s", ns.prog[a].name);
+        CHECK(strcmp(ns.prog[a].name, "Verse 2") == 0, "segundo verso numerado: %s", ns.prog[a].name);
         pv_song_set_naming(&ns, PV_NAME_CLASSIC);
-        CHECK(strcmp(ns.prog[a].name, "Verso 2") == 0, "cambiar estilo no renombra: %s", ns.prog[a].name);
+        CHECK(strcmp(ns.prog[a].name, "Verse 2") == 0, "cambiar estilo no renombra: %s", ns.prog[a].name);
         int c = pv_prog_add(&ns, PV_R_CORO);
         CHECK(strcmp(ns.prog[c].name, "B 2") == 0, "coro nuevo en clásico: %s", ns.prog[c].name);
         CHECK(strcmp(pv_role_label(PV_NAME_CLASSIC, PV_R_OUTRO), "Coda") == 0, "outro -> Coda");
@@ -553,7 +553,7 @@ int main(void) {
         static pv_song f;
         pv_factory_load(3, &f);
         CHECK(f.part[0].flags == 0, "partes nuevas sin opciones");
-        CHECK(strcmp(f.prog[0].name, "Verso") == 0 && strcmp(f.prog[1].name, "Puente") == 0, "fábrica con nombres de la lista: %s %s", f.prog[0].name, f.prog[1].name);
+        CHECK(strcmp(f.prog[0].name, "Verse") == 0 && strcmp(f.prog[1].name, "Bridge") == 0, "fábrica con nombres de la lista: %s %s", f.prog[0].name, f.prog[1].name);
     }
 
     /* (port 37) el comienzo limpio: una sección vacía en C mayor, sin batería; tocarla no da acordes ni se cuelga */
@@ -564,7 +564,7 @@ int main(void) {
         pv_song_clean(&cs);
         CHECK(cs.nprog == 1 && cs.npart == 1 && cs.prog[0].n == 0 && cs.prog[0].role == PV_R_VERSO, "limpia: 1 sección vacía");
         CHECK(cs.part[0].key.tonic == 0 && cs.part[0].key.mode == PV_MAJOR && cs.part[0].drum == 0 && cs.bpm == 90, "limpia: C mayor, sin batería, 90");
-        CHECK(strcmp(cs.prog[0].name, "Verso") == 0 && strcmp(cs.name, "Nueva") == 0, "limpia: %s · %s", cs.prog[0].name, cs.name);
+        CHECK(strcmp(cs.prog[0].name, "Verse") == 0 && strcmp(cs.name, "New") == 0, "limpia: %s · %s", cs.prog[0].name, cs.name);
         pv_player_start(&cq, &cs, 0);
         for (t3 = 0; t3 < 400; t3++)
             if (pv_player_tick(&cq) & PV_EV_CHORD)
@@ -615,7 +615,7 @@ int main(void) {
         int ncp2 = pv_prog_add_nc(&ns2);
         CHECK(strcmp(ns2.prog[ncp2].name, "N.C. 2") == 0, "nc: la segunda se llama %s", ns2.prog[ncp2].name);
         int pu2 = pv_prog_add(&ns2, PV_R_PUENTE);
-        CHECK(strcmp(ns2.prog[pu2].name, "Puente") == 0, "nc: un puente nuevo no se numera por las N.C. (%s)", ns2.prog[pu2].name);
+        CHECK(strcmp(ns2.prog[pu2].name, "Bridge") == 0, "nc: un puente nuevo no se numera por las N.C. (%s)", ns2.prog[pu2].name);
         ns2.prog[pu2].n = 1; ns2.prog[pu2].ch[0] = (pv_chord){0, 0, PV_Q_AUTO, 0, 0, 4};
         ns2.part[0].loops = 1;
         pv_part_add(&ns2, ncp, C, -1);

@@ -32,9 +32,9 @@ enum { POP = 1, ROCK, ALT, SHOE, DREAM, BALADA, CINE, JAZZ, NEOSOUL, RAP, TRAP, 
 
 typedef struct { const char *name; uint8_t kit, swing, crash; } dstyle;
 static const dstyle DS[] = {
-    {"pop", PV_KIT_ACOUSTIC, 50, 1}, {"rock", PV_KIT_ACOUSTIC, 50, 1}, {"alternativo", PV_KIT_ACOUSTIC, 50, 1},
-    {"shoegaze", PV_KIT_ROOM, 50, 1}, {"dream pop", PV_KIT_LOFI, 50, 1}, {"balada", PV_KIT_BRUSH, 50, 0},
-    {"cine", PV_KIT_TOMS, 50, 1}, {"jazz", PV_KIT_BRUSH, 64, 0}, {"neo soul", PV_KIT_LOFI, 58, 0},
+    {"pop", PV_KIT_ACOUSTIC, 50, 1}, {"rock", PV_KIT_ACOUSTIC, 50, 1}, {"alternative", PV_KIT_ACOUSTIC, 50, 1},
+    {"shoegaze", PV_KIT_ROOM, 50, 1}, {"dream pop", PV_KIT_LOFI, 50, 1}, {"ballad", PV_KIT_BRUSH, 50, 0},
+    {"film", PV_KIT_TOMS, 50, 1}, {"jazz", PV_KIT_BRUSH, 64, 0}, {"neo soul", PV_KIT_LOFI, 58, 0},
     {"rap", PV_KIT_LOFI, 56, 0}, {"trap", PV_KIT_808, 50, 1}, {"electro", PV_KIT_ELECTRO, 50, 1},
     {"post punk", PV_KIT_ROOM, 50, 1},          /* al final: los números de los estilos anteriores no cambian */
     {"breakbeat", PV_KIT_LOFI, 50, 1},          /* (0.74) el break sampleado, recto, bajo pads (Schnauss temprano) */
@@ -236,7 +236,7 @@ const char *pv_meter_name(int meter) { static const char *const N[PV_NMETER] = {
 
 int pv_drum_count(void) { return NDS; }
 static const dstyle *sty(int s) { return &DS[(s < 1 || s > NDS) ? 0 : s - 1]; }
-const char *pv_drum_name(int s) { return s < 1 || s > NDS ? "sin batería" : DS[s - 1].name; }
+const char *pv_drum_name(int s) { return s < 1 || s > NDS ? "no drums" : DS[s - 1].name; }
 int pv_drum_kit(int s) { return sty(s)->kit; }
 int pv_drum_swing(int s) { return s < 1 || s > NDS ? 50 : DS[s - 1].swing; }
 int pv_drum_swing_m(int s, int meter) { return meter == PV_M68 ? 50 : pv_drum_swing(s); }   /* 6/8: corcheas parejas */

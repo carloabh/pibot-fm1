@@ -119,7 +119,7 @@ int pv_note_name(pv_key key, uint8_t pc, char *buf) {
 }
 
 int pv_key_name(pv_key key, char *buf) {
-    static const char *const MS[PV_NMODES] = {"", "m", " dor", " fri", " lid", " mix"};
+    static const char *const MS[PV_NMODES] = {"", "m", " dor", " phr", " lyd", " mix"};
     int n = pv_note_name(key, key.tonic, buf);
     return put(buf, n, MS[key.mode < PV_NMODES ? key.mode : 0]);
 }
@@ -438,7 +438,7 @@ const char *pv_role_name(uint8_t r) { return pv_role_label(PV_NAME_POP, r); }
 
 const char *pv_role_label(uint8_t naming, uint8_t r) {
     static const char *const R[PV_NNAMING][PV_NROLES] = {
-        {"Intro", "Verso", "Pre", "Coro", "Puente", "Solo", "Outro"},
+        {"Intro", "Verse", "Pre", "Chorus", "Bridge", "Solo", "Outro"},
         {"Intro", "A", "Trans.", "B", "C", "D", "Coda"},
     };
     return R[naming < PV_NNAMING ? naming : 0][r < PV_NROLES ? r : 1];
@@ -447,13 +447,13 @@ const char *pv_role_label(uint8_t naming, uint8_t r) {
 /* ================= Tipos de acorde ================= */
 
 static const struct { uint8_t qual, ext; const char *name; } TYPES[PV_NTYPES] = {
-    {PV_Q_AUTO, 0, "diat."}, {PV_Q_AUTO, PV_X_SEV, "7\xC2\xAA"}, {PV_Q_AUTO, PV_X_SEV | PV_X_NINE, "9\xC2\xAA"},
+    {PV_Q_AUTO, 0, "diat."}, {PV_Q_AUTO, PV_X_SEV, "7th"}, {PV_Q_AUTO, PV_X_SEV | PV_X_NINE, "9th"},
     {PV_Q_AUTO, PV_X_NINE, "add9"}, {PV_Q_SUS2, 0, "sus2"}, {PV_Q_SUS4, 0, "sus4"},
-    {PV_Q_MAJ, 0, "mayor"}, {PV_Q_MIN, 0, "menor"}, {PV_Q_DOM7, 0, "dom7"},
-    {PV_Q_DIM, 0, "dim"}, {PV_Q_AUG, 0, "aum"},
+    {PV_Q_MAJ, 0, "major"}, {PV_Q_MIN, 0, "minor"}, {PV_Q_DOM7, 0, "dom7"},
+    {PV_Q_DIM, 0, "dim"}, {PV_Q_AUG, 0, "aug"},
 };
 
-const char *pv_type_name(int t) { return (t >= 0 && t < PV_NTYPES) ? TYPES[t].name : "otro"; }
+const char *pv_type_name(int t) { return (t >= 0 && t < PV_NTYPES) ? TYPES[t].name : "other"; }
 
 int pv_chord_type(const pv_chord *c) {
     uint8_t e = c->ext & (PV_X_SEV | PV_X_NINE);
@@ -628,8 +628,8 @@ static const pv_tpl_item T7[] = {{V,0,0}};
 #undef B
 #undef O
 static const struct { const char *name; const pv_tpl_item *it; uint8_t n; } TPL[] = {
-    {"Verso-Coro", T0, 4}, {"Pop", T1, 8}, {"Con precoro", T2, 9}, {"AABA", T3, 4},
-    {"Subida final", T4, 6}, {"Build / drop", T5, 7}, {"Rond\xC3\xB3", T6, 5}, {"Loop", T7, 1},
+    {"Verse-Chorus", T0, 4}, {"Pop", T1, 8}, {"With pre-chorus", T2, 9}, {"AABA", T3, 4},
+    {"Final lift", T4, 6}, {"Build / drop", T5, 7}, {"Rondo", T6, 5}, {"Loop", T7, 1},
 };
 #define NTPL (int)(sizeof TPL / sizeof TPL[0])
 
@@ -984,7 +984,7 @@ int pv_factory_count(void) { return 5; }
 void pv_song_clean(pv_song *g) {
     int a;
     g->nprog = 0; g->npart = 0; g->end_stop = 0; g->naming = PV_NAME_POP; g->meter = PV_M44;
-    sname(g->name, "Nueva", sizeof g->name); g->bpm = 90;
+    sname(g->name, "New", sizeof g->name); g->bpm = 90;
     a = prog(g, PV_R_VERSO, 16);
     part(g, a, 0, PV_MAJOR, 2, PIV);
 }
@@ -998,7 +998,7 @@ void pv_factory_load(int i, pv_song *g) {
     switch (i) {
     default:
     case 0:
-        sname(g->name, "Demo pivote", sizeof g->name); g->bpm = 90;
+        sname(g->name, "Pivot demo", sizeof g->name); g->bpm = 90;
         a = prog(g, PV_R_VERSO, 16);
         add(g, a, 1, 0, A, S7, 0, 4); add(g, a, 4, 0, A, S7, 0, 4); add(g, a, 0, 0, A, S7, 0, 4); add(g, a, 5, 0, A, S7, 0, 4);
         b = prog(g, PV_R_CORO, 16);

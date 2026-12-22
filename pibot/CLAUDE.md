@@ -16,8 +16,9 @@ por estilo y métrica, melodía encima. (El generador de progresiones se quitó 
   (JS) y `wasm_api.c` el puente al núcleo. Quedó en la v4.65 y ya no se pone al día (0.63, acordado con Carlo): la
   referencia de comportamiento y de pantallas es el simulador del firmware (`tools/build_emu.sh`, publicado en Pages).
   `HISTORIAL.md` explica cada versión y por qué, y sigue siendo el registro de cambios.
-- `i18n/`: los textos de pantalla en español e inglés (`strings.json`, generado por `build_strings.py`; se edita ahí).
-  Lo usan el prototipo y el firmware, para que los idiomas no se separen.
+- `i18n/`: los textos de pantalla del prototipo en español e inglés (`strings.json`, generado por `build_strings.py`).
+  Desde la 0.77 el firmware está escrito directamente en inglés, sin traductor ni diccionario (más flash libre):
+  los textos nuevos de pantalla se escriben en inglés en el código.
 - `port/pibot_skiff.c`: la primera prueba del núcleo tocando con los motores de Skiff.
 - `docs/PLAN.md`: el plan del port, hitos y decisiones abiertas.
 - `tools/build_emu_wasi.sh`: compila el simulador de Skiff sin Emscripten.

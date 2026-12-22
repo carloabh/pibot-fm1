@@ -65,7 +65,6 @@ static uint8_t smk_ut_w, smk_ut_r;
 #if PIBOT
 #include "../../pibot/app/pibot_app.c"   /* (πbot) las teclas y la canción de πbot (pibot/tools/build_emu.sh) */
 #include "../../pibot/app/pibot_loop.c"  /* (πbot, Port 30) el LOOP: la melodía grabada encima */
-#include "../../pibot/app/pibot_i18n.c"  /* (πbot, Port 31) el idioma de la pantalla (español, inglés) */
 #endif
 
 /* ------------------------------------------------------------ the clock --- */
@@ -957,27 +956,10 @@ EXPORT const char *web_pb_foot(uint32_t k)
     strcat(b, L[k & 3u].v);
     return b;
 }
-/* (Port 31, v4.61) el idioma (0 español, 1 inglés) y el pie como se ve: traducido con la pantalla abierta */
-EXPORT uint32_t web_pb_lang(void) { return pb_lang; }
-EXPORT const char *web_pb_foot_tr(uint32_t k)
-{
-    static char b[2 * PB_TRN + 2];
-    pb_slot L[4];
-    (void)pb_footer_legend(L);
-    strcpy(b, pb_tr(L[k & 3u].l));
-    strcat(b, "=");
-    strcat(b, pb_tr(L[k & 3u].v));
-    return b;
-}
-EXPORT const char *web_pb_tr(const char *s) { return pb_tr(s); }
-EXPORT const char *web_pb_trmiss(uint32_t i) { return i < pb_trmiss_n ? pb_trmiss[i] : 0; }   /* (Port 34) */
-EXPORT void web_pb_trmiss_clear(void) { pb_trmiss_n = 0; }
-/* (πbot, Port 44) los textos que dibujó la pantalla entera, en español (antes de traducir) */
+/* (πbot, Port 44) los textos que dibujó la pantalla entera ((0.77) en inglés: ya no hay traducción) */
 EXPORT const char *web_pb_seen(uint32_t i) { return i < pb_seen_n ? pb_seen[i] : 0; }
 EXPORT void web_pb_seen_redraw(void) { pb_seen_n = 0; pet.t = fm1_ms; pu.drawn = 0; pibot_draw(); }
-EXPORT char *web_pb_scratch(void) { static char b[PB_TRN]; return b; }
 EXPORT const char *web_pb_tag(void) { uint16_t c; const char *t = pb_head_tag(&c); return t ? t : pb_kb_tag(&c); }   /* (Port 29); (0.71) la de la toma o la del teclado */
-EXPORT void web_pb_lang_set(uint32_t l) { pb_lang = (uint8_t)(l & 1u); }   /* (πbot, 0.71) las pruebas, en español */
 EXPORT void web_pb_pet_off(uint32_t off) { pb_pet_off = (uint8_t)off; }   /* (Port 29) */
 EXPORT uint32_t web_pb_ms(void) { return fm1_ms; }   /* (πbot, 0.70) el reloj: las pruebas ven el borde del parpadeo */
 EXPORT void web_pb_redraw(void) { pet.t = fm1_ms; pu.drawn = 0; pibot_draw(); }   /* (Port 25, 28) la pantalla entera, ya (sin un paso más de la mascota) */

@@ -224,7 +224,7 @@ static uint32_t pb_song_sig(void)                /* FNV de la canción y de los 
         h = (h ^ (uint16_t)song.g[PB_ST_G[i]]) * 16777619u;
     h = (h ^ pl_data_hash()) * 16777619u;        /* (Port 30) el loop */
     h = (h ^ pb_slot_cur) * 16777619u;           /* (0.73) */
-    return (h ^ (uint32_t)(uint8_t)pb.oct ^ pb.lock << 8 ^ (uint32_t)pb_kit << 9 ^ (uint32_t)(pb.metro | pb.countin << 1 | pb_lang << 5) << 13) * 16777619u;
+    return (h ^ (uint32_t)(uint8_t)pb.oct ^ pb.lock << 8 ^ (uint32_t)pb_kit << 9 ^ (uint32_t)(pb.metro | pb.countin << 1) << 13) * 16777619u;
 }
 
 static int pb_store_put(uint32_t obj)
@@ -246,7 +246,7 @@ static int pb_store_put(uint32_t obj)
     pb_strec.oct = pb.oct;
     pb_strec.lock = (uint8_t)(pb.lock | (pb_slot_cur < PB_NSLOT ? pb_slot_cur + 1u : 0u) << 4);   /* (0.73) de qué lugar */
     pb_strec.kit = pb_kit;
-    pb_strec.gl = (uint8_t)(pb.metro | pb.countin << 1 | (pb_lang & 1u) << 5);
+    pb_strec.gl = (uint8_t)(pb.metro | pb.countin << 1);   /* (0.77) el bit 5 era el idioma: 0, se ignora */
     {
         uint32_t i;
         for (i = 0; i < 3u; i++)
@@ -397,10 +397,29 @@ static int pb_store_get(uint32_t obj)
     }
     return pb_song_ok(&pb_strec.song);
 }
+/* (0.77) las canciones guardadas antes de la 0.77 traen nombres en español: «Verso 2» pasa a «Verse 2» */
+static void pb_names_en(pv_song *g)
+{
+    static const char *const ES[4] = {"Verso", "Coro", "Puente", "Nueva"}, *const EN[4] = {"Verse", "Chorus", "Bridge", "New"};
+    uint32_t i, k;
+    for (i = 0; i <= g->nprog; i++) {
+        char *n = i < g->nprog ? g->prog[i].name : g->name;
+        size_t cap = i < g->nprog ? sizeof g->prog[0].name : sizeof g->name;
+        for (k = 0; k < 4u; k++) {
+            size_t l = strlen(ES[k]), e = strlen(EN[k]);
+            if (!strncmp(n, ES[k], l) && (!n[l] || n[l] == ' ') && strlen(n) - l + e < cap) {
+                memmove(n + e, n + l, strlen(n + l) + 1u);
+                memcpy(n, EN[k], e);
+                break;
+            }
+        }
+    }
+}
 static void pb_store_use(void)                   /* lo leído pasa a ser la canción, con sus sonidos */
 {
     uint32_t d;
     pb.song = pb_strec.song;
+    pb_names_en(&pb.song);
     {                                            /* (Port 30) su loop; sin bloque (o de otra canción), vacío */
         int n = st_load(PB_ST_LOOP(pb_st_obj), pl_st_buf, sizeof pl_st_buf);
         pl_unpack(pl_st_buf, n > 0 ? (uint32_t)n : 0u, pb_st_lh);   /* (0.49) la firma con que se guardó */
@@ -428,8 +447,6 @@ static void pb_store_use(void)                   /* lo leído pasa a ser la canc
     pb.metro = pb_strec.gl & 1u;
     pb.countin = (uint8_t)((pb_strec.gl >> 1) % 3u);
     /* (hito 5) los bits 3 y 4 de gl eran el arte al tocar, ya no está: se guardan en 0 y se ignoran */
-    if (pb_st_obj == PB_ST_AUTO)                 /* (Port 31) el idioma es del aparato: sólo del autoguardado */
-        pb_lang = (pb_strec.gl >> 5) & 1u;
     {                                            /* (0.49) las 12 maneras */
         uint32_t i;
         memcpy(pb_arps, pb_strec.arp, sizeof pb_arps);
@@ -496,16 +513,9 @@ static void pb_store_use(void)                   /* lo leído pasa a ser la canc
 
 static void pb_store_sounds(void);
 
-/* (0.73) el nombre al azar de una canción guardada: siempre con su artículo. En español artículo, sustantivo y adjetivo
- * (que concuerdan); en inglés artículo, adjetivo y sustantivo. Las tres ruedas de la tragamonedas (pibot_ui.c) */
-/* las palabras, separadas por un espacio (sin un puntero por palabra: la flash del FM-1 está casi llena). Los adjetivos
- * en masculino: el femenino cambia la o final por a */
-static const char PB_NM_FN[] = "nube lluvia luna calle noche ola sombra playa tarde flor carta isla voz chispa niebla brisa "
-                               "piedra pluma radio selva";
-static const char PB_NM_MN[] = "tren faro gato mar viento puerto eco sol cielo bosque verano domingo barco humo globo rayo "
-                               "lobo camino espejo tigre";
-static const char PB_NM_ADJ[] = "lento azul dorado tibio nuevo raro lejano quieto salvaje eterno breve roto claro oculto feliz "
-                                "gris suave dormido perdido rojo verde blanco libre lunar";
+/* (0.73) el nombre al azar de una canción guardada: artículo, adjetivo y sustantivo (0.77: sólo en inglés). Las tres
+ * ruedas de la tragamonedas (pibot_ui.c). Las palabras, separadas por un espacio (sin un puntero por palabra: la flash
+ * del FM-1 está casi llena) */
 static const char PB_NM_EADJ[] = "slow blue golden warm new strange distant quiet wild endless brief broken clear hidden happy "
                                  "grey soft sleepy lost red green white free silver";
 static const char PB_NM_EN[] = "cloud rain moon street night wave shadow beach flower letter island voice spark fog breeze stone "
@@ -517,7 +527,7 @@ static uint32_t pb_nm_n(const char *l)           /* cuántas palabras */
         n += *l == ' ';
     return n;
 }
-static const char *pb_nm_get(const char *l, uint32_t k, uint32_t fem, char *o)   /* la palabra k (da la vuelta), en o[12] */
+static const char *pb_nm_get(const char *l, uint32_t k, char *o)   /* la palabra k (da la vuelta), en o[12] */
 {
     uint32_t i = 0;
     k %= pb_nm_n(l);
@@ -525,8 +535,6 @@ static const char *pb_nm_get(const char *l, uint32_t k, uint32_t fem, char *o)  
         k -= *l++ == ' ';
     while (*l && *l != ' ' && i < 11u)
         o[i++] = *l++;
-    if (fem && i && o[i - 1u] == 'o')
-        o[i - 1u] = 'a';
     o[i] = 0;
     return o;
 }
@@ -540,35 +548,22 @@ static uint32_t pb_rnd(uint32_t n)               /* 0..n−1 (xorshift, mezclado
     pb_rng = x ? x : 0x2545F491u;
     return x % n;
 }
-/* la palabra k (cualquiera: da la vuelta) de la rueda r (0 el artículo), en el idioma de la pantalla: la que pasa
- * mientras gira */
+/* la palabra k (cualquiera: da la vuelta) de la rueda r (0 el artículo): la que pasa mientras gira */
 static const char *pb_name_word(uint32_t r, uint32_t k)
 {
-    static const char *const AE[4] = {"El", "La", "Un", "Una"}, *const AN[2] = {"The", "A"};
+    static const char *const AN[2] = {"The", "A"};
     static char w[3][12];
     if (r == 0u)
-        return pb_lang ? AN[k % 2u] : AE[k % 4u];
-    if (pb_lang)
-        return pb_nm_get(r == 1u ? PB_NM_EADJ : PB_NM_EN, k, 0, w[r]);
-    if (r == 1u)
-        return pb_nm_get(k & 1u ? PB_NM_FN : PB_NM_MN, k >> 1, 0, w[r]);
-    return pb_nm_get(PB_NM_ADJ, k >> 1, k & 1u, w[r]);
+        return AN[k % 2u];
+    return pb_nm_get(r == 1u ? PB_NM_EADJ : PB_NM_EN, k, w[r]);
 }
 static void pb_name_one(char *o, uint32_t n)
 {
     char w[3][12];
-    if (pb_lang) {
-        pb_nm_get(PB_NM_EADJ, pb_rnd(pb_nm_n(PB_NM_EADJ)), 0, w[1]);
-        pb_nm_get(PB_NM_EN, pb_rnd(pb_nm_n(PB_NM_EN)), 0, w[2]);
-        strcpy(w[0], pb_rnd(3u) ? "The" : w[1][0] == 'a' || w[1][0] == 'e' || w[1][0] == 'i' || w[1][0] == 'o' ||
-               w[1][0] == 'u' ? "An" : "A");
-    } else {
-        uint32_t f = pb_rnd(2u);
-        const char *L = f ? PB_NM_FN : PB_NM_MN;
-        pb_nm_get(L, pb_rnd(pb_nm_n(L)), 0, w[1]);
-        strcpy(w[0], pb_rnd(4u) ? (f ? "La" : "El") : (f ? "Una" : "Un"));
-        pb_nm_get(PB_NM_ADJ, pb_rnd(pb_nm_n(PB_NM_ADJ)), f, w[2]);
-    }
+    pb_nm_get(PB_NM_EADJ, pb_rnd(pb_nm_n(PB_NM_EADJ)), w[1]);
+    pb_nm_get(PB_NM_EN, pb_rnd(pb_nm_n(PB_NM_EN)), w[2]);
+    strcpy(w[0], pb_rnd(3u) ? "The" : w[1][0] == 'a' || w[1][0] == 'e' || w[1][0] == 'i' || w[1][0] == 'o' ||
+           w[1][0] == 'u' ? "An" : "A");
     o[0] = 0;
     if (strlen(w[0]) + strlen(w[1]) + strlen(w[2]) + 2u >= n)
         return;                                  /* no cabe: otra */
@@ -591,7 +586,7 @@ static void pb_name_new(char *o, uint32_t n)     /* uno que quepa y que no tenga
         if (i == PB_NSLOT)
             return;
     }
-    strcpy(o, pb_lang ? "The new song" : "La canción");   /* (no pasa: hay cientos) */
+    strcpy(o, "The new song");   /* (no pasa: hay cientos) */
 }
 
 /* (0.73) lo que tiene la canción leída (en pb_strec) y su loop: para la grilla de SAVE */
@@ -792,7 +787,6 @@ static void pb_store_sounds(void)
 }
 static void pibot_store_boot(void)
 {
-    pb_lang = 1;                                  /* (0.71) de fábrica, en inglés; lo guardado manda */
     if (!pb_store_boot())
         return;
     pb_store_sounds();

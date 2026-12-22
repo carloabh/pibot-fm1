@@ -1724,6 +1724,33 @@ Paso 4 de las ideas de Carlo: una página con los canales en un eje y los efecto
   cambiaron por éstas; la de las barras de SELECT (0.57) usa FX filtro, que sigue con dos grupos. Captura 68.
 - Versión 0.68.
 
+## 0.77: el firmware, sólo en inglés
+Carlo (2026-12-22): «Prefiero dejar solo inglés como el lenguaje del firmware»; de las dos formas (fijar el inglés y
+dejar el código en español, o reescribir el código en inglés y quitar el traductor) eligió la segunda, «mejor ahora».
+- **Los textos del código, en inglés.** Cada texto entre comillas de pibot/app y de core (pivot_core.c, pivot_drum.c)
+  se reemplazó por el inglés que mostraba el modo English (el traductor de la 0.76, pasado por el simulador), con
+  arreglos a mano donde el traductor armaba frases a medias («× in la song», «off: filter como el sound»,
+  «phase: meter (alineada a la song)»): ahora dicen «× in the song», «off: the sound's own filter», «phase: bar
+  (aligned to the song)». Las palabras que cambiaban según la pantalla quedan escritas en su lugar: Tone (FX), Tune
+  (el kit), Key (HOME, teclas), At end (GLO), Based on / Author / Code / Thanks (acerca de).
+- **Fuera el traductor**: pibot_i18n.c, gen_strings.py y el diccionario generado (unas 600 palabras y 111
+  plantillas), pb_tr y la pantalla como contexto (pb_tr_ctx). `strings.json` queda para el prototipo, que no cambia.
+- **GLO ajustes: sin la fila Idioma** (8 filas). El byte que la guardaba sigue en el formato (el bit 5, ahora 0 y sin uso).
+- **Los nombres al azar de las canciones, sólo en inglés** (The / A / An, adjetivo, sustantivo); las listas en
+  español, fuera. SAVE: las letras de la grilla, C D B L.
+- **Las canciones guardadas antes** traen sus secciones con nombre en español: al leerlas, «Verso», «Coro», «Puente»
+  (con su número) pasan a «Verse», «Chorus», «Bridge», y la canción «Nueva» a «New». Los nombres al azar de antes
+  («La ola verde») no cambian: son nombres.
+- Detalles: «1ª/2ª/3ª» y «7ª/9ª» pasan a 1st/2nd/3rd y 7th/9th; el macro de resonancia del motor se llama «Peak» (en
+  inglés coincidía con «Reson.» del filtro de FX, que es otro); las abreviaturas para que un texto quepa, sólo las
+  inglesas. Cuatro textos tenían el largo del español escrito a mano («nueva: », «modula », «vuelta », «pivote »):
+  arreglados.
+- Pruebas: core 250 (los nombres de sección en inglés); simulador 567. Las pruebas del idioma se cambiaron por una que
+  recorre todas las pantallas, páginas, grupos y perillas y falla si ve un texto en español, y otra que lee una
+  canción guardada con «Coro 2» y «Nueva». Un recorrido de 498 pantallas comparado con el inglés de la 0.76: igual,
+  salvo las frases a medias de arriba.
+- Versión 0.77.
+
 ## 0.76: espacio en la flash; copiar una línea de bajo; notas largas en el loop
 Lista de dudas de Carlo (2026-12-22), puntos que pedían espacio (quedaban 432 B).
 - **El diccionario del inglés, sólo con lo que el firmware muestra.** `gen_strings.py` deja fuera las palabras de
