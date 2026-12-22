@@ -351,7 +351,7 @@ grabando. La marca de arriba es el punto actual. Arriba a la izquierda, la «piz
 | Grupo | K2 | K3 | K4 |
 |---|---|---|---|
 | vuelta | **Sigue:** tono o fijo | **Volumen** del loop | **Borrar:** la toma o el gajo (OCT+) |
-| nota (sobre una nota) | **Altura** | **Posición** | **Duración** |
+| nota (sobre una nota) | **Altura** | **Posición** | **Duración** (hasta el final de la vuelta siguiente: la nota puede seguir sonando sobre la otra vuelta) |
 | más (sobre una nota) | **Fuerza** | **Borrar** la nota (OCT+) | **Cuantiza** la vuelta: 1/16, 1/8, 1/8T, 1/4 (OCT+) |
 
 **OCT+ abre la vuelta como rollo de piano** (la toma o el gajo, en grande). En el rollo, K1 recorre las notas, K2–K4
@@ -480,9 +480,10 @@ Lo fino de la manera elegida, con una vista previa sobre una tríada (o sobre el
 Las 8 líneas de bajo, con un dibujo de cada una. Se guardan **por grado desde la fundamental del acorde**: una línea
 grabada sobre C (C-E-G) toca A-C-E sobre Am. Abajo, quién la usa.
 
-| K1 | K2 | K3 | K4 |
-|---|---|---|---|
-| **Línea:** 1–8 | **Borrar:** «sí» y OCT+ la borra (aunque esté en uso; SEL + REC la recupera) | **Oír:** la línea suena en loop sobre el acorde de la última blanca, sin PLAY | **Compases:** 1 o 2 |
+| Grupo | K1 | K2 | K3 | K4 |
+|---|---|---|---|---|
+| 1 | **Línea:** 1–8 | **Borrar:** «sí» y OCT+ la borra (aunque esté en uso; SEL + REC la recupera) | **Oír:** la línea suena en loop sobre el acorde de la última blanca, sin PLAY | **Compases:** 1 o 2 |
+| 2 | Línea | **Copiar:** «sí» y OCT+ la copia en la primera línea libre, que queda elegida (para variarla en P4) | — | — |
 
 **REC graba la línea elegida**: cuenta un compás y graba 1 o 2 compases sobre lo que suena. El teclado pasa a bajo
 solo. REC otra vez termina la toma; SEL + REC la deshace.

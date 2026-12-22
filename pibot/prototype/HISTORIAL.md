@@ -1724,6 +1724,24 @@ Paso 4 de las ideas de Carlo: una página con los canales en un eje y los efecto
   cambiaron por éstas; la de las barras de SELECT (0.57) usa FX filtro, que sigue con dos grupos. Captura 68.
 - Versión 0.68.
 
+## 0.76: espacio en la flash; copiar una línea de bajo; notas largas en el loop
+Lista de dudas de Carlo (2026-12-22), puntos que pedían espacio (quedaban 432 B).
+- **El diccionario del inglés, sólo con lo que el firmware muestra.** `gen_strings.py` deja fuera las palabras de
+  strings.json que no aparecen dentro de ningún texto entre comillas de pibot/app, pibot/core o firmware/src: 214 de 809,
+  del prototipo (el generador, la interpretación, sonidos que ya no existen). Unos 8 KB. strings.json no cambia (el
+  prototipo lo usa entero); las plantillas entran todas. La prueba de inglés que recorre todas las pantallas sigue sin
+  textos sin traducir. Una prueba pedía la traducción de «OCT+ guarda · OCT− vuelve», que el firmware ya no dice: fuera.
+- **ARP P3, grupo 2: K2 «Copiar»** (sí y OCT+): la línea elegida se copia en la primera libre, que queda elegida, para
+  variarla en P4. La pantalla dice adónde («OCT+ la copia en la línea 3») o que no hay libre. SEL + REC lo deshace.
+  ARP P3 pasa a tener dos grupos, como P1, P2 y P4.
+- **Loop: una nota puede durar hasta el final de la vuelta siguiente** (Carlo: «quería una nota más larga pero había un
+  tope»). K4 Duración y K3 Posición ya no la cortan al final de su vuelta; el apagado de cada nota se programa aparte
+  (pl_tick) y nada lo corta al cambiar de vuelta. En el rollo, la nota llega hasta el borde con una marca; en la rueda,
+  hasta el final de su vuelta. Las duraciones de un segundo o más se escriben en segundos («2.4s»): «10000ms» no cabía.
+  Al grabar, una nota mantenida todavía termina con su vuelta (se alarga después con K4).
+- Pruebas: simulador 573 (copiar, el aviso, el deshacer; la nota hasta dos vueltas y no más, el deshacer).
+- Versión 0.76.
+
 ## 0.75: «abierto» se ve y se cambia en SEQ; SEQ mantenido: las teclas con tono y modo; HOME dice SEL + K1
 Lista de dudas de Carlo (2026-12-22), punto 1: «SEQ: OPEN no se guarda en el acorde al grabar».
 - **El acorde sí se grababa con «abierto»**, pero no se veía en ninguna parte, y **K3 Tipo** (SEQ, el acorde) lo

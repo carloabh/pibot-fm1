@@ -76,6 +76,7 @@ static struct {
     uint8_t lhear, lnew;                     /* (0.72) ARP P3 K3 «Oír»; ARP P4 «¿nota nueva?» (OCT+ la agrega) */
     uint8_t brow;                            /* (0.60) ARP P3: la línea de bajo elegida (0..7), donde graba REC */
     uint8_t lkill;                           /* (0.61) ARP P3: "¿borrar la línea?" (OCT+ la borra) */
+    uint8_t lcopy;                           /* (0.76) ARP P3, grupo 2: "¿copiar la línea?" (OCT+, a la primera libre) */
     uint8_t arow;                            /* (0.50) ARP: la manera que se edita (0..11 = A..L) */
     uint8_t spage, scur, tsel;               /* SAVE: la página, (0.73) el lugar y la plantilla elegidos */
     uint8_t sact, sarm;                      /* (0.73) SAVE: la acción (PB_SA_*); 1 si OCT+ ya pidió confirmar */
@@ -698,7 +699,7 @@ static uint32_t pb_grp_count(void)
     if (pu.scr == PB_SAVE)
         return 1u;
     if (pu.scr == PB_ARP)                       /* (0.50) dos grupos: K1 es la manera; (0.60) líneas, uno */
-        return pu.apage == 2u ? 1u : 2u;          /* (0.72) P4, como el rollo: nota · más */
+        return 2u;                                /* (0.72) P4, como el rollo: nota · más; (0.76) P3: la línea · copiar */
     if (pu.scr == PB_EDIT)                      /* (0.62) uno: SELECT elige el canal */
         return 1u;
     if (pu.scr == PB_PAR)
@@ -3285,6 +3286,13 @@ static void pb_line_cells(const uint8_t *st, uint32_t len, uint32_t n, int32_t x
         cv_rect(x0 + (int32_t)k * w / (int32_t)n + 1, y, (int32_t)dd * w / (int32_t)n - 2, 3, c);
     }
 }
+static uint32_t pb_line_free(void)                /* (0.76) la primera línea de bajo vacía, o PB_NFIG */
+{
+    uint32_t j = 0;
+    while (j < PB_NFIG && pb_figs[j].len)
+        j++;
+    return j;
+}
 static void pb_draw_lines(void)
 {
     char b[48];
@@ -3316,6 +3324,17 @@ static void pb_draw_lines(void)
             pb_line_cells(pb_figs[i].st, pb_figs[i].len, pb_fig_per(&pb_figs[i]), 36, 192, y - 12, 15, on ? 0xFFFFu : PB_VIOL);
         else
             pb_text(36, y, &AF_S, "vacía", PB_GRAY, bg, 'l');
+    }
+    if (pu.lcopy) {                               /* (0.76) ¿copiarla?: adónde */
+        uint32_t j = pb_line_free();
+        if (j < PB_NFIG) {
+            strcpy(b, "OCT+ la copia en la línea ");
+            pb_num(j + 1u, b + strlen(b));
+        } else
+            strcpy(b, "no hay línea libre");
+        pb_clip(8, 174, &AF_S, b, j < PB_NFIG ? PB_ACC : PB_ORNG, PB_BG, 224);
+        pb_text(8, 192, &AF_S, "después, edítala en P4", PB_GRAY, PB_BG, 'l');
+        return;
     }
     if (pu.lkill) {                               /* (0.61) ¿borrarla?: quién la usa (seguirán con el bajo sostenido) */
         strcpy(b, "OCT+ borra la línea ");
@@ -3622,6 +3641,10 @@ static void pb_arp_legend(uint32_t g, pb_slot *L)
     if (pu.apage == 2u) {                         /* (0.60) líneas: K1 la línea; (0.61) K2 borrarla (OCT+) */
         lt[0] = (char)('1' + pu.brow % PB_NFIG);
         L[0] = (pb_slot){"Línea", lt, 0};
+        if (g == 1u) {                            /* (0.76) copiarla a la primera libre */
+            L[1] = (pb_slot){"Copiar", pu.lcopy ? "sí" : "no", (uint8_t)(pb_figs[pu.brow % PB_NFIG].len ? 0 : 1)};
+            return;
+        }
         L[1] = (pb_slot){"Borrar", pu.lkill ? "sí" : "no", (uint8_t)(pb_figs[pu.brow % PB_NFIG].len ? 0 : 1)};
         L[2] = (pb_slot){"Oír", pu.lhear ? "sí" : "no", (uint8_t)(pb_figs[pu.brow % PB_NFIG].len ? 0 : 1)};   /* (0.72) */
         L[3] = (pb_slot){"Comp.", pb_figs[pu.brow % PB_NFIG].bars == 2u ? "2" : "1", 0};
@@ -3781,6 +3804,11 @@ static void pb_arp_turn(uint32_t k, int32_t d, uint32_t g)
         pb_ld_turn(k, d, g);
         return;
     }
+    if (pu.apage == 2u && g == 1u && k != 1u) {   /* (0.76) grupo 2: K2 ¿copiarla? (una vacía, no; en la toma, no) */
+        if (k == 2u)
+            pu.lcopy = (uint8_t)(d > 0 && pb_figs[pu.brow % PB_NFIG].len && !pb_bt.on);
+        return;
+    }
     if (pu.apage == 2u && k == 3u) {              /* (0.72) «Oír»: la línea en loop (una vacía, no) */
         pu.lhear = (uint8_t)(d > 0 && pb_figs[pu.brow % PB_NFIG].len);
         return;
@@ -3792,7 +3820,7 @@ static void pb_arp_turn(uint32_t k, int32_t d, uint32_t g)
     if (k == 1u && pu.apage == 2u) {              /* (0.60) la línea de bajo elegida (no durante la toma) */
         if (!pb_bt.on)
             pu.brow = (uint8_t)clamp((int32_t)pu.brow + d, 0, PB_NFIG - 1);
-        pu.lkill = 0;
+        pu.lkill = pu.lcopy = 0;
         return;
     }
     if (k == 2u && pu.apage == 2u) {              /* (0.61) ¿borrarla? (una vacía, no; durante la toma, no) */
@@ -5802,7 +5830,7 @@ static void pb_undo_do(void)
     if (pb.csel > (int)pb.song.prog[pb.sprog].n)
         pb.csel = (int8_t)pb.song.prog[pb.sprog].n;
     song.g[G_BPM] = pb.song.bpm;
-    pu.kill = pu.ckill = pu.bdup = pu.bkill = pu.lkill = 0;
+    pu.kill = pu.ckill = pu.bdup = pu.bkill = pu.lkill = pu.lcopy = 0;
     pb_num(pu_u.n, t + strlen(t));
     strcat(t, " más)");
     pb_toast(t);
@@ -6182,7 +6210,7 @@ static void pb_turn(uint32_t k, int32_t d)
         uint32_t n = pb_grp_count();
         if (n > 1u)
             pu.grps[pu.scr] = (uint8_t)((((int32_t)g + d) % (int32_t)n + (int32_t)n) % (int32_t)n);
-        pu.kill = pu.ckill = pu.bdup = pu.bkill = pu.lkill = 0;
+        pu.kill = pu.ckill = pu.bdup = pu.bkill = pu.lkill = pu.lcopy = 0;
         pl_grp_reset();
         return;
     }
@@ -6387,7 +6415,22 @@ static void pb_oct(int d)
             strcat(t, " borrada");
             pb_toast(t);
         }
-        pu.lkill = 0;
+        if (pu.lcopy && d > 0 && pb_figs[f].len && !pb_bt.on) {   /* (0.76) a la primera libre, que queda elegida */
+            uint32_t j = pb_line_free();
+            if (j >= PB_NFIG)
+                pb_toast("no hay línea libre");
+            else {
+                char t[40] = "línea ";
+                pb_undo_line(j, &pb_figs[j]);
+                pb_figs[j] = pb_figs[f];
+                pu.brow = (uint8_t)j;
+                pb_num(f + 1u, t + strlen(t));
+                strcat(t, " copiada en la ");
+                pb_num(j + 1u, t + strlen(t));
+                pb_toast(t);
+            }
+        }
+        pu.lkill = pu.lcopy = 0;
         return;
     }
     if (pu.scr == PB_SEQ) {

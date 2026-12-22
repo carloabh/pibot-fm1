@@ -1024,6 +1024,7 @@ EXPORT int32_t web_pl(uint32_t f)
     case 25: { pl_focus_t F; pl_focus(&F); return F.hit ? (int32_t)(F.hn | (uint32_t)F.hs << 8 | F.dist << 16) : -1; }
     case 26: { pl_focus_t F; pl_focus(&F); return (int32_t)F.tot; }
     case 27: return pls.lpos;
+    case 30: { uint32_t pa_, pg_, ll_; pl_ctx(&pa_, &pg_, &ll_); return (int32_t)ll_; }   /* (πbot 0.76) el largo de la vuelta que se edita, en 1/24 */
     case 28: return pls.part | pls.loop << 8 | pls.have << 16;
     case 29: return (int32_t)pl_tot();
     }

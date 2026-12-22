@@ -237,8 +237,18 @@ static void pl_dur_txt(uint32_t d, char *b)
         strcpy(b, K[d / PL_LQ]);
         return;
     }
-    pb_num((uint32_t)pl_ms((int32_t)d), b);
-    strcat(b, "ms");
+    {
+        uint32_t ms = (uint32_t)pl_ms((int32_t)d);
+        if (ms < 1000u) {
+            pb_num(ms, b);
+            strcat(b, "ms");
+        } else {                                 /* (0.76) las notas largas (hasta dos vueltas): «2.4s», que cabe */
+            pb_num((ms + 50u) / 1000u, b);
+            strcat(b, ".");
+            pb_num((ms + 50u) / 100u % 10u, b + strlen(b));
+            strcat(b, "s");
+        }
+    }
 }
 
 /* ------------------------------------------------------------ el sonido --- */
@@ -368,6 +378,9 @@ static void pl_quant(uint32_t gi)            /* loopQuant: la vuelta entera, a l
     strcat(t, "%");
     pb_toast(t);
 }
+/* (0.76) una nota del loop puede durar hasta el final de la vuelta siguiente (Carlo: «había un tope»): el apagado se
+ * programa aparte (pl_tick) y nada lo corta al cambiar de vuelta. En 1/24 de semicorchea, dentro de uint16 */
+#define PL_DMAX(llen) ((uint32_t)(2u * (llen) < 65535u ? 2u * (llen) : 65535u))
 /* loopEdit: K1 recorre (en el rollo) · nota: altura, posición, duración · más: fuerza, borrar · cuantiza (rollo) */
 static void pl_edit(uint32_t k, int32_t d, uint32_t g, uint32_t acc)
 {
@@ -421,15 +434,15 @@ static void pl_edit(uint32_t k, int32_t d, uint32_t g, uint32_t acc)
         int32_t t = (int32_t)N->t + d * (int32_t)stp;
         uint32_t i;
         N->t = (uint16_t)(t < 0 ? 0 : t > (int32_t)llen - 1 ? (int32_t)llen - 1 : t);
-        if (N->t + N->d > llen)
-            N->d = (uint16_t)(llen - N->t > 0u ? llen - N->t : 1u);
+        if (N->t + N->d > PL_DMAX(llen))         /* (0.76) puede seguir sonando en la vuelta siguiente, no más */
+            N->d = (uint16_t)(PL_DMAX(llen) - N->t);
         x = *N;
         pl_sort(A, n);
         for (i = 0; i < n; i++)
             if (!memcmp(&A[i], &x, sizeof x))
                 lu.note = (uint8_t)i;
     } else if (k == 4u) {
-        int32_t v = (int32_t)N->d + d * (int32_t)stp, mx = (int32_t)llen - N->t;
+        int32_t v = (int32_t)N->d + d * (int32_t)stp, mx = (int32_t)PL_DMAX(llen) - N->t;   /* (0.76) */
         N->d = (uint16_t)(v < 1 ? 1 : v > (mx > 1 ? mx : 1) ? (mx > 1 ? mx : 1) : v);
     }
 }
@@ -1138,6 +1151,10 @@ static void pl_draw_roll(void)
             int32_t x = x0 + (int32_t)((uint64_t)A[i].t * (uint32_t)w / llen), ww = (int32_t)((uint64_t)A[i].d * (uint32_t)w / llen);
             uint16_t nc = song ? PB_ORNG : PB_ACC;
             ww = ww < 2 ? 2 : ww;
+            if (x + ww > x0 + w) {               /* (0.76) sigue en la vuelta siguiente: hasta el borde, con una marca */
+                ww = x0 + w - x;
+                cv_rect(x0 + w - 2, PL_Y(A[i].n) - 2, 2, (rh - 1 > 2 ? rh - 1 : 2) + 4, PB_INK);
+            }
             if (i == lu.note) {
                 cv_frame(x - 1, PL_Y(A[i].n) - 1, ww + 2, (rh - 1 > 2 ? rh - 1 : 2) + 2, PB_INK);
                 cv_rect(x, PL_Y(A[i].n), ww, rh - 1 > 2 ? rh - 1 : 2, nc);

@@ -809,7 +809,9 @@
   "mantén una negra: ves qué dan las blancas": "hold a black key: see what the whites play",
   "Abierto": "Open",
   "SEL + K1 la mueve": "SEL + K1 moves it",
-  "SEQ mantenido: las teclas": "hold SEQ: the keys"
+  "SEQ mantenido: las teclas": "hold SEQ: the keys",
+  "no hay línea libre": "no free line",
+  "después, edítala en P4": "then edit it on P4"
  },
  "templates": [
   [
@@ -1247,6 +1249,14 @@
   [
    "guardada en {}: {}",
    "saved in {}: {}"
+  ],
+  [
+   "OCT+ la copia en la línea {}",
+   "OCT+ copies it to line {}"
+  ],
+  [
+   "línea {} copiada en la {}",
+   "line {} copied to {}"
   ]
  ]
 }

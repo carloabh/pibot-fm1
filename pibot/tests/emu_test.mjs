@@ -780,6 +780,19 @@ png("29b-bajo");
   check("0.61: … otra toma graba la línea 2", ex.web_pb_fig(1, 32) === len && ex.web_pb_fig(1, 0) === code(d0), `${ex.web_pb_fig(1, 32)} ${ex.web_pb_fig(1, 0)}`);
   selRec();
   check("0.61: SEL + REC deshace la toma: la línea 2 vacía otra vez; la 1 sigue", ex.web_pb_fig(1, 32) === 0 && ex.web_pb_fig(0, 32) === len);
+  { // (0.76) copiar una línea: grupo 2, K2 «Copiar» sí, OCT+: a la primera libre (la 2), que queda elegida; SEL + REC la deshace
+    turn(EN.K1, -1); ex.web_enc(0, 1); render(80);
+    const g2 = ex.web_pb_grp(), f1 = cstr(ex.web_pb_foot(1));
+    turn(EN.K2, 1); render(100);
+    check("0.76: ARP P3, grupo 2, K2 «Copiar» sí: dice adónde", g2 === 1 && f1 === "Copiar=no" && seenTexts().includes("OCT+ la copia en la línea 2"), `${g2} ${f1} · ${seenTexts().filter((x) => /OCT|copia/.test(x)).join("|")}`);
+    png("76-arp-copiar-linea");
+    tap(BB.OCTUP); render(100);
+    const same = Array.from({ length: 33 }, (_, k) => k).every((k) => ex.web_pb_fig(1, k) === ex.web_pb_fig(0, k));
+    check("0.76: OCT+ la copia en la línea 2 (igual), la elige y lo dice", same && ex.web_pb_fig(1, 32) === len && cstr(ex.web_pb_toast()) === "línea 1 copiada en la 2", cstr(ex.web_pb_toast()));
+    selRec();
+    check("0.76: SEL + REC deshace la copia: la línea 2 vacía", ex.web_pb_fig(1, 32) === 0 && ex.web_pb_fig(0, 32) === len);
+    ex.web_enc(0, 1); render(80);
+  }
   turn(EN.K1, -1);
   tap(HOMEB); render(100);
   check("0.61: (el teclado en bajo)", ex.web_pb_mel() === 2);
@@ -1811,6 +1824,16 @@ render(4000);
   check("LOOP: cada perilla, un paso de deshacer", ex.web_pl(15) === u1 + 3, `${ex.web_pl(15) - u1}`);
   selTap(PB.REC); selTap(PB.REC); selTap(PB.REC);
   check("LOOP: SEL + REC deshace las tres ediciones", JSON.stringify(notes(TOMA, 0, 0)[0]) === JSON.stringify(N0), JSON.stringify(notes(TOMA, 0, 0)[0]));
+  { // (0.76) K4 duración: hasta el final de la vuelta siguiente (antes, hasta el final de la suya: «había un tope»)
+    const L = ex.web_pl(30);
+    for (let i = 0; i < 400; i++) { ex.web_enc(EN.K4, 1); render(4); }
+    render(200);
+    const N2 = notes(TOMA, 0, 0)[0];
+    check("0.76: LOOP K4: la nota sigue sonando en la vuelta siguiente (hasta su final, no más)", L > 0 && N2[0] + N2[1] > L && N2[0] + N2[1] <= 2 * L, `vuelta ${L} · ${JSON.stringify(N2)}`);
+    png("76-loop-nota-larga");
+    selTap(PB.REC);
+    check("0.76: … y se deshace", JSON.stringify(notes(TOMA, 0, 0)[0]) === JSON.stringify(N0), JSON.stringify(notes(TOMA, 0, 0)[0]));
+  }
 
   // cuantizar la vuelta (más · K4 1/16 · OCT+) y borrar una nota
   ex.web_pl_set(2, 0); render(150); slow(EN.K1, 1); grp(2); slow(EN.K4, 1);
@@ -1925,9 +1948,9 @@ render(4000);
   check("v4.61: ENV en inglés: Attack, Decay, Sustain, Release", env.join(",") === "Attack,Decay,Sustain,Release", env.join(","));
   png("v461-env-en");
   check("v4.61: plantillas y trozos: «8 compases» → «8 bars», «Coro 2/2» → «Chorus 2/2»", tr("8 compases") === "8 bars" && tr("Coro 2/2") === "Chorus 2/2", `${tr("8 compases")} · ${tr("Coro 2/2")}`);
-  {                                                // (Port 44) los textos nuevos de OCT+, en inglés
+  {                                                // (Port 44) los textos nuevos de OCT+, en inglés ((0.76) sin «OCT+ guarda · OCT− vuelve»: el firmware ya no lo dice, y su traducción no entra)
     const want = { "OCT+ agrega": "OCT+ adds", "OCT+ borra la parte · OCT− no": "OCT+ deletes the part · OCT− no", "OCT+ copia a todas": "OCT+ copies to all",
-      "OCT+ guarda · OCT− vuelve": "OCT+ saves · OCT− back", "OCT+ empieza en blanco · OCT− vuelve": "OCT+ starts blank · OCT− back",
+      "OCT+ empieza en blanco · OCT− vuelve": "OCT+ starts blank · OCT− back",
       "OCT+ la abre · OCT− vuelve": "OCT+ opens it · OCT− back", "nueva: en blanco": "new: blank",
       "REC FIJO": "REC HOLD", "blanca: reemplaza y avanza": "white key: replaces, moves on", "blanca: reemplaza, se queda": "white key: replaces, stays" };
     const bad = Object.entries(want).filter(([es, en]) => tr(es) !== en).map(([es]) => `${es} → ${tr(es)}`);

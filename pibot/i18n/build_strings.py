@@ -210,6 +210,9 @@ add({  # (0.74) GLO teclas: qué dan las blancas con una negra apretada
 'mantén una negra: ves qué dan las blancas':'hold a black key: see what the whites play'})
 add({  # (0.75) «abierto» en SEQ; SEQ mantenido: las teclas; HOME: SEL + K1 mueve la parte
 'Abierto':'Open','SEL + K1 la mueve':'SEL + K1 moves it','SEQ mantenido: las teclas':'hold SEQ: the keys'})
+add({  # (0.76) ARP P3: copiar una línea de bajo a la primera libre
+'no hay línea libre':'no free line','después, edítala en P4':'then edit it on P4'})
+T += [['OCT+ la copia en la línea {}','OCT+ copies it to line {}'],['línea {} copiada en la {}','line {} copied to {}']]
 json.dump({'_doc':'Textos de pantalla de πbot (prototipo y firmware). El código escribe en español; se traduce al dibujar. words: texto entero (o "pantalla|texto" cuando cambia según la pantalla). templates: [español, inglés], {} = parte variable, que a su vez se traduce.',
            'words':W,'templates':T}, open(os.path.join(os.path.dirname(__file__),'strings.json'),'w'), ensure_ascii=False, indent=1)
 print(len(W), len(T))
