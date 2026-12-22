@@ -1737,6 +1737,8 @@ pegadas; la primera es la que Carlo vio en el FM-1 con la 0.78 (algo seguía son
   la canción en la pista de acordes, que después nadie apagaba. Ahora una tabla por pista (256 B de RAM, del pool).
 - **La nota del bajo se apagaba en otra pista.** Se apagaba en la pista que valía al soltarla: si entre medio el bajo
   pasaba de «With chords» (pista de acordes) a un sonido propio, quedaba sonando. Ahora cada tecla recuerda la suya.
+- El número de cada encendido (16 bits) al dar la vuelta (con un ARP rápido, cada media hora) pasaba por 0xFFFF, la
+  marca del bajo sostenido, y por 0, «de nadie»: ahora los salta (pa_nid).
 - Lo que parecía pegado y no lo era: «EP · ISOTOPE» tiene una cola de más de 6 s; se apaga sola.
 - Para las pruebas, el simulador cuenta las voces con la tecla apretada (web_pb_gated), sin confundirlas con colas.
 - Pruebas: simulador 592 (las cuatro nuevas fallan sin el arreglo); la prueba al azar, 24.000 acciones sin notas pegadas.

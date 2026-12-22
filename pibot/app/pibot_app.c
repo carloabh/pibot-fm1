@@ -421,6 +421,13 @@ static struct {
     uint32_t nq;
 } pa PB_POOL;
 #define PA_OWN(t, n) pa.own[(t) != PB_CHORD_TRK][(n) & 127u]   /* (0.80) la tabla de la pista t */
+static uint16_t pa_nid(void)                 /* (0.80) el número de un encendido: al dar la vuelta salta el 0 (de nadie)
+                                              * y 0xFFFF (el bajo sostenido) */
+{
+    if (++pa.id >= 0xFFFFu)
+        pa.id = 1;
+    return pa.id;
+}
 
 /* (0.51) los ritmos de Repite (bloque y rasgueo): una lista fija, la misma en las tres métricas, cada uno escrito para
  * su compás en semicorcheas (X fuerte, x normal, . nada; 4/4 16 o 32, 3/4 y 6/8 12 o 24). Cada golpe dura hasta el
@@ -512,7 +519,7 @@ static void pa_q(uint32_t note, uint32_t vel, uint32_t fl, uint16_t id, int32_t 
 /* una nota del ARP a t muestras, vel en %, dur muestras (0: sostenida, fl) */
 static void pa_hit(uint32_t note, int32_t t, uint32_t dur, int32_t vel, uint32_t fl)
 {
-    uint16_t id = ++pa.id;
+    uint16_t id = pa_nid();
     uint32_t v = (uint32_t)(vel < 25 ? 25 : vel > 100 ? 100 : vel) * 110u / 100u * pb_dyn / 100u;
     if (pa.nq + (dur ? 2u : 1u) > PB_AQ || note > 127u)
         return;
@@ -638,7 +645,7 @@ static void pa_fplay(uint32_t c, uint32_t vel)
 {
     uint32_t n = pb_bf_note(&pa_fk, c), v = vel * pb_dyn / 100u;   /* (0.72) la fuerza de la nota */
     pa_fnote_off();
-    pa.fid = ++pa.id;
+    pa.fid = pa_nid();
     pa.ftrk = (uint8_t)pb_btrk();
     PA_OWN(pa.ftrk, n) = pa.fid;
     trk_note_on(&trk[pa.ftrk], n, v > 127u ? 127u : v);
@@ -782,7 +789,7 @@ static void pa_key_strum(const uint8_t *ns, uint32_t n)
 {
     uint32_t j;
     for (j = 0; j < n; j++) {
-        uint16_t id = ++pa.id;
+        uint16_t id = pa_nid();
         pa_q(ns[j], PB_VEL_LIVE, PB_AQ_KEY | (j ? 0u : PB_AQ_BASS), id, (int32_t)(j * (FS * 35u / 1000u)));
     }
 }
@@ -848,7 +855,7 @@ static void pa_block(uint32_t n)
 static void pb_on(uint32_t ti, uint32_t n, uint32_t vel)
 {
     if (ti != PB_MEL_TRK && n < 128u)
-        PA_OWN(ti, n) = ++pa.id;
+        PA_OWN(ti, n) = pa_nid();
     trk_note_on(&trk[ti], n, vel);
 }
 static void pb_off(uint32_t ti, uint32_t n)
