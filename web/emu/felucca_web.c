@@ -1219,3 +1219,15 @@ EXPORT uint32_t web_screen_draws(void) { return web_draws; }
 EXPORT uint32_t web_now_ms(void) { return fm1_ms; }
 EXPORT uint32_t web_playing(void) { return song.playing; }
 EXPORT uint32_t web_sample_rate(void) { return FS; }
+/* (πbot, 0.80) las pruebas: las voces de la pista t con la tecla todavía apretada (gate), sin las que se apagan solas;
+ * en los bits 8..15, la nota de la primera. Para buscar notas pegadas sin confundirlas con una cola larga */
+EXPORT uint32_t web_pb_gated(uint32_t t)
+{
+    uint32_t i, n = 0, first = 0;
+    for (i = 0; i < NVOICE; i++)
+        if (trk[t % NTRK].v[i].active && trk[t % NTRK].v[i].gate) {
+            if (!n++)
+                first = trk[t % NTRK].v[i].note;
+        }
+    return n | first << 8;
+}

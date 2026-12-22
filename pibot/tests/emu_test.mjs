@@ -2157,6 +2157,65 @@ render(4000);
   render(100);
 }
 
+// ---- (0.80) notas pegadas (la auditoría): una negra que se suelta en otro teclado no deja el sostén ni su color;
+// una tecla del bajo no le quita la nota a la canción en la pista de acordes; la nota del bajo se apaga en su pista ----
+{
+  const PB = { HOME: 6, EDIT: 4, PLAY: 10 }, SEL = 1;
+  const gated = (t) => ex.web_pb_gated(t) & 255;
+  const toChords = () => { for (let i = 0; i < 3 && ex.web_pb_mel() !== 0; i++) tap(SEL); };
+  tap(PB.HOME); for (let i = 0; i < 5 && ex.web_pb_scr() !== 0; i++) tap(PB.HOME);
+  ex.web_pb_factory(0); render(200); toChords();
+  keyDown(WHITE[1]); render(150); const n3 = gated(0); keyUp(WHITE[1]); render(300);
+  keyDown(BLACK[9]); render(100); tap(SEL); keyUp(BLACK[9]); render(100); toChords(); render(100);
+  keyDown(WHITE[1]); render(150); keyUp(WHITE[1]); render(300);
+  check("0.80: el sostén soltado en melodía no queda prendido: el acorde se apaga al soltar", gated(0) + gated(2) === 0, `${gated(0)} ${gated(2)}`);
+  keyDown(BLACK[0]); render(100); tap(SEL); keyUp(BLACK[0]); render(100); toChords(); render(100);
+  keyDown(WHITE[1]); render(150); const n7 = gated(0); keyUp(WHITE[1]); render(300);
+  check("0.80: la 7ª soltada en melodía no queda en los acordes que siguen", n7 === n3 && gated(0) === 0, `${n3} ${n7}`);
+  ex.web_pb_factory(1); render(200);
+  while (ex.web_pb_mel() !== 2) tap(SEL);
+  ex.web_buttons(1 << SEL); render(60); ex.web_buttons(1 << SEL | 1 << 13); render(60); ex.web_buttons(1 << SEL); render(60); ex.web_buttons(0); render(60);   // bajo +1 octava: 41..67
+  {
+    // (lo encontró la prueba al azar: un simulador nuevo, esta secuencia exacta (todo cuenta, también los tiempos): en la
+    // toma de la línea de bajo, con la canción, la tecla 26 toca un sol 55 en la pista del bajo mientras la canción tiene
+    // un sol 55 en la de acordes; antes de la 0.80 ese sol quedaba pegado al detener)
+    const { instance: i2 } = await WebAssembly.instantiate(bytes, { wasi_snapshot_preview1: wasi, env: wasi });
+    const x = i2.exports; let b2 = 0, k2 = 0;
+    if (x._initialize) x._initialize(); x.web_nor_erase(); x.web_boot();
+    const r2 = (ms) => { const n = Math.round(ms * x.web_sample_rate() / 1000); for (let q = 0; q < n; q += 128) x.web_render(Math.min(128, n - q)); };
+    const B = (m) => { b2 = m; x.web_buttons(m); }, K = (m) => { k2 = m; x.web_keys(m); };
+    const hold2 = (b, ms, key) => { B(1 << b); r2(ms); if (key >= 0) { K(1 << key); r2(80); K(0); r2(60); } B(0); r2(80); };
+    r2(3000); x.web_pb_factory(1); r2(200);
+    for (let q = 0; q < 3; q++) { x.web_enc(EN.K1, -1); r2(30); }
+    x.web_enc(ALGO, -1); r2(30);
+    hold2(11, 742, 7);                                         // REC mantenido + 5ª blanca: la toma de la línea 1
+    B(1 << PB.PLAY); r2(60); B(0); r2(2959);
+    B(1 << 9); r2(60); B(0); r2(60);                           // SEQ
+    hold2(5, 487, -1);                                         // GLO mantenido: el mapa
+    K(1 << 1); r2(187); K(0); r2(40); K(1 << 26); r2(196);
+    const both = (x.web_pb_gated(0) >> 8 & 255) === 55 && (x.web_pb_gated(2) >> 8 & 255) === 55;
+    K(0); r2(240);
+    B(1 << 5); r2(60); B(0); r2(60);                           // cierra el mapa
+    B(1 << PB.PLAY); r2(60); B(0); r2(1800);
+    check("0.80: una tecla del bajo sobre la misma nota de los acordes de la canción: al detener, nada queda sonando",
+      both && (x.web_pb_gated(0) & 255) + (x.web_pb_gated(2) & 255) === 0 && !(x.web_pb_click() & 16),
+      `sol 55 en las dos pistas: ${both} · ${x.web_pb_gated(0) & 255} ${x.web_pb_gated(2) & 255}`);
+  }
+  while (ex.web_pb_mel() !== 2) tap(SEL);
+  ex.web_buttons(1 << SEL); render(60); ex.web_buttons(1 << SEL | 1 << 12); render(60); ex.web_buttons(1 << SEL); render(60); ex.web_buttons(0); render(60);
+  tap(PB.EDIT); render(100);
+  let wc = "", down = 0;
+  for (; down < 30 && !/With chords/.test(wc); down++) { turn(PRESETS, -1); wc = cstr(ex.web_pb_toast()); }
+  keyDown(WHITE[3]); render(150); const on0 = gated(0);
+  turn(PRESETS, 1); render(100); const snd = cstr(ex.web_pb_toast());
+  keyUp(WHITE[3]); render(300);
+  check("0.80: la nota del bajo con «With chords» se apaga aunque el bajo cambie de sonido (y de pista) antes de soltarla",
+    /With chords/.test(wc) && on0 === 1 && gated(0) + gated(2) === 0, `${wc} → ${snd} · ${on0} → ${gated(0)} ${gated(2)}`);
+  turn(PRESETS, down - 1); render(60);                       // el sonido del bajo, como estaba
+  tap(PB.HOME); for (let i = 0; i < 5 && ex.web_pb_scr() !== 0; i++) tap(PB.HOME);
+  toChords(); ex.web_pb_factory(0); render(200);
+}
+
 // ---- (Port 36, v4.62/v4.63) Metales y Metal FM: dos familias al final, con sus macros propias ----
 {
   const PB = { EDIT: 4, HOME: 6 };

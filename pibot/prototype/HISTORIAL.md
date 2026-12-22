@@ -1724,6 +1724,24 @@ Paso 4 de las ideas de Carlo: una página con los canales en un eje y los efecto
   cambiaron por éstas; la de las barras de SELECT (0.57) usa FX filtro, que sigue con dos grupos. Captura 68.
 - Versión 0.68.
 
+## 0.80: las notas pegadas (la auditoría)
+Carlo pidió auditar el firmware entero (2026-12-22). Una prueba al azar en el simulador (miles de toques, giros, teclas
+y PLAY, y cada 50 acciones: soltar todo, detener y ver qué sigue con la tecla apretada) encontró tres causas de notas
+pegadas; la primera es la que Carlo vio en el FM-1 con la 0.78 (algo seguía sonando hasta tocar otro acorde).
+- **El sostén (o un color) soltado en otro teclado.** Si una negra se aprieta en acordes y se suelta después de cambiar
+  de teclado (SEL a melodía, REC, EDIT), los acordes nunca se enteraban: el sostén quedaba prendido (el acorde que se
+  soltaba seguía sonando hasta el siguiente, como en el FM-1) y una 7ª, sus4 o novena seguía en todos los acordes.
+  Ahora cambiar de teclado (pb_keys_off) también suelta lo de las negras.
+- **Una nota del bajo y la misma nota de los acordes.** Quién encendió cada nota (para que la canción no corte la de
+  una tecla) se anotaba sólo por número de nota: un sol del teclado del bajo, en su pista, le quitaba el suyo al sol de
+  la canción en la pista de acordes, que después nadie apagaba. Ahora una tabla por pista (256 B de RAM, del pool).
+- **La nota del bajo se apagaba en otra pista.** Se apagaba en la pista que valía al soltarla: si entre medio el bajo
+  pasaba de «With chords» (pista de acordes) a un sonido propio, quedaba sonando. Ahora cada tecla recuerda la suya.
+- Lo que parecía pegado y no lo era: «EP · ISOTOPE» tiene una cola de más de 6 s; se apaga sola.
+- Para las pruebas, el simulador cuenta las voces con la tecla apretada (web_pb_gated), sin confundirlas con colas.
+- Pruebas: simulador 592 (las cuatro nuevas fallan sin el arreglo); la prueba al azar, 24.000 acciones sin notas pegadas.
+- Versión 0.80.
+
 ## 0.79: las teclas de la melodía siguen la escala
 Carlo, ya con la 0.78 en el FM-1 (2026-12-22): «la escala de la melodía no está acorde con la progresión de acordes
 que tengo grabada»; propuso que en las teclas de SEQ mantenido se pueda hacer que siga la escala de la sección. La causa:

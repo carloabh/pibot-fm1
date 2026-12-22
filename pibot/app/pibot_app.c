@@ -83,6 +83,8 @@ static struct {
     int8_t oct;                              /* octava de la melodía, -2..+2 */
     int8_t boct;                             /* (0.59) octava del bajo, -1..+1 (no se guarda) */
     uint8_t melnote[27];                     /* la nota que suena por tecla (0: ninguna) */
+    uint8_t meltrk[27];                      /* (0.80) y su pista: se apaga donde sonó (el bajo cambia de pista con
+                                              * «With chords»; antes se apagaba en la nueva y quedaba pegada) */
     uint8_t seq, seqnew, sprog, rec, full;   /* full: REC no pudo agregar (máximo 16 acordes); rec: 0, 1 REC, 2 FIJO, 3 TIEMPO */
     uint8_t recm;                            /* (0.55) el último modo de REC (0 = REC), el que vuelve con su toque */
     uint8_t rhold, rpick;                    /* (0.64) REC mantenido (lo pone pibot_ui.c): las blancas eligen qué grabar;
@@ -405,7 +407,9 @@ static struct {
     uint16_t holdid[32];
     uint8_t holdt[32], btrk;                 /* (Port 22) la pista de cada una; la del bajo sostenido */
     uint8_t lastnote;                        /* (pruebas) la última nota que encendió */
-    uint16_t id, own[128];                   /* cada encendido, su número; la nota es del último que la encendió */
+    uint16_t id, own[2][128];                /* cada encendido, su número; la nota es del último que la encendió.
+                                              * (0.80) Una tabla por pista (acordes; bajo aparte): un sol del bajo
+                                              * ya no le quita el suyo a un sol de los acordes (quedaba pegado) */
     uint32_t i, rnd;
     uint32_t rhits;                          /* (0.51) golpes del ritmo (el rasgueo alterna con ellos) */
     uint32_t fi;                             /* (0.60) la línea de bajo: la próxima semicorchea (0.72; eran corcheas) */
@@ -416,6 +420,7 @@ static struct {
     struct { uint8_t note, vel, fl; uint16_t id; int32_t due; } q[PB_AQ];   /* vel 0: apagar */
     uint32_t nq;
 } pa PB_POOL;
+#define PA_OWN(t, n) pa.own[(t) != PB_CHORD_TRK][(n) & 127u]   /* (0.80) la tabla de la pista t */
 
 /* (0.51) los ritmos de Repite (bloque y rasgueo): una lista fija, la misma en las tres métricas, cada uno escrito para
  * su compás en semicorcheas (X fuerte, x normal, . nada; 4/4 16 o 32, 3/4 y 6/8 12 o 24). Cada golpe dura hasta el
@@ -623,9 +628,9 @@ static const pb_bfig *pa_fig(void)           /* la línea de bajo que suena (gra
 }
 static void pa_fnote_off(void)
 {
-    if (pa.fnote && pa.own[pa.fnote] == pa.fid) {
+    if (pa.fnote && PA_OWN(pa.ftrk, pa.fnote) == pa.fid) {
         trk_note_off(&trk[pa.ftrk], pa.fnote);
-        pa.own[pa.fnote] = 0;
+        PA_OWN(pa.ftrk, pa.fnote) = 0;
     }
     pa.fnote = 0;
 }
@@ -634,8 +639,8 @@ static void pa_fplay(uint32_t c, uint32_t vel)
     uint32_t n = pb_bf_note(&pa_fk, c), v = vel * pb_dyn / 100u;   /* (0.72) la fuerza de la nota */
     pa_fnote_off();
     pa.fid = ++pa.id;
-    pa.own[n] = pa.fid;
     pa.ftrk = (uint8_t)pb_btrk();
+    PA_OWN(pa.ftrk, n) = pa.fid;
     trk_note_on(&trk[pa.ftrk], n, v > 127u ? 127u : v);
     pa.fnote = (uint8_t)n;
     pa.lastnote = (uint8_t)n;
@@ -691,13 +696,13 @@ static void pa_bass(void)
         b = pa.cur[0];
     if (b == pa.bass)
         return;
-    if (pa.bass && pa.own[pa.bass] == 0xFFFFu)
+    if (pa.bass && PA_OWN(pa.btrk, pa.bass) == 0xFFFFu)
         trk_note_off(&trk[pa.btrk], pa.bass);
     pa.bass = (uint8_t)b;
     if (b) {
         uint32_t v = 99u * pb_dyn / 100u;
-        pa.own[b] = 0xFFFFu;                 /* (el bajo: ningún apagado programado lo corta) */
         pa.btrk = (uint8_t)pb_btrk();
+        PA_OWN(pa.btrk, b) = 0xFFFFu;        /* (el bajo: ningún apagado programado lo corta) */
         trk_note_on(&trk[pa.btrk], b, v > 127u ? 127u : v);
     }
 }
@@ -710,12 +715,12 @@ static void pa_release(void)
             pa.q[k++] = pa.q[i];
     pa.nq = k;
     for (i = 0; i < pa.nhold; i++)
-        if (pa.own[pa.hold[i]] == pa.holdid[i])
+        if (PA_OWN(pa.holdt[i], pa.hold[i]) == pa.holdid[i])
             trk_note_off(&trk[pa.holdt[i]], pa.hold[i]);
     pa.nhold = 0;
-    if (pa.bass && pa.own[pa.bass] == 0xFFFFu) {
+    if (pa.bass && PA_OWN(pa.btrk, pa.bass) == 0xFFFFu) {
         trk_note_off(&trk[pa.btrk], pa.bass);
-        pa.own[pa.bass] = 0;
+        PA_OWN(pa.btrk, pa.bass) = 0;
     }
     pa.bass = 0;
     pa_fnote_off();                          /* (0.60) la nota de la línea de bajo */
@@ -821,7 +826,7 @@ static void pa_block(uint32_t n)
         }
         if (pa.q[i].vel) {
             uint32_t x = pa.q[i].note, ti = (pa.q[i].fl & PB_AQ_BASS) ? pb_btrk() : PB_CHORD_TRK;
-            pa.own[x] = pa.q[i].id;
+            PA_OWN(ti, x) = pa.q[i].id;
             trk_note_on(&trk[ti], x, pa.q[i].vel);
             pa.lastnote = (uint8_t)x;
             pb.ons++;
@@ -830,8 +835,11 @@ static void pa_block(uint32_t n)
                 pa.holdt[pa.nhold] = (uint8_t)ti;
                 pa.hold[pa.nhold++] = (uint8_t)x;
             }
-        } else if (pa.own[pa.q[i].note] == pa.q[i].id)
-            trk_note_off(&trk[(pa.q[i].fl & PB_AQ_BASS) ? pb_btrk() : PB_CHORD_TRK], pa.q[i].note);
+        } else {
+            uint32_t ti = (pa.q[i].fl & PB_AQ_BASS) ? pb_btrk() : PB_CHORD_TRK;
+            if (PA_OWN(ti, pa.q[i].note) == pa.q[i].id)
+                trk_note_off(&trk[ti], pa.q[i].note);
+        }
     }
     pa.nq = k;
 }
@@ -840,7 +848,7 @@ static void pa_block(uint32_t n)
 static void pb_on(uint32_t ti, uint32_t n, uint32_t vel)
 {
     if (ti != PB_MEL_TRK && n < 128u)
-        pa.own[n] = ++pa.id;
+        PA_OWN(ti, n) = ++pa.id;
     trk_note_on(&trk[ti], n, vel);
 }
 static void pb_off(uint32_t ti, uint32_t n)
@@ -861,7 +869,7 @@ static void pa_hear_keep(void)               /* las blancas se soltaron: el acor
             pa.q[k++] = pa.q[i];
     pa.nq = k;
     for (i = 0; i < pa.nhold; i++)
-        if (pa.own[pa.hold[i]] == pa.holdid[i])
+        if (PA_OWN(pa.holdt[i], pa.hold[i]) == pa.holdid[i])
             trk_note_off(&trk[pa.holdt[i]], pa.hold[i]);
     pa.nhold = 0;
     pb_aw = PB_AW_DEF;                        /* (sin pulso: sólo la línea) */
@@ -1333,7 +1341,7 @@ static int32_t pb_kb_note(uint32_t k)
         return t0 + 12 * (i / 5) + s;
     }
 }
-static void pb_mel_off(uint32_t k) { pb_off(pb_mel_trk(), pb.melnote[k]); }
+static void pb_mel_off(uint32_t k) { pb_off(pb.meltrk[k], pb.melnote[k]); }
 static void pb_mel_keys(uint32_t cur, uint32_t ch)
 {
     uint32_t k, j, bass = pb.mel == PB_KB_BASS;
@@ -1349,7 +1357,8 @@ static void pb_mel_keys(uint32_t cur, uint32_t ch)
                     pb.melnote[j] = 0;
                 }
             pb.melnote[k] = (uint8_t)n;
-            pb_on(pb_mel_trk(), (uint32_t)n, PB_VEL_MEL);
+            pb.meltrk[k] = (uint8_t)pb_mel_trk();
+            pb_on(pb.meltrk[k], (uint32_t)n, PB_VEL_MEL);
             if (!bass) {
                 pl_rec_on(k, (uint32_t)n);
                 pb_lfo_retrig(1);
@@ -1385,6 +1394,11 @@ static void pb_keys_off(void)
             pl_rec_off(k);
         }
     }
+    /* (0.80) y lo que dejan las negras: una negra que se suelta en otro modo no le llega a los acordes; el sostén se
+     * quedaba prendido (lo que se soltaba sonaba hasta el acorde siguiente) y un color (7, sus4…) seguía en todos */
+    pb.pedal = pb.ped_tonic = 0;
+    pb.mods = 0;
+    pb.inv = 0;
 }
 static void pb_set_mel(uint32_t on)
 {
@@ -1712,7 +1726,6 @@ static void pb_panic(void)
     pb_stop_now();
     pb_aud.on = 0;
     pb_keys_off();
-    pb.pedal = pb.ped_tonic = 0;
     pa.nq = pa.n = pa.live = pa.nhold = pa.bass = 0;   /* el ARP: nada pendiente */
     for (t = 0; t < 4u; t++)
         for (n = 0; n < 128u; n++)
