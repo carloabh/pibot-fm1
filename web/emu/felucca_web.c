@@ -415,6 +415,9 @@ static void web_frame(void)
     int32_t b = fm1_adc_read(FM1_ADC_BATT);
     if (b > 0)
         song.batt_raw = song.batt_raw ? song.batt_raw + (b - song.batt_raw) / 32 : b;
+#if PIBOT
+    pb_bat_feed(b);
+#endif
     master_poll();
     ui_cpu = (uint8_t)(song.cpu_q8 * 100u / 256u);   /* (main.c: the MENU's load, one value a frame) */
     felucca_dbg.ui_frames++;
@@ -763,6 +766,10 @@ EXPORT uint32_t web_pb_store_v7_test(void)
 EXPORT uint32_t web_pb_llen(void) { return pb.pl.llen; }   /* (πbot 0.49) el largo de la vuelta que suena */
 EXPORT uint32_t web_pb_end_stop(void) { return pb.song.end_stop; }
 EXPORT uint32_t web_pb_click(void) { return pb.metro | pb.countin << 1 | pb.cin_run << 3 | pb.playing << 4; }   /* (πbot) GLO */
+/* (πbot, 0.82) la batería: la lectura del ADC y si hay USB; lo que muestra el encabezado (-1: nada); el estimado */
+EXPORT void web_pb_bat_set(int32_t raw, uint32_t on_usb) { web_batt_adc = raw; usb.config = on_usb; usb.suspended = 0; }
+EXPORT int32_t web_pb_bat(void) { return pb_bat.on ? pb_bat.pct : -1; }
+EXPORT int32_t web_pb_bat_est(int32_t raw) { return pb_bat_pct(raw); }
 EXPORT uint32_t web_pb_gpage(void) { return pu.gpage; }
 EXPORT uint32_t web_pb_map(void) { return pu.map | (uint32_t)pu.mapc << 8; }   /* (πbot, 0.78) GLO mantenido: el mapa */
 EXPORT uint32_t web_pb_spage(void) { return pu.spage; }   /* (πbot) SAVE */

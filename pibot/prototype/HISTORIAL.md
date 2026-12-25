@@ -1724,6 +1724,18 @@ Paso 4 de las ideas de Carlo: una página con los canales en un eje y los efecto
   cambiaron por éstas; la de las barras de SELECT (0.57) usa FX filtro, que sigue con dos grupos. Captura 68.
 - Versión 0.68.
 
+## 0.82: la batería en el encabezado (pedido por Carlo)
+- **Una pila y el porcentaje**, a la derecha del encabezado, sólo cuando queda menos del 50 %; de a 5, gris, naranja
+  desde 20 % y rosado desde 10 %; al final, «<5%».
+- **Es un estimado.** El FM-1 sólo da un voltaje (ADC, canal 3). Se usan los umbrales de fábrica de sus barritas:
+  591 = 50 %, 561 = 22 %, 531 = 5 %; entre ellos, en línea recta. Falta compararlo con una descarga real.
+- El promedio de Skiff (song.batt_raw) divide enteros y al bajar se queda hasta 31 puntos arriba (media batería): πbot
+  lleva el suyo, en 1/256. Un margen de 5 % al subir, para que no parpadee en el borde.
+- Conectado por USB a un computador no se muestra: el voltaje es el de la carga.
+- Donde no cabe, cede (HOME P3, y HOME P1 sonando); en 10 % o menos, cede lo de la derecha (nunca el acorde).
+- Pruebas: simulador, con una batería de mentira (web_pb_bat_set).
+- Versión 0.82.
+
 ## 0.81: textos y avisos
 Seis arreglos chicos (2026-12-25): tres propuestas de la auditoría y tres errores de texto que aparecieron al rehacer el
 manual con los nombres en inglés.

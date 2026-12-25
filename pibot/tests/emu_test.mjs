@@ -2252,6 +2252,42 @@ render(4000);
   tap(PB.GLO); home(0); ex.web_pb_factory(0); render(200);
 }
 
+// ---- (0.82) la batería en el encabezado: sólo bajo 50 %, de a 5; no parpadea en el borde; con USB, no; en todas las
+// pantallas cabe o cede; la mascota no la pisa ----
+{
+  const PB = { FX: 0, ENV: 2, LFO: 3, EDIT: 4, GLO: 5, HOME: 6, SAVE: 7, ARP: 8, SEQ: 9 };
+  const to = (raw, usb = 0, ms = 40000) => { ex.web_pb_bat_set(raw, usb); render(ms); return ex.web_pb_bat(); };
+  const shown = () => seenTexts().filter((x) => /^<?\d+%$/.test(x) && !x.startsWith("100"));
+  tap(PB.HOME); for (let i = 0; i < 5 && ex.web_pb_scr() !== 0; i++) tap(PB.HOME);
+  const est = []; for (let r = 480; r < 680; r++) est.push(ex.web_pb_bat_est(r));
+  check("0.82: el estimado sube con el voltaje, de 0 a 100, sin saltos", est.every((v, i) => !i || (v >= est[i - 1] && v - est[i - 1] <= 3)) && est[0] === 0 && est.at(-1) === 100 && ex.web_pb_bat_est(591) === 50);
+  check("0.82: batería llena: no se muestra", to(630) === -1 && shown().length === 0, shown().join());
+  check("0.82: justo en 50 %: tampoco", to(592) === -1, `${ex.web_pb_bat()}`);
+  check("0.82: bajo 50 %: «45%» en el encabezado", to(588) === 45 && shown().includes("45%"), `${ex.web_pb_bat()} ${shown()}`);
+  png("82-bateria-45");
+  { let ch = 0, l = ex.web_pb_bat(); for (let i = 0; i < 400; i++) { ex.web_pb_bat_set(590 + (i % 2 ? 6 : -5), 0); render(50); if (ex.web_pb_bat() !== l) ch++, l = ex.web_pb_bat(); }
+    check("0.82: lectura con ruido en el borde: no parpadea", ch === 0, `${ch} cambios`); }
+  check("0.82: baja lento de a 1: no se queda arriba (el filtro de Skiff, hasta 31 puntos)", (() => { for (let r = 588; r > 561; r--) to(r, 0, 1500); return to(561, 0, 20000); })() === 20, `${ex.web_pb_bat()}`);
+  png("82-bateria-20");
+  const over = [];
+  for (const [nm, b] of Object.entries(PB)) for (let k = 0; k < 6; k++) {
+    tap(b); render(1600);
+    if (!seenTexts().includes("20%")) over.push(`${nm}${k}`);
+  }
+  check("0.82: a la vista en casi todas las pantallas (cede sólo donde no cabe)", over.length <= 4, over.join(" "));
+  tap(PB.HOME); for (let i = 0; i < 5 && ex.web_pb_scr() !== 0; i++) tap(PB.HOME);
+  tap(B.PLAY); render(1500); png("82-bateria-tocando");
+  check("0.82: sonando: el acorde, la vuelta o la batería, sin encimarse", seenTexts().some((x) => /^[A-G]/.test(x)));
+  tap(B.PLAY); render(600);
+  tap(PB.SEQ); recPick(2); keyDown(WHITE[0]); render(200);
+  check("0.82: grabando en SEQ con un acorde apretado: el acorde y la batería", seenTexts().includes("20%") && seenTexts().includes("REC HOLD"), seenTexts().slice(0, 8).join("|"));
+  keyUp(WHITE[0]); render(100); tap(RECB); tap(PB.HOME); ex.web_pb_factory(0); render(300);
+  check("0.82: casi vacía: «<5%»", to(505) === 0 && shown().includes("<5%"), `${ex.web_pb_bat()} ${shown()}`);
+  png("82-bateria-vacia");
+  check("0.82: conectado al computador: no se muestra", to(505, 1, 200) === -1 && shown().length === 0);
+  check("0.82: cargada y desconectada: tampoco", to(630, 1) === -1 && to(630, 0) === -1);
+}
+
 // ---- (Port 36, v4.62/v4.63) Metales y Metal FM: dos familias al final, con sus macros propias ----
 {
   const PB = { EDIT: 4, HOME: 6 };

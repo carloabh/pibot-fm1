@@ -151,4 +151,5 @@ scene("52-save-canciones 53-save-guardada", (e) => {
 scene("54-save-plantillas", (e) => { e.tap(SAVE); e.tap(SAVE); e.turn(K1, 1); e.calm(); e.shot("54-save-plantillas"); });
 scene("55-aviso", (e) => { e.sel(SEQ); e.wait(100); e.shot("55-aviso"); });
 scene("78-glo-mapa", (e) => { e.hold(GLO); e.wait(500); e.hold(); e.tap(SEQ); e.wait(200); e.shot("78-glo-mapa"); });
+scene("82-bateria", (e) => { e.ex.web_pb_bat_set(588, 0); e.wait(30000); e.shot("82-bateria"); });
 process.exitCode = bad ? 1 : 0;

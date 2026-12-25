@@ -894,6 +894,63 @@ static int pb_now_chord(char *b)
 }
 
 static int pb_unsaved(void);                             /* pibot_store.c */
+/* (0.82) la batería, en el encabezado, sólo bajo 50 %. El FM-1 no la mide en porcentaje: hay un voltaje (ADC, 10 bits), y
+ * los umbrales de fábrica de sus barritas (531 / 561 / 591). El porcentaje se estima de ahí (591 = 50 %), de a 5. Con el
+ * USB de un computador no se muestra: el voltaje es el de la carga.
+ * Filtro propio, en 1/256: el de Skiff (song.batt_raw) divide enteros y se queda hasta 31 puntos arriba al bajar */
+static struct { int32_t acc; uint8_t pct, on; } pb_bat;   /* pct: lo que se muestra (0, 5 … 45), si on */
+static int32_t pb_bat_pct(int32_t raw)
+{
+    static const int16_t R[7] = {515, 531, 546, 561, 576, 591, 640};
+    static const uint8_t P[7] = {0, 5, 12, 22, 35, 50, 100};
+    uint32_t i;
+    if (raw <= R[0])
+        return 0;
+    for (i = 1; i < 7u; i++)
+        if (raw < R[i])
+            return P[i - 1u] + (raw - R[i - 1u]) * (P[i] - P[i - 1u]) / (R[i] - R[i - 1u]);
+    return 100;
+}
+static void pb_bat_feed(int32_t b)                       /* cada pasada del bucle (main.c), con la lectura del ADC */
+{
+    int32_t p;
+    if (b <= 0)
+        return;
+    pb_bat.acc = pb_bat.acc ? pb_bat.acc + (b * 256 - pb_bat.acc) / 256 : b * 256;
+    if (usb.config && !usb.suspended) {
+        pb_bat.on = 0;
+        return;
+    }
+    p = pb_bat_pct(pb_bat.acc >> 8);
+    if (p >= (pb_bat.on ? 55 : 50))                      /* (al subir, un margen: que no parpadee en el borde) */
+        pb_bat.on = 0;
+    else if (!pb_bat.on || p < pb_bat.pct || p >= pb_bat.pct + 8) {
+        pb_bat.pct = (uint8_t)(p >= 50 ? 45 : p / 5 * 5);
+        pb_bat.on = 1;
+    }
+}
+static int32_t pb_bat_text(char *t)                      /* «45%» («<5%» al final) y su ancho con la pila; 0: no se muestra */
+{
+    if (!pb_bat.on)
+        return 0;
+    strcpy(t, "<5");
+    if (pb_bat.pct)
+        pb_num(pb_bat.pct, t);
+    strcat(t, "%");
+    return pb_w(&AF_S, t) + 9 + 8;                       /* la pila (6 px y 3 de aire) y el aire de la izquierda */
+}
+static uint16_t pb_bat_col(void) { return pb_bat.pct <= 10u ? PB_PINK : pb_bat.pct <= 20u ? PB_ORNG : PB_GRAY; }
+static void pb_bat_draw(const char *t, int32_t w)        /* hasta x = 218: la pila de pie, llena según el nivel, y el número */
+{
+    uint16_t c = pb_bat_col();
+    int32_t x = 218 - w + 8, h = (pb_bat.pct * 8 + 50) / 100;
+    cv_rect(x + 2, 4, 2, 1, c);
+    cv_rect(x, 5, 6, 10, c);
+    cv_rect(x + 1, 6, 4, 8, PB_BG);
+    if (h > 0)
+        cv_rect(x + 1, 14 - h, 4, h, c);
+    pb_text(218, 14, &AF_S, t, c, PB_BG, 'r');
+}
 static void pb_head(const char *name, const char *ctx, const char *right, uint16_t rc)
 {
     int32_t x = 8 + pb_text(8, 14, &AF_M, name, PB_INK, PB_BG, 'l') + 6, rw = right ? pb_w(&AF_S, right) + 8 : 0;
@@ -941,6 +998,23 @@ static void pb_head(const char *name, const char *ctx, const char *right, uint16
         pb_text(x - 2 + w / 2, 14, &AF_S, tg, 0xFFFFu, tc, 'c');
         x += w + 4;
     }
+    /* (0.82) la batería va a la derecha de todo (E: hasta dónde llega lo demás). Si no cabe con el acorde o con lo de la
+     * derecha, cede ella; en 10 % o menos, cede lo de la derecha */
+    char bt[8];
+    int32_t bw = pb_bat_text(bt), E;
+    if (right && chw && 218 - rw - chw < x)              /* (lo de la derecha no cabe con el acorde ni sin batería) */
+        rw = 0, right = 0;
+    if (bw && right && 218 - bw - rw - chw < x) {
+        if (pb_bat.pct <= 10u)
+            rw = 0, right = 0;
+        else
+            bw = 0;
+    }
+    if (bw && 218 - bw - chw < x)
+        bw = 0;
+    E = 218 - bw;
+    if (bw)
+        pb_bat_draw(bt, bw);
     pu.pet_x0 = (int16_t)(x + 2);                       /* (la mascota camina de aquí a la derecha) */
     const char *const *nm = 0;
     uint32_t nn = 0, cur = 0;
@@ -949,9 +1023,9 @@ static void pb_head(const char *name, const char *ctx, const char *right, uint16
         int32_t tw = (int32_t)(nn - 1u) * pb_w(&AF_S, " · ");
         for (i = 0; i < nn; i++)
             tw += pb_w(i == cur ? &AF_M : &AF_S, nm[i]);
-        if (x + tw > 218) {                              /* no cabe (con REC o MELODÍA): sólo la actual; (0.59) si tampoco */
+        if (x + tw > E) {                              /* no cabe (con REC o MELODÍA): sólo la actual; (0.59) si tampoco */
             int32_t cw = pb_w(&AF_M, nm[cur]);           /* cabe entera (la etiqueta del teclado y un silencio), nada: */
-            if (cw <= 218 - x) {                         /* ya está «P1/4» */
+            if (cw <= E - x) {                         /* ya está «P1/4» */
                 pb_text(x, 14, &AF_M, nm[cur], PB_INK, PB_BG, 'l');
                 x += cw;                                 /* (Port 29: la mascota pasa por detrás de ella también) */
             }
@@ -964,10 +1038,10 @@ static void pb_head(const char *name, const char *ctx, const char *right, uint16
         pu.pet_hide[0][0] = pu.pet_x0;
         pu.pet_hide[0][1] = (int16_t)(x + 1);
     } else {
-        if (chw && 218 - rw - chw < x)            /* no cabe con lo de la derecha: el acorde manda */
+        if (chw && E - rw - chw < x)            /* no cabe con lo de la derecha: el acorde manda */
             rw = 0, right = 0;
         if (ctx) {
-            int32_t cw = pb_w(&AF_S, ctx), room = 218 - x - rw - chw;
+            int32_t cw = pb_w(&AF_S, ctx), room = E - x - rw - chw;
             if (room > 0) {
                 pb_clip(x, 14, &AF_S, ctx, PB_GRAY, PB_BG, room);
                 pu.pet_hide[0][0] = (int16_t)(x - 1);
@@ -975,17 +1049,22 @@ static void pb_head(const char *name, const char *ctx, const char *right, uint16
             }
         }
         if (right) {
-            pb_text(218, 14, &AF_S, right, rc, PB_BG, 'r');
-            pu.pet_hide[1][0] = (int16_t)(218 - rw + 7);
+            pb_text(E, 14, &AF_S, right, rc, PB_BG, 'r');
+            pu.pet_hide[1][0] = (int16_t)(E - rw + 7);
             pu.pet_hide[1][1] = 219;
         }
         if (chw) {
-            int32_t cx = 218 - rw - chw + 8;
-            pb_clip(cx, 14, &AF_M, chn, PB_ACC, PB_BG, 218 - rw - cx);
+            int32_t cx = E - rw - chw + 8;
+            pb_clip(cx, 14, &AF_M, chn, PB_ACC, PB_BG, E - rw - cx);
             pu.pet_hide[1][0] = (int16_t)(cx - 1);
             if (!right)
                 pu.pet_hide[1][1] = 219;
         }
+    }
+    if (bw) {                                            /* (la mascota pasa por detrás de la batería también) */
+        if (!pu.pet_hide[1][1])
+            pu.pet_hide[1][0] = (int16_t)(E + 7);
+        pu.pet_hide[1][1] = 219;
     }
     cv_rect(0, 19, 240, 1, PB_BAR);
 }
@@ -5756,6 +5835,7 @@ static uint32_t pb_signature(void)
     if (pu.scr == PB_GLO && pu.gpage == 2u)       /* (0.53) teclas: lo apretado se ilumina */
         PB_MIX(pb.prev);
     PB_MIX(pb_hot(PB_HOT_SELECT));
+    PB_MIX(pb_bat.on ? pb_bat.pct + 1u : 0u);             /* (0.82) la batería */
     if (pu.scr == PB_LOOP)                                /* (Port 30) */
         PB_MIX(pl_sig());
     if ((int32_t)(pu.toast_until - fm1_ms) > 0)

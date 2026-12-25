@@ -331,6 +331,9 @@ static void fm1_main(void)
             int32_t b = fm1_adc_read(FM1_ADC_BATT);     /* battery: slow IIR */
             if (b > 0)
                 song.batt_raw = song.batt_raw ? song.batt_raw + (b - song.batt_raw) / 32 : b;
+#if PIBOT
+            pb_bat_feed(b);                             /* (πbot) su porcentaje, en el encabezado (pibot_ui.c) */
+#endif
             master_poll();
             ui_cpu = (uint8_t)(song.cpu_q8 * 100u / 256u);   /* (the MENU's load: one value a frame) */
             CAST(cast_frame(b));                        /* (Skiff Studio: a frame starts, with the readings it took) */

@@ -1,8 +1,8 @@
-# πbot 0.81: manual de uso
+# πbot 0.82: manual de uso
 
 πbot es un firmware para el M-VAVE FM-1, hecho sobre Skiff, para **capturar ideas musicales**: una progresión de
 acordes armada por secciones, con batería, bajo y una melodía encima. Este manual describe cómo funciona la versión
-0.81, pantalla por pantalla.
+0.82, pantalla por pantalla.
 
 El aparato muestra todo en inglés. En este manual, los nombres en **negrita** son los que se ven en la pantalla, con su
 explicación en español al lado.
@@ -97,11 +97,16 @@ Tres reglas valen en todo el firmware:
 - la etiqueta de **REC** cuando se graba (REC, REC HOLD, REC TIME, REC BASS);
 - el nombre de la página, de la canción o de lo que se edita;
 - a la derecha, el **tempo** o, mientras suena, el **acorde que suena** («G7», «Dm7») y la vuelta («pass 1/2»);
+- la **batería**, solo cuando queda menos del 50 %: una pila y el porcentaje, de a 5 (gris; naranja desde 20 %, rosado
+  desde 10 %). Es un cálculo aproximado a partir del voltaje. No sale con el FM-1 conectado por USB a un computador, ni
+  donde no cabe (por ejemplo, mientras suena la canción en HOME, el acorde y la vuelta ocupan su lugar);
 - la **mascota** πbot: duerme si no se toca nada y baila cuando suena la canción.
 
 **El pie** (abajo): K1–K4 con su nombre y su valor. La perilla que se acaba de girar se ilumina en verde. Un
 **candado** marca la que no se puede usar ahí (por ejemplo, una parte fijada). Las barritas sobre el pie son los
 grupos de SELECT: la verde es el activo.
+
+![La batería al 45 %](manual/82-bateria.png)
 
 **Los avisos:** una línea gris sobre el pie, que dura menos de dos segundos.
 
@@ -784,7 +789,7 @@ Además:
 - El FM-1 no tiene sensibilidad: todas las teclas suenan igual de fuerte. La fuerza de las notas del loop y de las
   líneas de bajo se ajusta después, con perilla.
 - La batería toca solo lo escrito (estilos, variaciones, energías); no hay editor de pasos.
-- En la memoria del firmware quedan unos 23 KB libres (0.81) para funciones nuevas.
+- En la memoria del firmware quedan unos 23 KB libres (0.82) para funciones nuevas.
 
 ---
 
