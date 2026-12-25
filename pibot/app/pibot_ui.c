@@ -1011,7 +1011,8 @@ static void pb_head(const char *name, const char *ctx, const char *right, uint16
      * derecha, cede ella; en 10 % o menos, cede lo de la derecha */
     char bt[8];
     int32_t bw = pb_bat_text(bt), E;
-    if (right && 218 - (rw - 8) - chw < x)              /* (lo de la derecha no cabe con el acorde ni sin batería) */
+    if (right && (218 - (rw - 8) - chw < x || (bw && chw && 218 - rw - chw < x)))   /* (lo de la derecha no cabe ni sin
+                                                          * batería; o, con el acorde, cabe justo: antes la batería) */
         rw = 0, right = 0;
     if (bw && right && 218 - bw - rw - chw < x) {
         if (pb_bat.pct <= 10u)
