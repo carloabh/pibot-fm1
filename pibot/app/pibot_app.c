@@ -43,7 +43,13 @@ static const uint8_t PB_BLACK_NOTE[11] = {1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25
 /* negras: 7, 9, sus4, inv1, inv2, 6/9, #11, sus2, abierto, sostén, prestado */
 static const uint16_t PB_BLACK_MOD[11] = {PV_MOD_SEV, PV_MOD_NINE, PV_MOD_SUS, 0, 0, PV_MOD_SIX, PV_MOD_ELEV,
                                           PV_MOD_SUS2, PV_MOD_OPEN, PV_MOD_PED, PV_MOD_PAR};
+#define PB_OPEN_KEY 8
 #define PB_PEDAL_KEY 9
+/* (0.83) abierto y sostén, con un toque, quedan puestos (pb.lat); otro toque los quita. Un toque: soltada antes de
+ * PB_TAP_MS y sin que ninguna blanca se apretara ni se soltara entre medio. Si no, como siempre: mientras se aprieta */
+#define PB_LAT_OPEN 1u
+#define PB_LAT_SUS 2u
+#define PB_TAP_MS 330u
 static const uint8_t PB_GM[PV_NDV] = {36, 38, 42, 46, 51, 39, 41, 45, 49};   /* bombo caja hh abierto ride aro tom tom platillo */
 
 typedef struct {
@@ -65,6 +71,9 @@ static struct {
     uint16_t mods;
     int8_t inv;                              /* de las negras 4 y 5 apretadas: 1, 2, las dos 3 (pb_recalc_mods) */
     uint8_t pedal;
+    uint8_t lat, lat_used, lat_toast, lat_play;   /* (0.83) puestos (PB_LAT_*); los que se usaron con una blanca desde que
+                                              * se apretaron; el aviso (PB_LAT_* | 4 si se puso); si sonaba la canción */
+    uint32_t lat_t[2];                       /* desde cuándo se aprieta cada una (fm1_ms) */
     /* (Port 21) el teclado en la práctica: la blanca suena PB_GRACE después (las negras que llegan en ese rato entran
      * en el acorde); una negra soltada cambia el acorde PB_RGRACE después (si la blanca se suelta antes, el acorde
      * termina como estaba, sin notas fantasma) */
@@ -1040,7 +1049,7 @@ static void pb_release_sustained(void)
 static void pb_recalc_mods(uint32_t cur)
 {
     uint32_t k, inv = 0;
-    pb.mods = 0;
+    pb.mods = pb.lat & PB_LAT_OPEN ? PV_MOD_OPEN : 0;   /* (0.83) */
     for (k = 0; k < 27u; k++)
         if (((cur >> k) & 1u) && pb.kind[k] == 'b') {
             uint32_t i = (uint32_t)pb.idx[k];
@@ -1070,9 +1079,25 @@ static void pb_fire(void)                    /* la blanca que esperaba su gracia
     pb_rec_write(&pb.held[k]);
 }
 
+static void pb_lat_down(uint32_t i)          /* (0.83) la negra i (abierto o sostén) se aprieta */
+{
+    uint32_t q = i == PB_PEDAL_KEY;
+    pb.lat_t[q] = fm1_ms;
+    pb.lat_used &= (uint8_t)~(1u << q);
+}
+static void pb_lat_up(uint32_t i)            /* ... se suelta: si fue un toque, se pone o se quita */
+{
+    uint32_t q = i == PB_PEDAL_KEY, m = 1u << q;
+    if ((pb.lat_used & m) || fm1_ms - pb.lat_t[q] >= PB_TAP_MS)
+        return;
+    pb.lat ^= (uint8_t)m;
+    pb.lat_toast = (uint8_t)(m | (pb.lat & m ? 4u : 0u));
+}
 static void pb_key_down(uint32_t k, uint32_t cur)
 {
     uint32_t i = (uint32_t)pb.idx[k], j;
+    if (pb.kind[k] == 'b' && (i == PB_OPEN_KEY || i == PB_PEDAL_KEY))
+        pb_lat_down(i);
     if (pb.kind[k] == 'b') {
         pb.rgrace = 0;                       /* lo que esperaba al soltar otra negra entra ahora, con ésta */
         if (i == PB_PEDAL_KEY) {             /* el sostén sostiene; con SEL, además deja el bajo en la tónica */
@@ -1080,6 +1105,7 @@ static void pb_key_down(uint32_t k, uint32_t cur)
             if (pb.shift) {
                 pb.shift_used = 1;
                 pb.ped_tonic = 1;
+                pb.lat_used |= PB_LAT_SUS;   /* (0.83) SEL + sostén no es un toque */
                 pb.ped_toast = 1;
                 pb_recalc_mods(cur);
                 pb_revoice(0);
@@ -1090,6 +1116,7 @@ static void pb_key_down(uint32_t k, uint32_t cur)
         pb_revoice(0);                       /* con una blanca sonando, el modificador la cambia en el acto */
         return;
     }
+    pb.lat_used = PB_LAT_OPEN | PB_LAT_SUS;
     if (pb.gpend && pb.gk != k)              /* dos blancas en la misma gracia: suena la primera y la reemplaza ésta */
         pb_fire();
     if (pb.held[k].on)
@@ -1109,13 +1136,17 @@ static void pb_key_up(uint32_t k, uint32_t cur)
 {
     uint32_t i = (uint32_t)pb.idx[k];
     if (pb.kind[k] == 'b') {
+        if (i == PB_OPEN_KEY || i == PB_PEDAL_KEY)
+            pb_lat_up(i);
         if (i == PB_PEDAL_KEY) {
-            pb.pedal = 0;
+            pb.pedal = (pb.lat & PB_LAT_SUS) != 0u;
             if (pb.ped_tonic) {
                 pb.ped_tonic = 0;
                 pb_recalc_mods(cur);
             }
             pb_revoice(1);
+            if (pb.pedal)                    /* (0.83) puesto: lo sostenido sigue */
+                return;
             pb_release_sustained();
             return;
         }
@@ -1123,6 +1154,7 @@ static void pb_key_up(uint32_t k, uint32_t cur)
         pb.rgrace = PB_RGRACE;               /* el cambio, en un momento: si la blanca se suelta antes, no hay cambio */
         return;
     }
+    pb.lat_used = PB_LAT_OPEN | PB_LAT_SUS;
     if (pb.gpend && pb.gk == k)              /* un toque más corto que la gracia: suena igual */
         pb_fire();
     pb.held[k].rec = -1;
@@ -1152,6 +1184,11 @@ static void pb_key_back(void)
 /* (Port 21) los tiempos de gracia, por bloque de audio */
 static void pb_keys_time(uint32_t n)
 {
+    if (pb.lat_play != pb.playing) {         /* (0.83) con el sostén puesto, PLAY y STOP cortan el acorde que quedó */
+        pb.lat_play = pb.playing;
+        if (pb.lat & PB_LAT_SUS)
+            pb_release_sustained();
+    }
     if (pb.gpend) {
         if (pb.grace > n)
             pb.grace -= n;
@@ -1404,7 +1441,9 @@ static void pb_keys_off(void)
     /* (0.80) y lo que dejan las negras: una negra que se suelta en otro modo no le llega a los acordes; el sostén se
      * quedaba prendido (lo que se soltaba sonaba hasta el acorde siguiente) y un color (7, sus4…) seguía en todos */
     pb.pedal = pb.ped_tonic = 0;
-    pb.mods = 0;
+    pb.lat &= (uint8_t)~PB_LAT_SUS;          /* (0.83) el sostén puesto se quita; abierto queda (no suena solo) */
+    pb.lat_used = PB_LAT_OPEN | PB_LAT_SUS;  /* (una negra que siga apretada ya no es un toque) */
+    pb.mods = pb.lat & PB_LAT_OPEN ? PV_MOD_OPEN : 0;
     pb.inv = 0;
 }
 static void pb_set_mel(uint32_t on)

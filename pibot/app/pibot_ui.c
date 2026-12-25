@@ -988,6 +988,15 @@ static void pb_head(const char *name, const char *ctx, const char *right, uint16
             x += w + 4;
             tg = i ? 0 : pb_head_tag(&tc);
         }
+        if (pb.lat && !pb.mel) {                         /* (0.83) abierto y sostén puestos; con otra etiqueta, la letra */
+            uint32_t sh = pb.mix || pb_head_tag(&tc);
+            static const char *const LT[2][3] = {{"OPEN", "SUST", "OPEN·SUST"}, {"O", "S", "O·S"}};
+            tg = LT[sh][(pb.lat - 1u) % 3u];
+            w = pb_w(&AF_S, tg) + 8;
+            cv_rect(x - 2, 4, w, 13, PB_ACC);
+            pb_text(x - 2 + w / 2, 14, &AF_S, tg, PB_DARK, PB_ACC, 'c');
+            x += w + 4;
+        }
     }
     pu.pet_hide[0][0] = pu.pet_hide[0][1] = pu.pet_hide[1][0] = pu.pet_hide[1][1] = 0;
     if (pb.mix) {                                        /* algo silenciado (SEL + SEQ): siempre a la vista */
@@ -1002,7 +1011,7 @@ static void pb_head(const char *name, const char *ctx, const char *right, uint16
      * derecha, cede ella; en 10 % o menos, cede lo de la derecha */
     char bt[8];
     int32_t bw = pb_bat_text(bt), E;
-    if (right && chw && 218 - rw - chw < x)              /* (lo de la derecha no cabe con el acorde ni sin batería) */
+    if (right && 218 - (rw - 8) - chw < x)              /* (lo de la derecha no cabe con el acorde ni sin batería) */
         rw = 0, right = 0;
     if (bw && right && 218 - bw - rw - chw < x) {
         if (pb_bat.pct <= 10u)
@@ -2150,6 +2159,8 @@ static void pb_draw_keys(void)
     for (i = 0; i < 11u; i++) {                   /* las negras, en el borde de la blanca que sigue; arriba, su nombre */
         uint32_t nt = PB_BLACK_NOTE[i], j = 0, on = (pb.prev >> nt) & 1u, up;
         int32_t x, y, l, w;
+        if ((i == PB_OPEN_KEY && (pb.lat & PB_LAT_OPEN)) || (i == PB_PEDAL_KEY && (pb.lat & PB_LAT_SUS)))
+            on = 1;                               /* (0.83) puesta con un toque */
         while (j < 15u && PB_WHITE_NOTE[j] != nt + 1u)
             j++;
         x = 8 + (int32_t)(j % 8u) * 28;
@@ -2165,6 +2176,7 @@ static void pb_draw_keys(void)
     /* (0.74) qué hace una negra se ve apretándola: las blancas dicen qué dan con ella. «prestado», además, lo dice */
     pb_hint(pb.mods & PV_MOD_PAR ? (pv_parallel_mode(K.mode) == PV_MINOR ? "borrowed: the degrees of the minor mode"
                                                                           : "borrowed: the degrees of the major mode")
+            : pb.lat ? "open, sustain: tap again to turn off"
             : pb.mods ? "GLO again: next page" : "hold a black key: see what the whites play", PB_GRAY);
 }
 static void pb_draw_glo(void)
@@ -5584,7 +5596,7 @@ static const char *const PB_MAP_TXT[PB_MAP_N + 1u][2] = {
     {"Plays from the chosen part; in SEQ,", "the section alone \xC2\xB7 SEL + PLAY: panic."},
     {"Tap: records where you are. Hold: pick", "what to record \xC2\xB7 SEL + REC: undo."},
     {"Each white key: a chord of the key", "(I ii iii IV V vi vii, and on up)."},
-    {"With a white key: the chord's color", "(7, 9, sus4, inversions, sustain\xE2\x80\xA6)."},
+    {"With a white key: the chord's color.", "Open and sustain: a tap leaves them on."},
     {"Press or turn any control to see", "what it does \xC2\xB7 K1: all \xC2\xB7 GLO closes."}};
 static const int16_t PB_MAP_KNOB[8][3] = {{105, 100, 24}, {215, 100, 24}, {105, 205, 24}, {215, 205, 24},
                                          {610, 100, 22}, {714, 100, 22}, {818, 100, 22}, {922, 100, 22}};
@@ -5835,6 +5847,7 @@ static uint32_t pb_signature(void)
     if (pu.scr == PB_GLO && pu.gpage == 2u)       /* (0.53) teclas: lo apretado se ilumina */
         PB_MIX(pb.prev);
     PB_MIX(pb_hot(PB_HOT_SELECT));
+    PB_MIX(pb.lat);                                       /* (0.83) */
     PB_MIX(pb_bat.on ? pb_bat.pct + 1u : 0u);             /* (0.82) la batería */
     if (pu.scr == PB_LOOP)                                /* (Port 30) */
         PB_MIX(pl_sig());
@@ -6925,6 +6938,12 @@ static void pibot_input(void)
             pb_toast(pb.mel == PB_KB_BASS ? "keyboard: bass" : pb.mel ? (off ? "keyboard: melody · REC off" : "keyboard: melody")
                      : "keyboard: chords");
         }
+    }
+    if (pb.lat_toast) {                           /* (0.83) abierto o sostén, puesto o quitado con un toque */
+        uint32_t q = pb.lat_toast;
+        pb.lat_toast = 0;
+        pb_toast(q & PB_LAT_OPEN ? (q & 4u ? "open: on · tap again: off" : "open: off")
+                 : q & 4u ? "sustain: on · tap again: off" : "sustain: off");
     }
     if (pb.ped_toast) {
         pb.ped_toast = 0;

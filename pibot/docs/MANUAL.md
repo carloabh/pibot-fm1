@@ -1,8 +1,8 @@
-# πbot 0.82: manual de uso
+# πbot 0.83: manual de uso
 
 πbot es un firmware para el M-VAVE FM-1, hecho sobre Skiff, para **capturar ideas musicales**: una progresión de
 acordes armada por secciones, con batería, bajo y una melodía encima. Este manual describe cómo funciona la versión
-0.82, pantalla por pantalla.
+0.83, pantalla por pantalla.
 
 El aparato muestra todo en inglés. En este manual, los nombres en **negrita** son los que se ven en la pantalla, con su
 explicación en español al lado.
@@ -150,6 +150,14 @@ lo dice siempre, y la luz de SEL queda encendida en melodía y bajo.
   - **sustain** mantiene el acorde al soltar la blanca, hasta soltar la negra;
   - **borrowed** toma el acorde del mismo grado en el modo paralelo (ver la tabla de abajo);
   - una negra sola no suena.
+- **Open y sustain se pueden dejar puestas:** un **toque corto** (sin tocar blancas) la activa y otro la quita; un aviso
+  lo dice y arriba queda la etiqueta **OPEN**, **SUST** u **OPEN·SUST** (mientras se graba, solo la letra). Mantenidas
+  mientras se toca una blanca funcionan como las demás negras.
+  - Con **open** puesta, todos los acordes salen abiertos, también los que se graban con REC.
+  - Con **sustain** puesta, cada acorde sigue sonando hasta el siguiente. Se corta con otro toque, con PLAY o STOP, o con
+    SEL + PLAY (que además la quita). Pasar a melodía o bajo también la quita; open queda para cuando se vuelva a acordes.
+
+    ![Open y sustain puestas](manual/83-open-sustain.png)
 - **Un acorde a la vez:** manda la última blanca apretada. Al pasar de una blanca a otra sin soltar, el acorde cambia
   sin hueco. Al soltar la nueva, vuelve el de la que sigue apretada.
 - Una negra que llega después de la blanca cambia el acorde en el acto: solo entran o salen las notas que cambian.
@@ -789,7 +797,7 @@ Además:
 - El FM-1 no tiene sensibilidad: todas las teclas suenan igual de fuerte. La fuerza de las notas del loop y de las
   líneas de bajo se ajusta después, con perilla.
 - La batería toca solo lo escrito (estilos, variaciones, energías); no hay editor de pasos.
-- En la memoria del firmware quedan unos 23 KB libres (0.82) para funciones nuevas.
+- En la memoria del firmware quedan unos 23 KB libres (0.83) para funciones nuevas.
 
 ---
 
@@ -798,6 +806,7 @@ Además:
 | Quiero… | Cómo |
 |---|---|
 | Tocar acordes | Teclado en CHORDS: blanca = grado, negra = color. |
+| Que los acordes sigan sonando sin mantener nada | Un toque en sustain; otro toque lo quita. |
 | Tocar melodía o bajo | SEL (toque) hasta MELODY o BASS. |
 | Escribir una progresión | Mantener REC → blanca 1 (chords · adds), o SEQ y REC. |
 | Grabar el ritmo de los acordes | Mantener REC → blanca 3 (chords · in time), PLAY. |

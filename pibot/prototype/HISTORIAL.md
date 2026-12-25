@@ -1724,6 +1724,16 @@ Paso 4 de las ideas de Carlo: una página con los canales en un eje y los efecto
   cambiaron por éstas; la de las barras de SELECT (0.57) usa FX filtro, que sigue con dos grupos. Captura 68.
 - Versión 0.68.
 
+## 0.83: open y sustain, con un toque (idea de Carlo)
+- **Un toque** en la negra (menos de 330 ms, sin que ninguna blanca se apriete ni se suelte entre medio) la deja puesta;
+  otro la quita. **Mantenida** con una blanca, como siempre. SEL + sustain sigue siendo el pedal.
+- **Siempre a la vista:** etiqueta OPEN, SUST u OPEN·SUST (con REC o un silencio, O, S, O·S), aviso al cambiar, y la
+  tecla iluminada en GLO keys. Sólo con el teclado en acordes.
+- **Sostén puesto:** el acorde sigue hasta el siguiente; lo cortan otro toque, PLAY, STOP y el pánico. Cambiar de teclado
+  lo quita (nada queda sonando); abierto queda, porque no suena solo. Al encender, nada puesto; no se guarda.
+- Encabezado: lo de la derecha (tempo, vuelta) ya no se encima con las etiquetas: si no cabe, cede.
+- Versión 0.83.
+
 ## 0.82: la batería en el encabezado (pedido por Carlo)
 - **Una pila y el porcentaje**, a la derecha del encabezado, sólo cuando queda menos del 50 %; de a 5, gris, naranja
   desde 20 % y rosado desde 10 %; al final, «<5%».

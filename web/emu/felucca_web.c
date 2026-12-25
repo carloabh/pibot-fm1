@@ -774,6 +774,7 @@ EXPORT uint32_t web_pb_gpage(void) { return pu.gpage; }
 EXPORT uint32_t web_pb_map(void) { return pu.map | (uint32_t)pu.mapc << 8; }   /* (πbot, 0.78) GLO mantenido: el mapa */
 EXPORT uint32_t web_pb_spage(void) { return pu.spage; }   /* (πbot) SAVE */
 EXPORT const char *web_pb_song_name(void) { return pb.song.name; }
+EXPORT uint32_t web_pb_lat(void) { return pb.lat; }   /* (πbot, 0.83) puestos con un toque: 1 abierto, 2 sostén */
 EXPORT uint32_t web_pb_mel(void) { return pb.mel; }   /* (πbot) SEL */
 EXPORT uint32_t web_pb_melnote(uint32_t k) { return pb.melnote[k % 27u]; }   /* (πbot 0.59) la nota que suena por tecla */
 EXPORT int32_t web_pb_oct(void) { return pb.oct; }

@@ -2288,6 +2288,58 @@ render(4000);
   check("0.82: cargada y desconectada: tampoco", to(630, 1) === -1 && to(630, 0) === -1);
 }
 
+// ---- (0.83) abierto y sostén: un toque los deja puestos, otro los quita; mantenidos con una blanca, como siempre ----
+{
+  const PB = { GLO: 5, HOME: 6, SEQ: 9, PLAY: 10 }, SEL = 1, OPEN = BLACK[8], SUS = BLACK[9];
+  const lat = () => ex.web_pb_lat(), gated = () => (ex.web_pb_gated(0) & 255) + (ex.web_pb_gated(2) & 255);
+  const press = (k, ms = 80) => { keyDown(k); render(ms); keyUp(k); render(120); };
+  const toast = () => cstr(ex.web_pb_toast()), J = (x) => JSON.stringify(x);
+  const chord = (k) => { keyDown(k); render(200); const v = last(); keyUp(k); render(300); return v; };
+  const toMel = (m) => { for (let i = 0; i < 3 && ex.web_pb_mel() !== m; i++) tap(SEL); };
+  tap(PB.HOME); for (let i = 0; i < 5 && ex.web_pb_scr() !== 0; i++) tap(PB.HOME);
+  toMel(0); ex.web_pb_factory(0); render(200);
+  const span = (v) => v.at(-1) - v[1], snd0 = ex.web_pb_snd(0);
+  ex.web_pb_snd_set(0, 2, 0); render(200);                     // un Pad: el piano se apaga solo aunque se mantenga
+  tap(PB.PLAY); render(300); tap(PB.PLAY); render(1500);
+  const base = chord(WHITE[0]);
+  check("0.83: de fábrica, nada puesto", lat() === 0 && gated() === 0);
+  press(OPEN); check("0.83: un toque en open: puesto, con aviso y etiqueta", lat() === 1 && toast() === "open: on · tap again: off" && seenTexts().includes("OPEN"), `${lat()} ${toast()}`);
+  png("83-open");
+  const op = chord(WHITE[0]);
+  check("0.83: … los acordes salen abiertos", span(op) > span(base), `${J(base)} → ${J(op)}`);
+  press(OPEN); check("0.83: otro toque: quitado", lat() === 0 && toast() === "open: off" && !seenTexts().includes("OPEN"));
+  keyDown(OPEN); render(60); const mo = chord(WHITE[0]); keyUp(OPEN); render(100);
+  check("0.83: open con una blanca (aunque sea corto): sólo ese acorde, como siempre", lat() === 0 && span(mo) > span(base) && gated() === 0, J(mo));
+  press(OPEN, 600); check("0.83: open mantenido solo: no queda puesto", lat() === 0);
+  press(SUS); check("0.83: un toque en sustain: puesto", lat() === 2 && toast() === "sustain: on · tap again: off" && seenTexts().includes("SUST"), `${lat()} ${toast()}`);
+  chord(WHITE[0]); render(800); const s1 = gated();
+  chord(WHITE[3]); render(800); const s2 = gated();
+  check("0.83: … el acorde sigue al soltar, y el siguiente lo reemplaza", s1 >= 3 && s2 >= 3 && s2 <= s1 + 1, `${s1} ${s2}`);
+  press(OPEN); check("0.83: los dos: OPEN·SUST", lat() === 3 && seenTexts().includes("OPEN·SUST")); png("83-los-dos"); press(OPEN);
+  press(SUS); render(200); check("0.83: otro toque en sustain: el acorde se apaga", lat() === 0 && gated() === 0, `${gated()}`);
+  keyDown(SUS); render(60); chord(WHITE[0]); const m1 = gated(); keyUp(SUS); render(300);
+  check("0.83: sustain mantenido con una blanca: como siempre", lat() === 0 && m1 >= 3 && gated() === 0, `${m1} ${gated()}`);
+  keyDown(WHITE[0]); render(200); press(SUS); keyUp(WHITE[0]); render(400);
+  check("0.83: el toque con el acorde apretado: también queda", lat() === 2 && gated() >= 3, `${lat()} ${gated()}`);
+  tap(PB.PLAY); render(200); tap(PB.PLAY); render(2000);
+  check("0.83: PLAY y STOP cortan el acorde que quedó; el sostén sigue puesto", lat() === 2 && gated() === 0, `${lat()} ${gated()}`);
+  chord(WHITE[0]); press(OPEN); toMel(1); render(300);
+  check("0.83: a melodía: el sostén se quita y el acorde se apaga; open queda", lat() === 1 && gated() === 0 && !seenTexts().includes("OPEN"), `${lat()} ${gated()}`);
+  toMel(0); const back = chord(WHITE[0]); check("0.83: … y al volver a acordes, siguen abiertos", span(back) > span(base) && seenTexts().includes("OPEN"), J(back));
+  press(SUS); chord(WHITE[0]);
+  ex.web_buttons(1 << SEL); render(60); ex.web_buttons(1 << SEL | 1 << PB.PLAY); render(60); ex.web_buttons(1 << SEL); render(60); ex.web_buttons(0); render(300);
+  check("0.83: pánico: todo callado y el sostén quitado", lat() === 1 && gated() === 0, `${lat()} ${gated()}`);
+  ex.web_buttons(1 << SEL); render(60); keyDown(SUS); render(80); keyUp(SUS); render(60); ex.web_buttons(0); render(100);
+  check("0.83: SEL + sustain sigue siendo el pedal: no queda puesto", lat() === 1, `${lat()}`);
+  tap(PB.SEQ); recPick(1); const n = ex.web_pb_prog_n(ex.web_pb_sprog()); chord(WHITE[4]);
+  check("0.83: REC con open puesto: el acorde queda abierto; la etiqueta, corta", ex.web_pb_prog_n(ex.web_pb_sprog()) === n + 1 && (ex.web_pb_pc_ext(ex.web_pb_sprog(), n) & 32) !== 0 && seenTexts().includes("O"), `${ex.web_pb_pc_ext(ex.web_pb_sprog(), n)}`);
+  png("83-rec"); tap(RECB);
+  tap(PB.GLO); for (let i = 0; i < 5 && ex.web_pb_gpage() !== 2; i++) tap(PB.GLO); render(1600); png("83-teclas");
+  check("0.83: GLO keys lo explica", seenTexts().includes("open, sustain: tap again to turn off"));
+  press(OPEN); tap(PB.HOME); ex.web_pb_factory(0); ex.web_pb_snd_set(0, snd0 >> 8, snd0 & 255); render(1500);
+  check("0.83: al final, nada puesto ni sonando", lat() === 0 && gated() === 0);
+}
+
 // ---- (Port 36, v4.62/v4.63) Metales y Metal FM: dos familias al final, con sus macros propias ----
 {
   const PB = { EDIT: 4, HOME: 6 };
