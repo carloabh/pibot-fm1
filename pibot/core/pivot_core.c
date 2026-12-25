@@ -125,7 +125,10 @@ int pv_key_name(pv_key key, char *buf) {
 }
 
 static int suffix(const pv_resolved *r, uint8_t ext, char *b, int at) {
+    int sus = r->tri == PV_Q_SUS2 || r->tri == PV_Q_SUS4;
     if (ext & PV_X_FIVE) return put(b, at, "5");
+    /* (0.81) con sus, la 6 va antes: «C6/9sus4» (salía «Csus46/9») */
+    if (sus && (ext & PV_X_SIX) && !r->sev) at = put(b, at, (ext & PV_X_NINE) ? "6/9" : "6");
     switch (r->tri) {
     case PV_Q_MAJ:
         if (r->sev == 11) at = put(b, at, "maj7");
@@ -145,7 +148,7 @@ static int suffix(const pv_resolved *r, uint8_t ext, char *b, int at) {
     case PV_Q_SUS2: if (r->sev) at = put(b, at, "7"); at = put(b, at, "sus2"); break;
     case PV_Q_SUS4: if (r->sev) at = put(b, at, "7"); at = put(b, at, "sus4"); break;
     }
-    if ((ext & PV_X_SIX) && !r->sev) at = put(b, at, (ext & PV_X_NINE) ? "6/9" : "6");
+    if ((ext & PV_X_SIX) && !r->sev) at = sus ? at : put(b, at, (ext & PV_X_NINE) ? "6/9" : "6");
     else if (ext & PV_X_SIX) at = put(b, at, "(13)");
     if ((ext & PV_X_NINE) && !((ext & PV_X_SIX) && !r->sev)) at = put(b, at, r->sev ? "(9)" : "add9");
     if (ext & PV_X_ELEV) at = put(b, at, r->tri == PV_Q_MAJ || r->tri == PV_Q_AUG ? "(#11)" : "(11)");
@@ -204,7 +207,7 @@ int pv_roman(pv_key key, const pv_chord *c, char *buf) {
         if (acc == -1) pre[0] = 'b';
         else if (acc == 1 && !minor_lt) pre[0] = '#';
     }
-    int low = (r.tri == PV_Q_MIN || r.tri == PV_Q_DIM);
+    int low = (r.tri == PV_Q_MIN || r.tri == PV_Q_DIM), sus = r.tri == PV_Q_SUS2 || r.tri == PV_Q_SUS4;
     int at = 0;
     for (int q = 0; pre[q]; q++) buf[at++] = pre[q];
     for (; *s; s++) {
@@ -218,7 +221,9 @@ int pv_roman(pv_key key, const pv_chord *c, char *buf) {
         else at = put(buf, at, r.sev == 9 ? "\xC2\xB0" "7" : "\xC2\xB0"); /* °7 / ° */
     } else if (r.tri == PV_Q_AUG) {
         at = put(buf, at, "+");
-    } else if (r.tri == PV_Q_SUS2 || r.tri == PV_Q_SUS4) {
+    } else if (sus) {
+        if ((c->ext & PV_X_SIX) && !r.sev && !(c->ext & PV_X_FIVE))   /* (0.81) «I6/9sus4»: salía «Isus46/9» */
+            at = put(buf, at, (c->ext & PV_X_NINE) ? "6/9" : "6");
         at = put(buf, at, r.tri == PV_Q_SUS2 ? "sus2" : "sus4");
     } else if (r.sev == 11) {
         at = put(buf, at, "maj7");
@@ -226,14 +231,14 @@ int pv_roman(pv_key key, const pv_chord *c, char *buf) {
         at = put(buf, at, "7");
     }
     if (c->ext & PV_X_FIVE) return put(buf, at, "5");
-    if ((c->ext & PV_X_SIX) && !r.sev) at = put(buf, at, (c->ext & PV_X_NINE) ? "6/9" : "add6");
+    if ((c->ext & PV_X_SIX) && !r.sev) at = sus ? at : put(buf, at, (c->ext & PV_X_NINE) ? "6/9" : "add6");
     else if (c->ext & PV_X_NINE) at = put(buf, at, "(9)");
     if (c->ext & PV_X_ELEV) at = put(buf, at, (r.tri == PV_Q_MAJ || r.tri == PV_Q_AUG) ? "(#11)" : "(11)");
     if ((c->ext & PV_X_PED) && r.root_pc != key.tonic % 12) at = put(buf, at, "/I");
     if ((c->ext & PV_X_PED) || (c->ext & (PV_X_SIX | PV_X_ELEV))) return at;
     if (r.n == 3 || (r.n == 4 && (c->ext & PV_X_NINE))) {
-        if (c->inv == 1) at = put(buf, at, "6");
-        else if (c->inv == 2) at = put(buf, at, "64");
+        if (c->inv == 1) at = put(buf, at, sus ? "(6)" : "6");   /* (0.81) «Isus4(6)»: salía «Isus46» */
+        else if (c->inv == 2) at = put(buf, at, sus ? "(64)" : "64");
     } else if (c->inv > 0) {
         at = put(buf, at, c->inv == 1 ? "/3" : c->inv == 2 ? "/5" : "/7");
     }

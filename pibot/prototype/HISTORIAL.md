@@ -1724,6 +1724,20 @@ Paso 4 de las ideas de Carlo: una página con los canales en un eje y los efecto
   cambiaron por éstas; la de las barras de SELECT (0.57) usa FX filtro, que sigue con dos grupos. Captura 68.
 - Versión 0.68.
 
+## 0.81: textos y avisos
+Seis arreglos chicos (2026-12-25): tres propuestas de la auditoría y tres errores de texto que aparecieron al rehacer el
+manual con los nombres en inglés.
+- **«chord 2/4»**: SEQ mostraba «chord /4», sin el número (desde la 0.77: el texto en inglés es una letra más corto).
+- El mapa del FM-1 decía «ways A–G»: son **A–H**. La ayuda de GLO «Names» hablaba de los acordes: son los **nombres de
+  las secciones**.
+- **REC desde la melodía o el bajo** devuelve el teclado a acordes: ahora lo dice («keyboard: chords · REC on»).
+- **OCT+ donde no hay nada que hacer** lo dice, y dónde está la octava («nothing to do · octave: SEL + OCT+»). OCT−
+  sigue callado.
+- **Los sus con 6 o invertidos**: «C6/9sus4» e «I6/9sus4» (salían «Csus46/9», «Isus46/9»); invertidos, «Isus4(6)» e
+  «Isus4(64)» (salían «Isus46», «Isus464»).
+- Pruebas: núcleo 262, simulador 607. Las capturas del manual se rehacen con pibot/tools/manual_shots.mjs.
+- Versión 0.81.
+
 ## 0.80: las notas pegadas (la auditoría)
 Carlo pidió auditar el firmware entero (2026-12-22). Una prueba al azar en el simulador (miles de toques, giros, teclas
 y PLAY, y cada 50 acciones: soltar todo, detener y ver qué sigue con la tecla apretada) encontró tres causas de notas

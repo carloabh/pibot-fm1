@@ -1,8 +1,8 @@
-# πbot 0.80: manual de uso
+# πbot 0.81: manual de uso
 
 πbot es un firmware para el M-VAVE FM-1, hecho sobre Skiff, para **capturar ideas musicales**: una progresión de
 acordes armada por secciones, con batería, bajo y una melodía encima. Este manual describe cómo funciona la versión
-0.80, pantalla por pantalla.
+0.81, pantalla por pantalla.
 
 El aparato muestra todo en inglés. En este manual, los nombres en **negrita** son los que se ven en la pantalla, con su
 explicación en español al lado.
@@ -71,7 +71,7 @@ Encima de eso:
 | **HOME · SEQ · ARP · EDIT · FX · ENV · LFO · GLO · SAVE** | Abren su pantalla. Apretado otra vez, el mismo botón pasa a la página siguiente (y vuelve a la primera). Desde SEQ, ARP, EDIT, FX, ENV, LFO, GLO y SAVE, **HOME vuelve a la canción**. |
 | **PLAY** | Toca la canción desde la parte elegida; en SEQ, la sección sola, en loop. Otra vez: para. |
 | **REC** | Toque corto: graba donde corresponde. Mantenido: la lista de todo lo que se puede grabar. |
-| **OCT+ / OCT−** | **OCT+ ejecuta** lo que la pantalla propone (agregar, borrar, crear, guardar…). **OCT− cancela o vuelve.** |
+| **OCT+ / OCT−** | **OCT+ ejecuta** lo que la pantalla propone (agregar, borrar, crear, guardar…). **OCT− cancela o vuelve.** Si no hay nada que hacer, OCT+ lo dice: «nothing to do · octave: SEL + OCT+». |
 | **SEL** | Toque: cambia el teclado (acordes → melodía → bajo). Mantenido: atajos con otros botones, y K1 mueve. |
 | **GLO mantenido** | El mapa del FM-1: lo que se aprieta o se gira se explica (ver [GLO](#14-glo-ajustes-y-ayuda)). |
 
@@ -237,7 +237,7 @@ Depende de dónde se está:
 | Teclado en bajo, o en ARP P3/P4 | Graba la línea de bajo elegida (una toma con cuenta). Otro toque la termina. |
 | Cualquier otra pantalla | Abre SEQ en la sección de la parte elegida, con REC prendido. |
 
-REC escribe acordes, así que en SEQ el teclado vuelve a acordes solo.
+REC escribe acordes, así que en SEQ el teclado vuelve a acordes solo, y un aviso lo dice («keyboard: chords · REC on»).
 
 ### Mantenido: la lista
 
@@ -383,8 +383,8 @@ en K2 y K3.
 - Arriba, las pestañas de las secciones (la abierta, resaltada) y cuántas veces está en la canción.
 - Al medio, los acordes como bloques: el ancho es lo que dura, la línea de color arriba es su manera, «×1» su
   duración. El último bloque, punteado, es «+» (agregar al final).
-- Debajo, el acorde elegido: nombre, cuál es y cuántos hay («chord 2/4»; la 0.80 muestra solo «/4», por un error), compases («· open» si se grabó con esa negra), la
-  línea de bajo («bass sect. n.» es la de la sección; «bass note», la nota sostenida) y la manera que usa («way B»).
+- Debajo, el acorde elegido: nombre, cuál es y cuántos hay («chord 2/4»), compases («· open» si se grabó con
+  esa negra), la línea de bajo («bass sect. n.» es la de la sección; «bass note», la nota sostenida) y la manera que usa («way B»).
 - Abajo: tonalidad, compases y acordes de la sección.
 
 **PLAY** toca la sección sola, en loop («audition»), con su batería.
@@ -784,7 +784,7 @@ Además:
 - El FM-1 no tiene sensibilidad: todas las teclas suenan igual de fuerte. La fuerza de las notas del loop y de las
   líneas de bajo se ajusta después, con perilla.
 - La batería toca solo lo escrito (estilos, variaciones, energías); no hay editor de pasos.
-- En la memoria del firmware quedan unos 23 KB libres (0.80) para funciones nuevas.
+- En la memoria del firmware quedan unos 23 KB libres (0.81) para funciones nuevas.
 
 ---
 

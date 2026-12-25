@@ -1824,7 +1824,7 @@ static void pb_draw_seq(void)
     } else {
         uint32_t fn = pb_cfn(K, &P->ch[sel]);
         strcpy(t, "chord ");
-        pb_num((uint32_t)sel + 1u, t + 7);
+        pb_num((uint32_t)sel + 1u, t + strlen(t));    /* (0.81) «chord 2/4»: salía sin el número */
         strcat(t, "/");
         pb_num(n, b);
         strcat(t, b);
@@ -1914,7 +1914,7 @@ static uint32_t pb_glo_rows(uint32_t page, pb_grow *R)
         PB_GROW("Count", 4, 0, "Count", "count-in bars before playing");
         strcpy(R[n].v, pb.countin == 2u ? "2 bars" : pb.countin ? "1 bar" : "no");
         strcpy(R[n++].fv, pb.countin == 2u ? "2 bar" : pb.countin ? "1 bar" : "no");
-        PB_GROW("Names", 2, 1, "Names", "how chords are spelled");
+        PB_GROW("Names", 2, 1, "Names", "section names: Verse, or A, B");
         strcpy(R[n].v, PB_NAMINGS[pb.song.naming & 1u]);
         strcpy(R[n].fv, R[n].v);
         n++;
@@ -5500,7 +5500,7 @@ static const char *const PB_MAP_TXT[PB_MAP_N + 1u][2] = {
     {"Settings, first steps, the keys, about.", "Hold: this map."},
     {"The song: its parts in order. Again:", "pivots, drums and the loop."},
     {"8 places for songs, and structure", "templates \xC2\xB7 SEL + SAVE: quick save."},
-    {"How chords are played (ways A\xE2\x80\x93G)", "and the bass lines (P3, P4)."},
+    {"How chords are played (ways A\xE2\x80\x93H)", "and the bass lines (P3, P4)."},
     {"Sections and their chords. Hold: the", "keys, to try another key or mode."},
     {"Plays from the chosen part; in SEQ,", "the section alone \xC2\xB7 SEL + PLAY: panic."},
     {"Tap: records where you are. Hold: pick", "what to record \xC2\xB7 SEL + REC: undo."},
@@ -5971,8 +5971,10 @@ static void pb_rec_set(uint32_t m)
         pb_stop_now();                            /* (0.52) el próximo PLAY cuenta y graba */
     if (m && pb.csel < 0)
         pb.csel = 0;
-    if (m && pb.mel)
+    if (m && pb.mel) {                            /* (0.81) REC escribe acordes: si el teclado cambia, lo dice */
         pb_set_mel(0);
+        pb_toast("keyboard: chords · REC on");
+    }
 }
 /* SEQ: abrir una sección. csel: -1 la sección, n "+"; rec: escribir con el teclado (0.55: en el último modo) */
 static void pb_seq_open(uint32_t prog, int32_t csel, uint32_t rec)
@@ -6088,6 +6090,12 @@ static void pb_seq_turn(uint32_t k, int32_t d, uint32_t g)
 }
 
 /* SEQ: OCT+ crea la sección nueva, duplica, borra la sección o el acorde; OCT− cancela */
+/* (0.81) OCT+ donde no hay nada que hacer: lo dice (antes, en silencio), y dónde está la octava */
+static void pb_oct_none(int d)
+{
+    if (d > 0)
+        pb_toast("nothing to do · octave: SEL + OCT+");
+}
 static void pb_seq_oct(int d)
 {
     pv_prog *P = &pb.song.prog[pb.sprog];
@@ -6121,12 +6129,15 @@ static void pb_seq_oct(int d)
                 pl_prog_gone(pb.sprog);           /* (Port 30) los gajos siguen a su sección */
                 pb.sprog = (uint8_t)(pb.sprog ? pb.sprog - 1u : 0u);
             }
-        }
+        } else
+            pb_oct_none(d);
         pu.bdup = pu.bkill = 0;
         return;
     }
-    if (pb.csel >= P->n || !pu.ckill)
+    if (pb.csel >= P->n || !pu.ckill) {
+        pb_oct_none(d);
         return;
+    }
     if (d > 0) {
         int32_t j;
         for (j = pb.csel; j + 1 < P->n; j++)
@@ -6543,6 +6554,8 @@ static void pb_oct(int d)
                 pb_toast(t);
             }
         }
+        if (!pu.lkill && !pu.lcopy)
+            pb_oct_none(d);
         pu.lkill = pu.lcopy = 0;
         return;
     }
@@ -6569,8 +6582,10 @@ static void pb_oct(int d)
         pb_toast(pb_dstyle(sp) ? "this drum style in every part" : "no drums in any part");
         return;
     }
-    if (pu.scr != PB_HOME)
+    if (pu.scr != PB_HOME) {
+        pb_oct_none(d);
         return;
+    }
     if (pu.row >= nt) {
         uint32_t i = pu.add % pb_add_count();
         int p = (int)i, a;
@@ -6610,7 +6625,8 @@ static void pb_oct(int d)
             }
         } else
             pu.kill = 0;
-    }
+    } else
+        pb_oct_none(d);
 }
 
 /* (Port 23) las luces de los botones que son de πbot (ui_input.c ui_leds las junta con las de Skiff): SEL encendido con el

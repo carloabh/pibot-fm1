@@ -525,6 +525,17 @@ int main(void) {
         { pv_resolved r; pv_palette_chord(1, PV_MOD_ELEV, 0, PV_MAJOR, &ch); pv_resolve(C, &ch, &r);
           CHECK(r.iv[r.n - 1] == 17, "11 natural sobre Dm: %d", r.iv[r.n - 1]); }
     }
+    /* (0.81) los sus con 6 o invertidos: los números no se pegan */
+    {
+        pv_chord ch;
+        pv_palette_chord(0, PV_MOD_SUS | PV_MOD_SIX, 0, PV_MAJOR, &ch); name(C, ch, "C6/9sus4"); roman(C, ch, "I6/9sus4");
+        pv_palette_chord(0, PV_MOD_SUS2 | PV_MOD_SIX, 0, PV_MAJOR, &ch); name(C, ch, "C6/9sus2"); roman(C, ch, "I6/9sus2");
+        pv_palette_chord(0, PV_MOD_SUS, 0, PV_MAJOR, &ch); name(C, ch, "Csus4"); roman(C, ch, "Isus4");
+        ch.inv = 1; roman(C, ch, "Isus4(6)"); ch.inv = 2; roman(C, ch, "Isus4(64)");
+        pv_palette_chord(3, PV_MOD_SIX, 0, PV_MAJOR, &ch); name(C, ch, "F6/9"); roman(C, ch, "IV6/9");
+        pv_palette_chord(0, 0, 0, PV_MAJOR, &ch); ch.inv = 1; roman(C, ch, "I6");
+        pv_palette_chord(4, PV_MOD_SUS | PV_MOD_SUS2 | PV_MOD_SIX, 0, PV_MAJOR, &ch); name(C, ch, "G5");
+    }
     /* (0.74) sus2 + sus4: power chord, fundamental + quinta + octava, sin tercera */
     {
         pv_chord ch; uint8_t nn[8]; pv_voice_state vs = {{0}, 0}; int k;

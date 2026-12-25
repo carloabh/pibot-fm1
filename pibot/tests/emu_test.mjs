@@ -2216,6 +2216,42 @@ render(4000);
   toChords(); ex.web_pb_factory(0); render(200);
 }
 
+// ---- (0.81) textos y avisos: «chord 2/4» con su número; REC desde la melodía dice que el teclado vuelve a acordes; OCT+
+// donde no hay nada que hacer lo dice, y donde hace algo no; el mapa, maneras A–H; GLO «Names», las secciones ----
+{
+  const PB = { FX: 0, ENV: 2, EDIT: 4, GLO: 5, HOME: 6, ARP: 8, SEQ: 9 }, SEL = 1, NONE = "nothing to do · octave: SEL + OCT+";
+  const home = (p) => { tap(PB.HOME); for (let i = 0; i < 6 && ex.web_pb_scr() !== p; i++) tap(PB.HOME); };
+  const toast = () => { render(60); return cstr(ex.web_pb_toast()); };
+  const toMel = (m) => { for (let i = 0; i < 3 && ex.web_pb_mel() !== m; i++) tap(SEL); };
+  home(0); toMel(0); ex.web_pb_factory(0); render(200); while (ex.web_pb_row() !== 0) turn(EN.K1, 1);
+  tap(PB.SEQ); turn(EN.K1, -3); render(100);
+  const c = ex.web_pb_csel() + 1, n = ex.web_pb_prog_n(ex.web_pb_sprog());
+  check("0.81: SEQ dice qué acorde es («chord 2/4»)", seenTexts().includes(`chord ${c}/${n}`), seenTexts().filter((x) => /^chord/.test(x)).join("|"));
+  tap(BB.OCTUP); check("0.81: OCT+ en SEQ sin nada elegido: lo dice y no borra", toast() === NONE && ex.web_pb_prog_n(ex.web_pb_sprog()) === n, toast());
+  for (const m of [1, 2]) {
+    home(0); toMel(m); render(100);
+    if (m === 1) tap(11); else recPick(1);
+    check(`0.81: REC desde ${m === 1 ? "la melodía" : "el bajo (blanca 1)"}: acordes, y lo dice`, ex.web_pb_mel() === 0 && ex.web_pb_rec() > 0 && toast() === "keyboard: chords · REC on", `${ex.web_pb_mel()} ${ex.web_pb_rec()} ${toast()}`);
+    tap(11);
+  }
+  home(0); toMel(0); render(3000);
+  for (const [nm, go] of [["HOME", () => home(0)], ["pivote", () => home(1)], ["FX delay", () => tap(PB.FX)], ["ENV", () => tap(PB.ENV)], ["EDIT", () => tap(PB.EDIT)], ["GLO", () => tap(PB.GLO)], ["ARP patrón", () => tap(PB.ARP)]]) {
+    const np = ex.web_pb_npart(); go(); tap(BB.OCTUP);
+    check(`0.81: OCT+ en ${nm}: dice que no hay nada que hacer`, toast() === NONE && ex.web_pb_npart() === np, toast());
+    tap(SEL); toMel(0);                                          // (otro aviso, para que el siguiente no sea el de antes)
+  }
+  home(1); toMel(1); toMel(0); const before = toast(); tap(BB.OCTDN);
+  check("0.81: OCT− sigue callado", toast() === before, toast());
+  home(2); tap(BB.OCTUP); check("0.81: donde OCT+ hace algo, su propio aviso", toast() === "this drum style in every part", toast());
+  home(0); while (ex.web_pb_row() !== ex.web_pb_npart()) turn(EN.K1, 1);
+  toMel(1); toMel(0); { const np = ex.web_pb_npart(); tap(BB.OCTUP); check("0.81: en «+», OCT+ agrega y no dice que no hay nada", ex.web_pb_npart() === np + 1 && toast() !== NONE, toast()); }
+  tap(PB.GLO); gloRow("Names"); render(60);
+  check("0.81: GLO Names: habla de las secciones", seenTexts().includes("section names: Verse, or A, B"), seenTexts().slice(-8).join("|"));
+  ex.web_buttons(1 << PB.GLO); render(500); ex.web_buttons(0); render(60); tap(PB.ARP); render(100);
+  check("0.81: el mapa: maneras A–H", seenTexts().some((x) => x.includes("A–H")), seenTexts().slice(-6).join("|"));
+  tap(PB.GLO); home(0); ex.web_pb_factory(0); render(200);
+}
+
 // ---- (Port 36, v4.62/v4.63) Metales y Metal FM: dos familias al final, con sus macros propias ----
 {
   const PB = { EDIT: 4, HOME: 6 };
