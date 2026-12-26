@@ -2213,7 +2213,7 @@ static void pb_draw_glo(void)
     }
     if (pu.gpage == 3u) {                         /* (v4.64) acerca de: la firma, la versión y los créditos */
         static const char *const ROW[5][2] = {{"Version", ""}, {"Based on", "Skiff (fork)"}, {"Author", "Carlo Alarcón"},
-                                             {"Code", "carloabh/pibot-fm1"}, {"Thanks", "Skiff · JAZZY"}};
+                                             {"Code", "carloabh/pibot-fm1"}, {"Thanks", "all the people, living and dead"}};
         uint32_t k, r, j;
         for (k = 0; k < 4u; k++)                  /* πbot: las letras de píxel del arranque, de 2 px */
             for (r = 0; r < 7u; r++)

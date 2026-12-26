@@ -73,6 +73,8 @@ see Skiff's [BUILDING.md](BUILDING.md) and run `PIBOT=1 ./build.sh`. Skiff's own
 - two drum loops from Skiff, by illuminus5, generated with the YuE2 AI music model (GPL-3.0; how they were made:
   [ATTRIBUTION.txt](assets/breaks/ATTRIBUTION.txt)).
 
+The Metal FM sound was inspired by the brass of [JAZZY](https://github.com/jazzyrhythmer/jazzy), by Jazzy Rhythmer.
+
 ### Thanks
 
 πbot was made with the help of thousands of years of culture and knowledge created by people of many different origins.
