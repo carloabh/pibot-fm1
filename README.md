@@ -73,4 +73,14 @@ see Skiff's [BUILDING.md](BUILDING.md) and run `PIBOT=1 ./build.sh`. Skiff's own
 - two drum loops from Skiff, by illuminus5, generated with the YuE2 AI music model (GPL-3.0; how they were made:
   [ATTRIBUTION.txt](assets/breaks/ATTRIBUTION.txt)).
 
+### Thanks
+
+πbot was made with the help of thousands of years of culture and knowledge created by people of many different origins.
+That knowledge was used without permission to feed artificial intelligence models that now make this kind of tool
+possible. Thank you to all of them, living and dead.
+
+*πbot se hizo con ayuda de miles de años de cultura y conocimiento generado por personas de distintos orígenes. Ese
+conocimiento fue usado sin permiso para alimentar modelos de inteligencia artificial que ahora hacen posible este tipo
+de herramientas. Gracias a todas las personas, vivas y muertas.*
+
 M-VAVE and FM-1 are trademarks of their owners. πbot is not affiliated with or endorsed by them.
