@@ -6,5 +6,5 @@
   "play": "https://carloabh.github.io/pibot-fm1/pibot/",
   "image": "pibot/docs/card.png",
   "color": "#7DFFB2",
-  "sounds": "licensed: VSCO-2 CE and VCSL instrument samples by Versilian Studios (CC0), drum sounds made by Felucca's tools (Hügelton Instruments) and two drum loops from Skiff (illuminus5), GPL-3.0"
+  "sounds": "licensed: VSCO-2 CE and VCSL instrument samples by Versilian Studios (CC0), drum sounds made by Felucca's tools (Hügelton Instruments) and two drum loops from Skiff (illuminus5), generated with the YuE2 AI music model, GPL-3.0"
 }

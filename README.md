@@ -70,6 +70,7 @@ see Skiff's [BUILDING.md](BUILDING.md) and run `PIBOT=1 ./build.sh`. Skiff's own
 
 - acoustic instruments from VSCO-2 Community Edition and VCSL by Versilian Studios (CC0);
 - drum sounds synthesised by Felucca's tools, by Hügelton Instruments (GPL-3.0);
-- two drum loops from Skiff, by illuminus5 (GPL-3.0).
+- two drum loops from Skiff, by illuminus5, generated with the YuE2 AI music model (GPL-3.0; how they were made:
+  [ATTRIBUTION.txt](assets/breaks/ATTRIBUTION.txt)).
 
 M-VAVE and FM-1 are trademarks of their owners. πbot is not affiliated with or endorsed by them.
