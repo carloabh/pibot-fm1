@@ -1724,6 +1724,13 @@ Paso 4 de las ideas de Carlo: una página con los canales en un eje y los efecto
   cambiaron por éstas; la de las barras de SELECT (0.57) usa FX filtro, que sigue con dos grupos. Captura 68.
 - Versión 0.68.
 
+## 1.0: la primera versión para publicar
+Igual a la 0.83 en todo lo que se toca. Cambia lo que hace falta para publicarla en The Firmware Hub:
+- **Identidad propia: `FM-1_314159`** (antes `FM-1_700`, la de las compilaciones de prueba de Skiff). Es la misma en
+  todas las versiones (`tools/build.py`, `PIBOT_PRODUCT`).
+- **README propio**, en inglés; el de Skiff queda en `SKIFF.md`.
+- **`fmhub.json`**: la ficha del sitio, con la imagen `pibot/docs/card.png` (la pantalla de arranque).
+
 ## 0.83: open y sustain, con un toque (idea de Carlo)
 - **Un toque** en la negra (menos de 330 ms, sin que ninguna blanca se apriete ni se suelte entre medio) la deja puesta;
   otro la quita. **Mantenida** con una blanca, como siempre. SEL + sustain sigue siendo el pedal.

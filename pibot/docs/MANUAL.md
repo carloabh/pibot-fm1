@@ -1,8 +1,8 @@
-# πbot 0.83: manual de uso
+# πbot 1.0: manual de uso
 
 πbot es un firmware para el M-VAVE FM-1, hecho sobre Skiff, para **capturar ideas musicales**: una progresión de
 acordes armada por secciones, con batería, bajo y una melodía encima. Este manual describe cómo funciona la versión
-0.83, pantalla por pantalla.
+1.0, pantalla por pantalla.
 
 El aparato muestra todo en inglés. En este manual, los nombres en **negrita** son los que se ven en la pantalla, con su
 explicación en español al lado.
@@ -797,7 +797,7 @@ Además:
 - El FM-1 no tiene sensibilidad: todas las teclas suenan igual de fuerte. La fuerza de las notas del loop y de las
   líneas de bajo se ajusta después, con perilla.
 - La batería toca solo lo escrito (estilos, variaciones, energías); no hay editor de pasos.
-- En la memoria del firmware quedan unos 23 KB libres (0.83) para funciones nuevas.
+- En la memoria del firmware quedan unos 23 KB libres (1.0) para funciones nuevas.
 
 ---
 

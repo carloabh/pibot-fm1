@@ -1,0 +1,10 @@
+{
+  "what": "A chord and song sketchpad: play chords by degree, chain them into sections and parts, and let it write the bridge between keys. Adds drums by style, bass lines that follow the chords and a melody loop, to catch an idea fast. Built on Skiff and Felucca.",
+  "displayname": "πbot",
+  "author": "CCMUTE",
+  "kinds": ["chords"],
+  "play": "https://carloabh.github.io/pibot-fm1/pibot/",
+  "image": "pibot/docs/card.png",
+  "color": "#7DFFB2",
+  "sounds": "licensed: VSCO-2 CE and VCSL instrument samples by Versilian Studios (CC0), drum sounds made by Felucca's tools (Hügelton Instruments) and two drum loops from Skiff (illuminus5), GPL-3.0"
+}

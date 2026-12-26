@@ -67,6 +67,8 @@ SDK_SHA256 = {
 }
 
 PRODUCT = "FM-1_700"                # package identity; release builds are FM-1_7XY (Felucca's are FM-1_9XY)
+PIBOT_PRODUCT = "FM-1_314159"       # (πbot 1.0) its own identity, the same in every version (the hub asks for one
+                                    # nobody else uses); the loader answers "ota-" + it
 BOARD = "fm1"                       # fm1 (default) or smk37: BOARD env or --board
 BOARD_PRODUCT = {"fm1": "FM-1_700", "smk37": "SMK-37 Pro_700"}   # a dev build's identity
 BOARD_PREFIX = {"fm1": "FM-1_7", "smk37": "SMK-37 Pro_7"}        # a release build's: prefix + X + Y
@@ -432,6 +434,7 @@ def main():
         if BOARD != "fm1" or a.release:
             raise SystemExit("PIBOT=1: sólo el FM-1, sin --release (hito 5)")
         name = "pibot.fwsc"
+        PRODUCT = PIBOT_PRODUCT
     if model != "pro":              # another model name: identity, loader and update record (fm1_cc.h SMK_MODEL)
         BOARD_DEFS[BOARD] = [*BOARD_DEFS[BOARD], f'-DSMK_MODEL="{MODELS[model]}"']
         PRODUCT = PRODUCT.replace(MODELS["pro"], MODELS[model])
